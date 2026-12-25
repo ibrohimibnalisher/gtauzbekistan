@@ -1,0 +1,19 @@
+/** Tuning for money, fines and progress. Numbers here are ours and meant to be adjusted after play. */
+export const START_MONEY = 20_000;
+
+export type Offence = 'speeding' | 'redLight';
+/** km/h over the limit that nobody is fined for. */
+export const SPEED_TOLERANCE = 5;
+/** Worst first: the first matching row applies. */
+export const SPEEDING = [
+  { over: 40, amount: 8000, points: 4 },
+  { over: 20, amount: 3000, points: 2 },
+  { over: SPEED_TOLERANCE, amount: 1000, points: 1 },
+];
+export const RED_LIGHT = { amount: 4000, points: 3 };
+/** Share of the fine still owed up to and including this many game days; later it is owed in full. */
+export const DISCOUNTS = [{ days: 15, owed: 0.5 }, { days: 30, owed: 0.7 }];
+export const POINTS_WARNING = 8;
+export const POINTS_LIMIT = 12;
+/** One checkpoint does not fine the same car twice within this many seconds. */
+export const CHECKPOINT_PAUSE = 20;
