@@ -1,0 +1,49 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { Career } from '../src/career/career';
+import { loadCareer, saveCareer } from '../src/career/save';
+import { crash, drive } from './career-helpers';
+
+/** localStorage keeps strings and gives null for what it does not have. */
+const storage = (start: Record<string, string> = {}) => {
+  const data = new Map(Object.entries(start));
+  return { data, getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, String(v)) };
+};
+const KEY = 'toshkent-kochalari.career';
+
+describe('saving', () => {
+  it('starts a new career when nothing was saved', () => {
+    const { career, status } = loadCareer(storage(), []);
+    expect(status).toBe('new'); expect(career.state.current).toBe('mitti');
+  });
+  it('brings back everything the player had', () => {
+    const s = storage(), c = new Career([]);
+    c.earn({ money: 1e6, xp: 1e5 }); c.buyCar('malibor'); drive(c, 2.5, 1.5); crash(c, 9);
+    expect(saveCareer(s, c)).toBe(true);
+    const back = loadCareer(s, []);
+    expect(back.status).toBe('loaded'); expect(back.career.state).toEqual(c.state);
+  });
+  it('opens a save written by version 1', () => {
+    const { career, status } = loadCareer(storage({ [KEY]: readFileSync('tests/fixtures/career-v1.json', 'utf8') }), []);
+    expect(status).toBe('loaded'); expect(career.level).toBe(4);
+    expect(career.state).toMatchObject({ money: 48250, current: 'naqsh', penaltyPoints: 5 });
+    expect(career.car.fuel).toBe(31); expect(career.fineDue(3)).toBe(2000);
+  });
+  it.each([
+    ['cut-off text', '{"version":1,"sta'],
+    ['a newer game', '{"version":99,"state":{}}'],
+    ['a car nobody owns', '{"version":1,"state":{"money":1,"xp":0,"current":"naqsh","cars":{}}}'],
+    ['money that is not a number', '{"version":1,"state":{"money":null,"xp":0}}'],
+    ['something else entirely', '[]'],
+  ])('sets aside %s instead of crashing or losing it', (_, text) => {
+    const s = storage({ [KEY]: text }), { career, status } = loadCareer(s, []);
+    expect(status).toBe('unreadable'); expect(career.state.money).toBe(new Career([]).state.money);
+    saveCareer(s, career);
+    expect([...s.data.values()]).toContain(text);
+  });
+  it('keeps playing when the browser refuses to store', () => {
+    const blocked = { getItem: () => { throw new DOMException('denied', 'SecurityError'); }, setItem: () => { throw new DOMException('full', 'QuotaExceededError'); } };
+    const { career, status } = loadCareer(blocked, []);
+    expect(status).toBe('new'); expect(saveCareer(blocked, career)).toBe(false);
+  });
+});
