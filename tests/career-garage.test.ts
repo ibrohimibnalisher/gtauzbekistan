@@ -29,11 +29,23 @@ describe('fuel', () => {
     expect(c.refuel('petrol')).toEqual({ ok: false, reason: 'money' });
   });
   it('makes gas cheaper per litre but smaller in the tank and weaker than petrol', () => {
-    const at = (kind: 'petrol' | 'propane' | 'methane') => { const c = new Career([]); drive(c, 150); const cost = c.refuelCost(kind), before = c.car.fuel; c.refuel(kind); return { perLitre: cost / (c.car.fuel - before), fuel: c.car.fuel, power: c.power }; };
+    const at = (kind: 'petrol' | 'propane' | 'methane') => { const c = new Career([]); drive(c, 400); const cost = c.refuelCost(kind); c.refuel(kind); return { perLitre: cost / c.car.fuel, fuel: c.car.fuel, power: c.power }; };
     const [petrol, propane, methane] = [at('petrol'), at('propane'), at('methane')];
     expect(methane.perLitre).toBeLessThan(propane.perLitre); expect(propane.perLitre).toBeLessThan(petrol.perLitre);
     expect(methane.fuel).toBeLessThan(propane.fuel); expect(propane.fuel).toBeLessThan(petrol.fuel);
     expect(methane.power).toBeLessThan(propane.power); expect(propane.power).toBeLessThan(petrol.power);
+  });
+  it('gives the old fuel its worth when the kind changes, so switching is neither a trick nor a loss', () => {
+    const c = new Career([]), money = c.state.money;
+    c.refuel('methane'); expect(c.state.money).toBeGreaterThan(money);
+    c.refuel('petrol'); expect(c.state.money).toBe(money);
+    drive(c, 400); const empty = c.state.money, direct = c.refuelCost('petrol');
+    c.refuel('methane'); c.refuel('petrol'); expect(empty - c.state.money).toBe(direct);
+  });
+  it('does not turn cheap gas into petrol for a poor player', () => {
+    const c = new Career([]); drive(c, 400); c.refuel('methane');
+    const litres = c.car.fuel; c.earn({ money: 1 - c.state.money, xp: 0 });
+    c.refuel('petrol'); expect(c.car.fuel).toBeLessThan(litres / 2); expect(c.state.money).toBe(0);
   });
 });
 

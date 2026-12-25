@@ -1,5 +1,8 @@
 import { along, type Arc, type CityMap } from '../world/data';
-import type { SignalColor } from './career';
+
+export type SignalColor = 'red' | 'amber' | 'green';
+/** Uzbek, Russian, English. */
+export type LocalName = [string, string, string];
 
 /** A line across one direction of a street that records whoever drives over it. */
 export interface Checkpoint {
@@ -12,8 +15,7 @@ export interface Checkpoint {
   halfWidth: number;
   /** km/h. */
   limit: number;
-  /** Uzbek, Russian, English. */
-  street: [string, string, string];
+  street: LocalName;
   signal?: { group: number; phase: number };
 }
 export type ReadSignal = (group: number, phase: number) => SignalColor;

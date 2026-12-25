@@ -8,11 +8,11 @@ export type Offence = 'speeding' | 'redLight';
 export const SPEED_TOLERANCE = 5;
 /** Worst first: the first matching row applies. */
 export const SPEEDING = [
-  { over: 40, amount: 8000, points: 4 },
-  { over: 20, amount: 3000, points: 2 },
-  { over: SPEED_TOLERANCE, amount: 1000, points: 1 },
+  { over: 40, amount: 8000, penaltyPoints: 4 },
+  { over: 20, amount: 3000, penaltyPoints: 2 },
+  { over: SPEED_TOLERANCE, amount: 1000, penaltyPoints: 1 },
 ];
-export const RED_LIGHT = { amount: 4000, points: 3 };
+export const RED_LIGHT = { amount: 4000, penaltyPoints: 3 };
 /** Share of the fine still owed up to and including this many game days; later it is owed in full. */
 export const DISCOUNTS = [{ days: 15, owed: 0.5 }, { days: 30, owed: 0.7 }];
 export const POINTS_WARNING = 8;
@@ -49,7 +49,7 @@ export const DAMAGE_POWER_LOSS = 0.5;
 /** Share of the car's price that a complete repair costs. */
 export const REPAIR_SHARE = 0.15;
 
-/** Tajriba needed to reach a Daraja: 0, 100, 300, 600, 1000... */
+/** Experience needed to reach a level: 0, 100, 300, 600, 1000... */
 export const xpForLevel = (level: number) => 50 * level * (level - 1);
 export const MAX_LEVEL = 20;
 
