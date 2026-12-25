@@ -27,7 +27,7 @@ export class CityMap {
   edges: Edge[]; arcs: Arc[] = []; nodes: Float32Array; half: number;
   /** Surface type per square metre. */
   surf: Uint8Array; size: number;
-  private walls = new Map<number, number[]>(); private posts = new Map<number, number[]>();
+  private walls = new Map<number, number[]>(); private tall = new Map<number, number[]>(); private posts = new Map<number, number[]>();
   private edgeGrid = new Map<number, number[]>();
   constructor(readonly raw: RawMap) {
     this.half = raw.half; this.size = raw.half * 2;
@@ -61,9 +61,15 @@ export class CityMap {
     for (let i = Math.floor((Math.min(x0, x1) - r) / CELL); i <= Math.floor((Math.max(x0, x1) + r) / CELL); i++)
       for (let j = Math.floor((Math.min(z0, z1) - r) / CELL); j <= Math.floor((Math.max(z0, z1) + r) / CELL); j++) f((i + 2048) * 4096 + j + 2048);
   }
-  private addWall(r: number[]) { for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; this.wall(r[i] / 10, r[i + 1] / 10, r[j] / 10, r[j + 1] / 10); } }
-  wall(x0: number, z0: number, x1: number, z1: number) { this.cells(x0, z0, x1, z1, 0, (k) => { let a = this.walls.get(k); if (!a) this.walls.set(k, (a = [])); a.push(x0, z0, x1, z1); }); }
+  private addWall(r: number[]) { for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; this.wall(r[i] / 10, r[i + 1] / 10, r[j] / 10, r[j + 1] / 10); this.wall(r[i] / 10, r[i + 1] / 10, r[j] / 10, r[j + 1] / 10, this.tall); } }
+  wall(x0: number, z0: number, x1: number, z1: number, into = this.walls) { this.cells(x0, z0, x1, z1, 0, (k) => { let a = into.get(k); if (!a) into.set(k, (a = [])); a.push(x0, z0, x1, z1); }); }
   post(x: number, z: number, r: number) { const k = this.key(x, z); let a = this.posts.get(k); if (!a) this.posts.set(k, (a = [])); a.push(x, z, r); }
+  /** How far a sight line gets before a building stops it, 0..1. Keeps the camera out of walls. */
+  sight(x0: number, z0: number, x1: number, z1: number): number {
+    const dx = x1 - x0, dz = z1 - z0; let best = 1;
+    this.cells(x0, z0, x1, z1, 0, (k) => { const w = this.tall.get(k); if (w) for (let i = 0; i < w.length; i += 4) { const ex = w[i + 2] - w[i], ez = w[i + 3] - w[i + 1], den = dx * ez - dz * ex; if (Math.abs(den) < 1e-6) continue; const qx = w[i] - x0, qz = w[i + 1] - z0, t = (qx * ez - qz * ex) / den, u = (qx * dz - qz * dx) / den; if (t > 0 && t < best && u >= 0 && u <= 1) best = t; } });
+    return best;
+  }
   /** Contacts of a circle with walls and posts; the normal points towards the circle's centre. */
   contacts(x: number, z: number, r: number): Hit[] {
     const out: Hit[] = [];

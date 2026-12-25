@@ -1,0 +1,9 @@
+// node dev/play.mjs <out prefix> <script.json>: opens the game headlessly, runs steps and saves pictures.
+// A step is { js?: string, shot?: string, size?: [w, h] }; the page's own loop is off, so `g.frame(dt)` moves time.
+import { createRequire } from 'node:module'; import { readFileSync, writeFileSync } from 'node:fs'; const { chromium } = createRequire('/')('playwright');
+const [out, file, url = 'http://localhost:5173/'] = process.argv.slice(2), steps = JSON.parse(readFileSync(file, 'utf8'));
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }), seen = new Set();
+p.on('console', (m) => { const s = m.text().slice(0, 700); if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver Message/.test(s) && !seen.has(s)) { seen.add(s); console.log(m.type(), s); } }); p.on('pageerror', (e) => console.log('ERR', e.stack.slice(0, 900)));
+const t0 = Date.now(); await p.goto(url + '#still'); await p.waitForFunction('window.__game || document.querySelector(".load p")?.textContent.includes("WebGL")', null, { timeout: 110000 }); console.log('ready', Date.now() - t0);
+for (const s of steps) { if (s.size) await p.setViewportSize({ width: s.size[0], height: s.size[1] }); if (s.js) { const r = await p.evaluate(`(async()=>{const g=window.__game;${s.js}})()`); if (r !== undefined) console.log(JSON.stringify(r)); } if (s.shot) { const q = await p.evaluate(() => { window.__game.frame(0); return window.__game.renderer.domElement.toDataURL('image/jpeg', 0.92); }); void q; await p.evaluate(() => new Promise((r) => { window.__game.frame(0); requestAnimationFrame(() => r()); })); await p.screenshot({ path: `${out}${s.shot}.jpg`, type: 'jpeg', quality: 90 }); console.log('shot', s.shot, Date.now() - t0); } }
+await b.close();

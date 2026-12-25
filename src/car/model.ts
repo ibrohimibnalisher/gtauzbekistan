@@ -1,27 +1,28 @@
 import * as THREE from 'three';
 import { buildBody, buildWheel, type Part, type Parts } from './body';
 import { DESIGNS } from './designs';
+import { lit } from '../world/light';
 import type { CarSpec } from './specs';
 
 const M = THREE.MeshStandardMaterial;
 /** Materials shared by every car; paint is made per car or tinted per instance. */
 export function carMaterials() {
-  const lamp = (color: number, emissive: number) => new M({ color, emissive, emissiveIntensity: 0, roughness: 0.12, metalness: 0.1 });
+  const lamp = (color: number, emissive: number) => lit(new M({ color, emissive, emissiveIntensity: 0, roughness: 0.12, metalness: 0.1 }), { reach: 11 }), solid = (o: THREE.MeshStandardMaterialParameters) => lit(new M(o), { reach: 11 });
   return {
-    trim: new M({ color: 0x15171a, roughness: 0.62 }),
-    gap: new M({ color: 0x050607, roughness: 0.9 }),
-    inner: new M({ color: 0x191a1d, roughness: 0.95 }),
-    cabin: new M({ color: 0x2b2a2c, roughness: 0.9 }),
+    trim: solid({ color: 0x15171a, roughness: 0.62 }),
+    gap: solid({ color: 0x050607, roughness: 0.9 }),
+    inner: solid({ color: 0x3a3b3e, roughness: 0.95 }),
+    cabin: new M({ color: 0x57524c, roughness: 0.9, emissive: 0x8f8a82, emissiveIntensity: 0 }),
     glass: new THREE.MeshPhysicalMaterial({ color: 0x0c1416, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.62, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false }),
-    chrome: new M({ color: 0xd5d9dc, roughness: 0.16, metalness: 1 }),
-    lampBowl: new M({ color: 0xb9c2c8, roughness: 0.14, metalness: 0.75 }),
+    chrome: solid({ color: 0xd5d9dc, roughness: 0.16, metalness: 1 }),
+    lampBowl: solid({ color: 0xb9c2c8, roughness: 0.14, metalness: 0.75 }),
     head: lamp(0xf5f7f8, 0xfff1d8), tail: lamp(0x8d0f12, 0xff1a10), brake: lamp(0xa81417, 0xff1408), reverse: lamp(0xe6e6e2, 0xffffff),
     amberL: lamp(0xd87414, 0xff8a00), amberR: lamp(0xd87414, 0xff8a00),
-    tyre: new M({ color: 0x141416, roughness: 0.88 }), rim: new M({ color: 0xc4c9cd, roughness: 0.3, metalness: 0.85 }), dark: new M({ color: 0x0c0d0e, roughness: 0.95 }),
+    tyre: solid({ color: 0x141416, roughness: 0.88 }), rim: solid({ color: 0xc4c9cd, roughness: 0.3, metalness: 0.85 }), dark: solid({ color: 0x0c0d0e, roughness: 0.95 }),
   };
 }
 export type CarMats = ReturnType<typeof carMaterials>;
-export const paintMaterial = (color: number) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.0 });
+export const paintMaterial = (color: number) => lit(new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.0 }), { reach: 11 });
 
 let plateNo = 0;
 export function plateTexture(text = ['01', ['A 217 KT', 'B 904 OA', 'H 555 TK'][plateNo++ % 3]]) {
@@ -52,7 +53,7 @@ export class CarModel {
   constructor(readonly spec: CarSpec, color: number, parts: Parts = buildBody(spec, true)) {
     const d = DESIGNS[spec.id]; this.eye = new THREE.Vector3(...d.eye);
     this.paint = paintMaterial(color);
-    const plate = new M({ map: plateTexture(), roughness: 0.5 });
+    const plate = lit(new M({ map: plateTexture(), roughness: 0.5 }), { reach: 11 });
     for (const k of Object.keys(parts) as Part[]) {
       const mat = k === 'paint' ? this.paint : k === 'plate' || k === 'plateRear' ? plate : this.mats[k];
       const m = new THREE.Mesh(parts[k], mat);
@@ -100,8 +101,8 @@ export class CarModel {
     const m = this.mats, running = l.low || l.high;
     m.head.emissiveIntensity = l.high ? 9 : l.low ? 5 : 0; m.tail.emissiveIntensity = running ? 1.4 : 0; m.brake.emissiveIntensity = l.brake ? 6 : running ? 1 : 0;
     m.reverse.emissiveIntensity = l.reverse ? 3 : 0; m.amberL.emissiveIntensity = l.left ? 5 : 0; m.amberR.emissiveIntensity = l.right ? 5 : 0;
-    void night;
+    m.cabin.emissiveIntensity = 0.16 - night * 0.12;
   }
   /** Glass seen from the driver's seat should barely darken the road. */
-  cabinView(on: boolean) { this.mats.glass.opacity = on ? 0.1 : 0.62; this.mats.glass.envMapIntensity = on ? 0.25 : 1.5; }
+  cabinView(on: boolean) { const g = this.body.getObjectByName('glass'); if (g) g.castShadow = !on; this.mats.glass.opacity = on ? 0.1 : 0.62; this.mats.glass.envMapIntensity = on ? 0.25 : 1.5; }
 }

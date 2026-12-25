@@ -240,7 +240,7 @@ lamps, plane = [], []
 for e in edges:                                   # lamps and plane trees along the streets
     if e['c'] not in ('trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified') or e['g'].length < 14: continue
     big_ = e['c'] in ('trunk', 'primary', 'secondary'); step = 30 if big_ else 34
-    sides = (1,) if e['ow'] or not big_ else (1, -1)
+    sides = (1,) if not big_ or (e['ow'] and e['w'] < 9.5) else (1, -1)
     ln = e['g'].length
     for sd in sides:
         off = e['w']/2 + .8
@@ -258,6 +258,17 @@ for e in edges:                                   # lamps and plane trees along 
                 a, b = e['g'].interpolate(max(0, s-1)), e['g'].interpolate(min(ln, s+1)); h = math.atan2(b.y-a.y, b.x-a.x)
                 m = e['g'].interpolate(s); o = e['w']/2 + (2.6 if big_ else 1.6)
                 plane.append(Point(m.x-math.sin(h)*sd*o, m.y+math.cos(h)*sd*o)); s += random.uniform(8, 12)
+park_l = []                                       # lamps along the park paths
+for pg in polys(park):
+    if pg.area < 250: continue
+    inner = pg.buffer(-.5)
+    for ip in polys(inner):
+        s = 6; ring = ip.exterior
+        while s < ring.length:
+            p = ring.interpolate(s); s += 7
+            if not AREA.contains(p) or road.distance(p) < 6 or walk.distance(p) > .8 or any(abs(p.x-l[0]) < 27 and abs(p.y-l[1]) < 27 and math.hypot(p.x-l[0], p.y-l[1]) < 27 for l in lamps + park_l): continue
+            q = walk.boundary.interpolate(walk.boundary.project(p)); park_l.append((p.x, p.y, math.atan2(q.y-p.y, q.x-p.x), 0))
+lamps += park_l
 for p in plane:
     if road.distance(p) > 1 and random.random() < .8: add_tree(p, 1)
 cell, keep = set(), []
@@ -355,6 +366,30 @@ places = [[u, r, e, x*10, z*10, k] for u, r, e, x, z, k in [
     ("Mingoʻrik metrosi", "Метро «Мингурик»", "Mingorik metro", -442, 1271, 'm'),
     ("Kosmonavtlar metrosi", "Метро «Космонавтлар»", "Kosmonavtlar metro", -1252, 660, 'm'),
     ("Hamid Olimjon metrosi", "Метро «Хамид Олимжон»", "Hamid Olimjon metro", 1341, -785, 'm')]]
+
+# ---------------------------------------------------------------- tidy street names: one trilingual entry per street
+def tidy(names):
+    import re, collections
+    lat = dict(zip('абвгдежзийклмнопрстуфхцчшъыьэюя', ['a','b','v','g','d','e','j','z','i','y','k','l','m','n','o','p','r','s','t','u','f','x','s','ch','sh','','i','','e','yu','ya'])); lat.update({'ё':'yo','ў':'oʻ','қ':'q','ғ':'gʻ','ҳ':'h'})
+    fix = {'Srkver': ('Amir Temur xiyoboni', 'Сквер Амира Темура', 'Amir Temur Square'), 'Navoiy strato': ('Alisher Navoiy koʻchasi', 'Алишера Навои улица', 'Alisher Navoiy Street'), 'Дорога ведущая к 2 мойкам и автосервису': ('Xizmat yoʻli', 'Служебный проезд', 'Service road')}
+    cyr = lambda t: bool(re.search('[а-яё]', t.lower())); out = []
+    for uz, ru, en in names:
+        uz, ru, en = (re.sub('[\u200b]', '', t) for t in (uz, ru, en))
+        if uz in fix: out.append(list(fix[uz])); continue
+        if cyr(uz):
+            lane = 'переулок' in uz; core = re.sub('улица+|переулок|проезд', '', uz).strip(); core = re.sub('ская$', '', core)
+            t = ''.join(lat.get(c.lower(), c) if c.islower() else lat.get(c.lower(), c).capitalize() for c in core); uz = t + (' tor koʻchasi' if lane else ' koʻchasi')
+        uz = re.sub("([OoGg])['’‘ʼ]", '\\1ʻ', uz); uz = re.sub("ʻko", 'ʻ ko', re.sub("['’‘]", 'ʼ', uz)); uz = re.sub('koʻcha$', 'koʻchasi', uz).replace('-otish', '-oʻtish').replace('Navoiy koʻchasi', 'Alisher Navoiy koʻchasi').replace('Alisher Alisher', 'Alisher').replace('Yaʼxyo', 'Yahyo').replace('Yaxʼyo', 'Yahyo').replace('Yaxyo', 'Yahyo').replace('Maxatma', 'Mahatma')
+        for a, b in {'Ulmasa Umarbekova': 'Oʻlmas Umarbekov', 'Xamidulli Aripova': 'Hamidulla Oripov', 'Djavaxarlala Neru': 'Javoharlal Neru', 'Maxatmi Gandi': 'Mahatma Gandi', 'Lva Tolstogo': 'Lev Tolstoy', 'Xodjent': 'Xoʻjand', 'Samarkand': 'Samarqand', 'Dostaevskiy Street': 'Dostoyevskiy koʻchasi', 'Niazbek Street': 'Niyozbek yoʻli koʻchasi', 'Niyozbek yulli': 'Niyozbek yoʻli', 'Niyozbek Yuli': 'Niyozbek yoʻli', 'Alay koʻ': 'Oloy koʻ', 'Alleya Paradov koʻchasi': 'Paradlar xiyoboni', 'Anxor Buyi': 'Anhor boʻyi', 'Xamid': 'Hamid', 'kochasi': 'koʻchasi', 'ko`chasi': 'koʻchasi'}.items(): uz = uz.replace(a, b)
+        if uz.startswith('Movarounnahr') or uz.startswith('Hamid Olimjon'): en = uz.replace(' koʻchasi', ' Street').replace(' maydoni', ' Square')
+        out.append([uz, ru.replace('улицаа', 'улица'), en])
+    pick = collections.defaultdict(lambda: (collections.Counter(), collections.Counter()))
+    for uz, ru, en in out:
+        if cyr(ru): pick[uz][0][ru] += 1
+        if not cyr(en) and not re.search("ko.?chasi|улица", en): pick[uz][1][en[0].upper() + en[1:].replace(' street', ' Street').replace(' avenue', ' Avenue')] += 1
+    plain = lambda uz: re.sub(' ?(shoh )?koʻchasi$', '', uz)
+    return [[uz, (pick[uz][0].most_common(1) or [(plain(uz),)])[0][0], (pick[uz][1].most_common(1) or [(plain(uz) + (' Street' if uz.endswith('koʻchasi') else ''),)])[0][0]] for uz, ru, en in out]
+names = tidy(names)
 
 C = ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service']
 out = dict(version=1, half=HALF, source='© OpenStreetMap contributors (ODbL), via Overture Maps 2026-12-16', names=names,

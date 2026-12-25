@@ -25,6 +25,8 @@ export class CarBody {
     this.a = spec.wheelbase * 0.47; this.b = spec.wheelbase * 0.53;
     this.inertia = spec.mass * (spec.length ** 2 + spec.width ** 2) / 12;
   }
+  /** Time not simulated yet; the picture runs ahead by this much, so motion stays even. */
+  get pending() { return this.acc; }
   get kmh() { return Math.abs(this.u) * 3.6; }
   get reversing() { return this.gear < 0; }
   place(x: number, z: number, yaw: number) { Object.assign(this, { x, z, yaw, u: 0, v: 0, r: 0, steer: 0, gear: 1, rpm: 900, ax: 0, ay: 0, slip: 0 }); }

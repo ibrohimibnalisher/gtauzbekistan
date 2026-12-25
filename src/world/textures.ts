@@ -19,7 +19,7 @@ function pixels(n: number, f: (i: number, x: number, y: number) => RGB) { return
 
 export function groundTextures() {
   const n = 512, a = noise(n, 8, 5, 1), b = noise(n, 64, 3, 2), r = rng(5), sp = Float32Array.from({ length: n * n }, r);
-  const asphalt = pixels(n, (i) => { const v = 74 + (a[i] - 0.5) * 34 + (b[i] - 0.5) * 26 + (sp[i] > 0.93 ? 26 : sp[i] < 0.07 ? -16 : 0); return [v, v * 1.005, v * 1.03]; });
+  const asphalt = pixels(n, (i) => { const v = 96 + (a[i] - 0.5) * 34 + (b[i] - 0.5) * 26 + (sp[i] > 0.93 ? 26 : sp[i] < 0.07 ? -16 : 0); return [v * 1.01, v, v * 0.985]; });
   const grass = pixels(n, (i) => { const v = (a[i] - 0.5) * 60 + (b[i] - 0.5) * 70 + (sp[i] - 0.5) * 26; return [88 + v * 0.8, 112 + v, 52 + v * 0.5]; });
   const dirt = pixels(n, (i) => { const v = (a[i] - 0.5) * 46 + (b[i] - 0.5) * 26 + (sp[i] - 0.5) * 12; return [158 + v, 150 + v, 136 + v * 0.95]; });
   const paver = canvas(n, n, (g) => {

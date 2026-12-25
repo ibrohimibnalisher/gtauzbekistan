@@ -12,7 +12,7 @@ export function bakeLamps(raw: RawMap) {
   const n = 2048, span = raw.half * 2, k = n / span, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d')!;
   g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.globalCompositeOperation = 'lighter';
   for (let i = 0; i < raw.lamps.length; i += 4) {
-    const a = (raw.lamps[i + 2] * Math.PI) / 180, big = raw.lamps[i + 3], R = big ? 19 : 14, x = (raw.lamps[i] / 10 + Math.cos(a) * (big ? 2.4 : 1.2) + raw.half) * k, y = (raw.lamps[i + 1] / 10 + Math.sin(a) * (big ? 2.4 : 1.2) + raw.half) * k;
+    const a = (raw.lamps[i + 2] * Math.PI) / 180, big = raw.lamps[i + 3], R = big ? 24 : 17, x = (raw.lamps[i] / 10 + Math.cos(a) * (big ? 2.4 : 1.2) + raw.half) * k, y = (raw.lamps[i + 1] / 10 + Math.sin(a) * (big ? 2.4 : 1.2) + raw.half) * k;
     const q = g.createRadialGradient(x, y, 0, x, y, R * k); q.addColorStop(0, 'rgb(190,190,190)'); q.addColorStop(0.3, 'rgb(120,120,120)'); q.addColorStop(0.62, 'rgb(38,38,38)'); q.addColorStop(1, 'rgb(0,0,0)'); g.fillStyle = q; g.fillRect(x - R * k, y - R * k, 2 * R * k, 2 * R * k);
   }
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.generateMipmaps = true; city.lampMap.value = t; city.lampSpan.value = span;
@@ -47,13 +47,16 @@ export function lit<T extends THREE.MeshStandardMaterial>(m: T, o: Opts = {}): T
       diffuseColor.rgb *= mix(.8, 1., smoothstep(0., 5., vCity.y));`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .07, glassK);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, .75, glassK);');
+    // Leaf cards seen edge-on look like spikes, so they are left out.
+    if (o.sway) f = f.replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 cardN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); if (abs(dot(cardN, normalize(vViewPosition))) < .26) discard;`);
     s.fragmentShader = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       vec2 luv = vCity.xz / uLampSpan + .5;
       float lamp = texture2D(uLampMap, luv).r * uNight * smoothstep(${(o.reach ?? 9).toFixed(1)}, 3., vCity.y);
-      totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .78, .5) * lamp * 1.05;
+      totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .78, .5) * lamp * 1.15;
       ${o.facade ? `vec2 cell = floor(vBay) + vec2(vSeed*17., vSeed*3.); float hr = h21(cell); float on = step(fl < .5 ? .45 : .66, hr) * uNight;
-      vec3 room = mix(vec3(1.,.72,.38), vec3(.95,.93,.82), step(.88, hr)) * (.45 + .75*h21(cell+7.));
-      totalEmissiveRadiance += glassK * on * room * (.55 + .45*fract(vBay.y)) * 1.15;` : ''}`);
+      vec3 room = mix(vec3(1.,.56,.2), vec3(.9,.86,.7), step(.94, hr)) * (.45 + .75*h21(cell+7.));
+      totalEmissiveRadiance += glassK * on * room * (.55 + .45*fract(vBay.y)) * .62;` : ''}`);
   };
   m.customProgramCacheKey = () => JSON.stringify(o);
   return m;

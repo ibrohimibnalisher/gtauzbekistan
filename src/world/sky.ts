@@ -30,17 +30,19 @@ const FS = `
     }
     if (!plain) col += glow*smoothstep(.99965,.9999,dot(d,sun))*24.*(1.-night);
     if (d.y < 0.) col = mix(hor, hor*.42, smoothstep(0.,-.12,d.y));
+    if (plain) { // what lights the shade: sky softened by pale walls and paving
+      float l = dot(col, vec3(.3,.55,.15)); col = mix(col, vec3(l), .5); if (d.y < 0.) col = mix(col, vec3(1.06,1.,.9)*dot(hor, vec3(.3,.55,.15))*.6, smoothstep(0.,-.2,d.y)); }
     gl_FragColor = vec4(col, 1.);
   }`;
 type Key = { e: number; zen: number; hor: number; glow: number; sunC: number; sunI: number; amb: number };
 const KEYS: Key[] = [
-  { e: -18, zen: 0x04070f, hor: 0x101622, glow: 0x000000, sunC: 0x8fa6cc, sunI: 0.16, amb: 0.5 },
-  { e: -9, zen: 0x0a1226, hor: 0x2a2c40, glow: 0x3a2018, sunC: 0x8fa6cc, sunI: 0.14, amb: 0.6 },
-  { e: -3, zen: 0x1d3158, hor: 0xa0675a, glow: 0xb05a28, sunC: 0xff8a50, sunI: 0.05, amb: 0.8 },
-  { e: 2, zen: 0x35588c, hor: 0xe0a077, glow: 0xff9040, sunC: 0xff9a55, sunI: 1.7, amb: 0.9 },
-  { e: 10, zen: 0x3a72b4, hor: 0xd8cdb8, glow: 0xffc080, sunC: 0xffc78c, sunI: 3.0, amb: 1 },
-  { e: 25, zen: 0x2f74c4, hor: 0xb9d2e2, glow: 0xffe6c0, sunC: 0xffe8cc, sunI: 3.7, amb: 1.05 },
-  { e: 60, zen: 0x2569c0, hor: 0xb2d0e6, glow: 0xfff2dc, sunC: 0xfff4e4, sunI: 4.0, amb: 1.1 },
+  { e: -18, zen: 0x0a1428, hor: 0x2b3042, glow: 0x000000, sunC: 0x9db4dc, sunI: 0.42, amb: 1.5 },
+  { e: -9, zen: 0x111d3a, hor: 0x42405a, glow: 0x3a2018, sunC: 0x9db4dc, sunI: 0.34, amb: 1.4 },
+  { e: -3, zen: 0x25406e, hor: 0xb87a62, glow: 0xc0622a, sunC: 0xff8a50, sunI: 0.1, amb: 2 },
+  { e: 2, zen: 0x3d6399, hor: 0xe6b48a, glow: 0xffa050, sunC: 0xffa060, sunI: 2.4, amb: 2.1 },
+  { e: 10, zen: 0x3a72b4, hor: 0xd8cdb8, glow: 0xffc080, sunC: 0xffc78c, sunI: 3.4, amb: 1.9 },
+  { e: 25, zen: 0x2f74c4, hor: 0xb9d2e2, glow: 0xffe6c0, sunC: 0xffe8cc, sunI: 4.0, amb: 1.75 },
+  { e: 60, zen: 0x2569c0, hor: 0xb2d0e6, glow: 0xfff2dc, sunC: 0xfff4e4, sunI: 4.2, amb: 1.7 },
 ];
 export class Sky {
   readonly mesh: THREE.Mesh; readonly sun = new THREE.DirectionalLight(0xffffff, 3); readonly dir = new THREE.Vector3(0, 1, 0);

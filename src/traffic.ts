@@ -1,50 +1,17 @@
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { buildBody, buildWheel, type Part } from './car/body';
-import { carMaterials, paintMaterial } from './car/model';
 import type { CarBody } from './car/physics';
 import { CARS } from './car/specs';
 import { along, laneOffset, SERVICE, type Arc, type CityMap } from './world/data';
-import { city, lit } from './world/light';
-import { signalColor } from './world/props';
+import { signalColor } from './world/signals';
 import { wrap } from './world/route';
-import { glowTexture } from './world/textures';
 
 export interface TrafficCar { kind: number; x: number; z: number; yaw: number; v: number; vx: number; vz: number; spin: number; stun: number; arcs: Arc[]; lanes: number[]; s: number; color: number; wait: number; brake: boolean; turn: number; cruise: number; roll: number; len: number; wid: number; mass: number; steer: number }
 const COLORS = [0xf3f3f0, 0xf3f3f0, 0xf3f3f0, 0xdcdedf, 0xb4babd, 0x8b9195, 0x1b1e21, 0x1b1e21, 0x2a4766, 0x6b1f24, 0x7a7566];
-const BUS = CARS.length;
+export const BUS = CARS.length;
 
+/** Traffic rules and movement. Knows nothing about graphics; see traffic-view.ts. */
 export class Traffic {
-  readonly cars: TrafficCar[] = []; readonly group = new THREE.Group(); target = 40; enabled = true;
-  private meshes: { part: string; mesh: THREE.InstancedMesh }[][] = []; private wheelM: THREE.InstancedMesh[][] = []; private pool: THREE.InstancedMesh; private streets: Arc[]; private rnd = Math.random;
-  constructor(private map: CityMap, max: number) {
-    this.streets = map.arcs.filter((a) => a.edge.cls < 6 && a.edge.len > 12);
-    const base = carMaterials(), paint = () => lit(paintMaterial(0xffffff) as THREE.MeshPhysicalMaterial, { reach: 11 });
-    base.glass.opacity = 0.88; base.head.emissiveIntensity = 0;
-    const lamp = { head: base.head, tail: base.tail, brake: base.brake } as Record<string, THREE.Material>;
-    const wrapM = (g: THREE.BufferGeometry, m: THREE.Material, n: number, sh: boolean) => { const o = new THREE.InstancedMesh(g, m, n); o.castShadow = sh; o.receiveShadow = true; o.frustumCulled = false; o.count = 0; this.group.add(o); return o; };
-    for (const spec of CARS) {
-      const parts = buildBody(spec, false), dark: THREE.BufferGeometry[] = [], list: { part: string; mesh: THREE.InstancedMesh }[] = [];
-      for (const k of Object.keys(parts) as Part[]) { const g = parts[k]!; if (['trim', 'gap', 'inner', 'cabin'].includes(k)) { dark.push(g); continue; } if (k === 'plate' || k === 'plateRear') { g.deleteAttribute('uv'); list.push({ part: k, mesh: wrapM(g, base.lampBowl, max, false) }); continue; }
-        const m = k === 'paint' ? paint() : lamp[k] ?? base[k as keyof typeof base]; const mesh = wrapM(g, m, max, k === 'paint' || k === 'glass'); if (k === 'glass') mesh.renderOrder = 2; if (k === 'paint' || k === 'brake') mesh.setColorAt(0, new THREE.Color(1, 1, 1)); list.push({ part: k, mesh }); }
-      list.push({ part: 'dark', mesh: wrapM(mergeGeometries(dark)!, base.trim, max, true) }); this.meshes.push(list);
-      const w = buildWheel(spec, false); this.wheelM.push([wrapM(mergeGeometries([w.tyre, w.dark])!, base.tyre, max * 4, false), wrapM(w.rim, base.rim, max * 4, false)]);
-    }
-    // City bus: green and white, eleven metres.
-    const B = (l: number, h: number, w: number, x: number, y: number, z: number) => { const g = new THREE.BoxGeometry(l, h, w).translate(x, y, z).toNonIndexed(); g.deleteAttribute('uv'); return g; };
-    const busParts: [string, THREE.BufferGeometry, THREE.Material][] = [
-      ['paint', mergeGeometries([B(11.4, 1.15, 2.5, 0, 0.95, 0), B(11.4, 0.42, 2.5, 0, 2.92, 0), B(3.6, 0.28, 1.6, -1.6, 3.24, 0)])!, lit(new THREE.MeshStandardMaterial({ color: 0x1f8a58, roughness: 0.35 }), { reach: 11 })],
-      ['glass', B(11.3, 1.22, 2.44, 0, 2.12, 0), lit(new THREE.MeshStandardMaterial({ color: 0x141d21, roughness: 0.08, metalness: 0.5, emissive: 0xffe0a8, emissiveIntensity: 0.0 }), { reach: 11 })],
-      ['white', mergeGeometries([B(11.42, 0.16, 2.52, 0, 1.44, 0), ...[-4.2, -1.4, 1.4, 4.2].map((x) => B(0.14, 1.24, 2.5, x, 2.12, 0))])!, lit(new THREE.MeshStandardMaterial({ color: 0xf1f1ec, roughness: 0.4 }), { reach: 11 })],
-      ['head', mergeGeometries([B(0.06, 0.2, 0.4, 5.7, 0.85, 0.9), B(0.06, 0.2, 0.4, 5.7, 0.85, -0.9)])!, base.head], ['brake', mergeGeometries([B(0.06, 0.36, 0.2, -5.71, 1.1, 1.05), B(0.06, 0.36, 0.2, -5.71, 1.1, -1.05)])!, base.brake],
-      ['dark', mergeGeometries([B(11, 0.3, 2.3, 0, 0.36, 0), B(0.05, 0.3, 1.7, 5.71, 2.9, 0)])!, base.trim]];
-    this.meshes.push(busParts.map(([part, g, m]) => { const mesh = wrapM(g, m, 12, part === 'paint'); if (part === 'paint' || part === 'brake') mesh.setColorAt(0, new THREE.Color(1, 1, 1)); return { part, mesh }; }));
-    const bw = buildWheel({ ...CARS[1], wheelRadius: 0.48 }, false); this.wheelM.push([wrapM(mergeGeometries([bw.tyre, bw.dark])!, base.tyre, 48, false), wrapM(bw.rim, base.rim, 48, false)]);
-    // Headlight pools on the asphalt after dark.
-    const pg = new THREE.PlaneGeometry(13, 5.5).rotateX(-Math.PI / 2).translate(8.6, 0.05, 0); this.pool = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xffe2b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4 }), max + 12); this.pool.frustumCulled = false; this.pool.count = 0; this.group.add(this.pool);
-    this.mats = base;
-  }
-  private mats: ReturnType<typeof carMaterials>;
+  readonly cars: TrafficCar[] = []; target = 40; enabled = true; private streets: Arc[];
+  constructor(private map: CityMap, private rnd: () => number = Math.random) { this.streets = map.arcs.filter((a) => a.edge.cls < 6 && a.edge.len > 12); }
   private choose(a: Arc): Arc | null {
     const h = along(a, a.edge.len).h, o = a.out.filter((b) => b.edge.cls !== SERVICE && b.edge.cls < 6); if (!o.length) return null;
     const w = o.map((b) => { const t = Math.abs(wrap(along(b, 1).h - h)); return (t > 2.2 ? 0.02 : t < 0.4 ? 5 : 1.5) * (b.edge.cls <= a.edge.cls ? 2 : 1); }); let q = this.rnd() * w.reduce((x, y) => x + y, 0); for (let i = 0; i < o.length; i++) if ((q -= w[i]) <= 0) return o[i]; return o[0];
@@ -103,18 +70,5 @@ export class Traffic {
           c.x -= nx * (sum - d) * 0.4; c.z -= nz * (sum - d) * 0.4; if (hit > 0.8) { const j2 = (hit * 1.18 * me.spec.mass) / (me.spec.mass + c.mass); c.vx = cvx - nx * j2; c.vz = cvz - nz * j2; c.spin = Math.max(-2.2, Math.min(2.2, ((ox - c.x) * -nz - (oz - c.z) * -nx) * -j2 * 0.28)); c.stun = 1.6 + hit * 0.25; hard = Math.max(hard, hit); } } }
     }
     return hard;
-  }
-  render(time: number) {
-    const night = city.night.value, n = this.meshes.map(() => 0), m = new THREE.Matrix4(), w = new THREE.Matrix4(), col = new THREE.Color(), e = new THREE.Euler(), l = new THREE.Matrix4(); let pools = 0; void time;
-    for (const c of this.cars) {
-      const k = c.kind, i = n[k]++; if (k === BUS && i >= 12) continue; m.makeRotationY(-c.yaw).setPosition(c.x, 0, c.z);
-      for (const { part, mesh } of this.meshes[k]) { mesh.setMatrixAt(i, m); if (part === 'paint' && k !== BUS) mesh.setColorAt(i, col.set(c.color)); if (part === 'brake') mesh.setColorAt(i, c.brake ? col.setRGB(1, 1, 1) : col.setRGB(0.4, 0.4, 0.4)); }
-      const wb = k === BUS ? 5.8 : CARS[k].wheelbase, tr = k === BUS ? 2.2 : CARS[k].track, wr = k === BUS ? 0.48 : CARS[k].wheelRadius; let j = 0;
-      for (const fx of [1, -1]) for (const s of [1, -1]) { e.set(0, (fx > 0 ? -c.steer : 0) + (s < 0 ? Math.PI : 0), -c.roll * (s > 0 ? 1 : -1) * (0.3 / wr), 'YXZ'); w.makeRotationFromEuler(e).setPosition((fx * wb) / 2, wr, (s * tr) / 2); l.multiplyMatrices(m, w); for (const o of this.wheelM[k]) o.setMatrixAt(i * 4 + j, l); j++; }
-      if (night > 0.2) this.pool.setMatrixAt(pools++, m);
-    }
-    this.meshes.forEach((list, k) => { for (const { mesh } of list) { mesh.count = n[k]; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; } for (const o of this.wheelM[k]) { o.count = n[k] * 4; o.instanceMatrix.needsUpdate = true; } });
-    this.pool.count = pools; this.pool.instanceMatrix.needsUpdate = true; (this.pool.material as THREE.MeshBasicMaterial).opacity = night * 0.5;
-    this.mats.head.emissiveIntensity = night * 6; this.mats.tail.emissiveIntensity = night * 1.6; this.mats.brake.emissiveIntensity = 1.2 + night;
   }
 }

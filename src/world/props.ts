@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { along, type Arc, type CityMap } from './data';
+import { along, type CityMap } from './data';
 import { Soup } from './city';
 import { city, lit } from './light';
+import { signalColor } from './signals';
 import { glowTexture, leafTexture, rng } from './textures';
 
 const Std = THREE.MeshStandardMaterial;
@@ -26,11 +27,12 @@ function treeGeometry(kind: number, fine: boolean) {
 export class Trees {
   readonly group = new THREE.Group(); private data: { x: number; z: number; k: number; s: number; a: number; t: number }[] = [];
   private near: THREE.InstancedMesh[][] = []; private far: THREE.InstancedMesh[][] = []; private at = new THREE.Vector3(1e9, 0, 0); private look = new THREE.Vector3();
-  constructor(map: CityMap, private reach: number, private nearR: number) {
+  constructor(map: CityMap, public reach: number, public nearR: number) {
     const t = map.raw.trees, r = rng(3); for (let i = 0; i < t.length; i += 3) { const s = map.surface(t[i] / 10, t[i + 1] / 10); if (s === 1) continue; this.data.push({ x: t[i] / 10, z: t[i + 1] / 10, k: t[i + 2], s: 0.72 + r() * 0.62, a: r() * 6.28, t: r() }); }
     const bark = [0x5d5042, 0xb3a78f].map((c) => lit(new Std({ color: c, roughness: 0.95 }), { reach: 12 })), leaf = [84, 74].map((h) => { const m = lit(new Std({ map: leafTexture(h), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85, color: 0xf2f4e6 }), { reach: 13, sway: true }); m.shadowSide = THREE.DoubleSide; return m; });
     for (const fine of [true, false]) for (let k = 0; k < 2; k++) { const g = treeGeometry(k, fine), cap = fine ? 1400 : this.data.length; const set = [new THREE.InstancedMesh(g.leaves, leaf[k], cap), new THREE.InstancedMesh(g.trunk, bark[k], cap)]; set[0].setColorAt(0, new THREE.Color(1, 1, 1)); for (const m of set) { m.frustumCulled = false; m.count = 0; m.castShadow = fine; m.receiveShadow = true; this.group.add(m); } (fine ? this.near : this.far)[k] = set; }
   }
+  refresh() { this.at.setX(1e9); }
   update(cam: THREE.Vector3, dir: THREE.Vector3) {
     if (cam.distanceToSquared(this.at) < 100 && dir.dot(this.look) > 0.985) return; this.at.copy(cam); this.look.copy(dir);
     const n = [0, 0], f = [0, 0], m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(), l = Math.hypot(dir.x, dir.z) || 1, dx = dir.x / l, dz = dir.z / l;
@@ -42,10 +44,6 @@ export class Trees {
     for (let k = 0; k < 2; k++) { this.near[k].forEach((o) => { o.count = n[k]; o.instanceMatrix.needsUpdate = true; }); this.far[k].forEach((o) => { o.count = f[k]; o.instanceMatrix.needsUpdate = true; }); this.near[k][0].instanceColor!.needsUpdate = this.far[k][0].instanceColor!.needsUpdate = true; }
   }
 }
-
-/** Traffic lights share one clock per junction: two phases, each green, amber, then all red. */
-export const CYCLE = 34;
-export function signalColor(group: number, phase: number, time: number): 'red' | 'amber' | 'green' { const t = (time + group * 7.3) % CYCLE, q = phase ? (t + CYCLE / 2) % CYCLE : t; return q < 12.5 ? 'green' : q < 15 ? 'amber' : 'red'; }
 
 export class Props {
   readonly group = new THREE.Group(); private heads: { g: number; p: number; i: number }[] = []; private bulbs: THREE.InstancedMesh; private last = '';
@@ -85,7 +83,7 @@ export class Props {
     const fs = new Soup(); for (const f of raw.fences) { const t = f[f.length - 1], h = t === 0 ? 1.5 : t === 1 ? 2.1 : 1, col = t === 0 ? [0.12, 0.2, 0.19] : t === 1 ? [0.62, 0.54, 0.42] : [0.09, 0.17, 0.05], w = t === 2 ? 0.35 : t === 1 ? 0.13 : 0.02;
       for (let i = 0; i + 4 < f.length; i += 2) { const ax = f[i] / 10, az = f[i + 1] / 10, bx = f[i + 2] / 10, bz = f[i + 3] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.1) continue; const dx = (bx - ax) / l, dz = (bz - az) / l, nx = dz * w, nz = -dx * w;
         const slab = (u0: number, u1: number, y0: number, y1: number) => { const P = (u: number, s: number, y: number) => [ax + dx * u + nx * s, y, az + dz * u + nz * s]; for (const s of [1, -1]) fs.quad(P(u0, s, y0), P(u0, s, y1), P(u1, s, y1), P(u1, s, y0), [dz * s, 0, -dx * s], col); fs.quad(P(u0, 1, y1), P(u0, -1, y1), P(u1, -1, y1), P(u1, 1, y1), [0, 1, 0], col); };
-        if (t) slab(0, l, 0, h); else { slab(0, l, 0.25, 0.31); slab(0, l, h - 0.15, h - 0.09); for (let u = 0; u < l; u += 0.32) slab(u, u + 0.035, 0.1, h); } } }
+        if (t) slab(0, l, 0, h); else { slab(0, l, 0.25, 0.31); slab(0, l, h - 0.15, h - 0.09); for (let u = 0; u < l; u += 0.4) { const X = (q: number, y: number) => [ax + dx * q, y, az + dz * q]; fs.quad(X(u, 0.1), X(u, h), X(u + 0.05, h), X(u + 0.05, 0.1), [dz, 0, -dx], col); } } } }
     const fm = new THREE.Mesh(fs.geo(), lit(new Std({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }))); fm.castShadow = fm.receiveShadow = true; this.group.add(fm);
 
     // Fountains.
@@ -93,7 +91,7 @@ export class Props {
     const rims = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.06, 8, 40).rotateX(Math.PI / 2), lit(new Std({ color: 0xcfc6b4, roughness: 0.6 })), fo.length); fo.forEach(([x, z, r], i) => { m.makeScale(r, 5, r).setPosition(x, 0.3, z); rims.setMatrixAt(i, m); }); rims.frustumCulled = false; this.group.add(rims);
     const jet: THREE.Matrix4[] = []; for (const [x, z, r] of fo) { const n = r > 3 ? 9 : 4; for (let i = 0; i < n; i++) { const a = (i / (n - 1)) * 6.28, d = i ? r * 0.55 : 0; jet.push(new THREE.Matrix4().makeScale(0.5 + r * 0.05, (i ? 1.4 : 2.6) + r * 0.25, 0.5 + r * 0.05).setPosition(x + Math.cos(a) * d, 0.1, z + Math.sin(a) * d)); } }
     const jm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: city.time, n: city.night }, vertexShader: 'varying vec2 u; void main(){ u=uv; vec3 p=position; float y=p.y; p.xz*=.16+.9*pow(1.-abs(2.*uv.y-1.),.0)*uv.y*uv.y; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.); }', fragmentShader: 'varying vec2 u; uniform float t,n; void main(){ float s=fract(sin(floor(u.x*26.)*91.7)*431.); float d=fract(u.y*(1.5+s)-t*(1.1+s)+s); float a=(.18+.5*step(.45,d)*s)*(1.-u.y*.75); gl_FragColor=vec4(mix(vec3(.86,.93,.97),vec3(.25,.55,.62),n*.6),a*.62); }' });
-    this.jets = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 26, 8, true).translate(0, 0.5, 0), jm, jet.length); jet.forEach((q, i) => this.jets.setMatrixAt(i, q)); this.jets.frustumCulled = false; this.group.add(this.jets);
+    this.jets = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 14, 4, true).translate(0, 0.5, 0), jm, jet.length); jet.forEach((q, i) => this.jets.setMatrixAt(i, q)); this.jets.frustumCulled = false; this.group.add(this.jets);
   }
   update(time: number) {
     const n = city.night.value; this.headMat.emissiveIntensity = n * 7; const pm = this.glow.material as THREE.PointsMaterial; pm.opacity = n * 0.62; this.glow.visible = n > 0.02;
@@ -101,4 +99,3 @@ export class Props {
     this.heads.forEach((h, i) => { const c = signalColor(h.g, h.p, time), lit_ = h.i === (c === 'red' ? 0 : c === 'amber' ? 1 : 2); this.bulbs.setColorAt(i, (lit_ ? on : off)[h.i]); }); this.bulbs.instanceColor!.needsUpdate = true;
   }
 }
-export const arcRed = (a: Arc, time: number) => (a.signal ? signalColor(a.signal.group, a.signal.phase, time) !== 'green' : false);
