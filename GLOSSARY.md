@@ -1,6 +1,6 @@
-# Toshkent haydash o'yini
+# Toshkent Ko'chalari
 
-Toshkent shahrida mashina haydash haqidagi brauzer o'yini. Bu fayl loyihadagi atamalarning yagona ma'nosini belgilaydi.
+Toshkent shahrida mashina haydash haqidagi brauzer o'yini. "Toshkent Ko'chalari" vaqtinchalik nom. Bu fayl loyihadagi atamalarning yagona ma'nosini belgilaydi.
 
 ## Atamalar
 
@@ -28,3 +28,20 @@ _Avoid_: race, musobaqa
 **Piyoda**:
 O'yinchi mashinadan tushib yuradigan rejim.
 _Avoid_: on-foot, yurish
+
+**18+ rejimi**:
+Qurol, mushtlashish va mashina o'g'irlashni yoqadigan sozlama. Alohida rejim emas, odatda o'chiq; usiz o'yin 12+ hisoblanadi.
+
+### Karyera
+
+**Daraja**:
+O'yinchining tajribasi bilan oshadigan karyera bosqichi. Qimmat mashinalar ma'lum **Daraja** talab qiladi.
+_Avoid_: level, reyting
+
+**Reyting**:
+**Taksi** haydovchisiga yo'lovchilar bergan baho.
+_Avoid_: daraja, ball
+
+**Jarima bali**:
+Qoidabuzarlik uchun yoziladigan ball. 12 taga yetsa, guvohnoma olib qo'yilishi mumkin.
+_Avoid_: ball (yolg'iz o'zi)
