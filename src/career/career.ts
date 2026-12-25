@@ -1,5 +1,8 @@
 import { crosses, type Checkpoint, type ReadSignal } from './checkpoints';
-import { CHECKPOINT_PAUSE, DISCOUNTS, POINTS_LIMIT, POINTS_WARNING, RED_LIGHT, SPEEDING, START_MONEY, type Offence } from './rules';
+import {
+  CAR_COSTS, CHECKPOINT_PAUSE, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, MAX_LEVEL, POINTS_LIMIT,
+  POINTS_WARNING, RED_LIGHT, REPAIR_SHARE, SOFT_HIT, SPEEDING, START_MONEY, xpForLevel, type CarId, type FuelKind, type Offence,
+} from './rules';
 
 export type SignalColor = 'red' | 'amber' | 'green';
 /** What the player's car did during one step. `impact` is the hardest closing speed in m/s. */
@@ -8,8 +11,11 @@ export interface Motion { x: number; z: number; kmh: number; impact: number }
 export interface Elapsed { seconds: number; days: number }
 
 export interface Fine { id: number; offence: Offence; kmh: number; limit: number; street: [string, string, string]; day: number; amount: number; points: number }
+/** `fuel` is in litres of petrol equivalent, `damage` runs from 0 to 1. */
+export interface OwnedCar { fuel: number; fuelKind: FuelKind; damage: number }
 export interface CareerState {
-  money: number;
+  money: number; xp: number;
+  current: CarId; cars: Partial<Record<CarId, OwnedCar>>;
   /** Game days since the career began. */
   day: number;
   penaltyPoints: number; licence: boolean;
@@ -18,10 +24,13 @@ export interface CareerState {
 export type CareerEvent =
   | { type: 'fined'; fine: Fine }
   | { type: 'pointsWarning'; penaltyPoints: number }
-  | { type: 'licenceTaken' };
-export type Result = { ok: true } | { ok: false; reason: 'unknown' | 'money' };
+  | { type: 'licenceTaken' }
+  | { type: 'outOfFuel' };
+export type Result = { ok: true } | { ok: false; reason: 'unknown' | 'money' | 'level' | 'owned' | 'notOwned' | 'full' | 'intact' };
 
-const newCareer = (): CareerState => ({ money: START_MONEY, day: 0, penaltyPoints: 0, licence: true, fines: [], nextFine: 1 });
+const tankSize = (id: CarId, kind: FuelKind) => CAR_COSTS[id].tank * FUELS[kind].tank;
+const newCar = (id: CarId): OwnedCar => ({ fuel: tankSize(id, 'petrol'), fuelKind: 'petrol', damage: 0 });
+const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, day: 0, penaltyPoints: 0, licence: true, fines: [], nextFine: 1 });
 
 /** The player's money, record and garage. Knows nothing about graphics, sound or the browser. */
 export class Career {
@@ -31,10 +40,20 @@ export class Career {
   private quietUntil = new Map<string, number>();
   constructor(private checkpoints: Checkpoint[], saved: CareerState = newCareer()) { this.data = saved; }
   get state(): Readonly<CareerState> { return this.data; }
+  /** The car being driven now. */
+  get car(): Readonly<OwnedCar> { return this.driven; }
+  private get driven(): OwnedCar { return this.data.cars[this.data.current]!; }
+  get level(): number { let n = 1; while (n < MAX_LEVEL && this.data.xp >= xpForLevel(n + 1)) n++; return n; }
+  /** Share of the engine's power that the car's fuel and condition leave. */
+  get power(): number {
+    const c = this.driven;
+    return (c.fuel > 0 ? FUELS[c.fuelKind].power : EMPTY_TANK_POWER) * (1 - DAMAGE_POWER_LOSS * c.damage);
+  }
 
   advance(elapsed: Elapsed, motion: Motion, signal: ReadSignal): CareerEvent[] {
     const events: CareerEvent[] = [];
     this.clock += elapsed.seconds; this.data.day += elapsed.days;
+    this.wear((motion.kmh / 3600) * elapsed.seconds, motion.impact, events);
     this.passCheckpoints(elapsed, motion, signal, events);
     this.last = { x: motion.x, z: motion.z };
     return events;
@@ -56,6 +75,53 @@ export class Career {
     return { ok: true };
   }
 
+  /** Pay or reward from a mode. */
+  earn({ money, xp }: { money: number; xp: number }) { this.data.money += money; this.data.xp += xp; }
+
+  refuelCost(kind: FuelKind): number { return Math.ceil(this.missingFuel(kind) * FUELS[kind].price); }
+  /** Fills the tank, or as much of it as the money buys. */
+  refuel(kind: FuelKind): Result {
+    const car = this.driven, d = this.data, missing = this.missingFuel(kind), cost = this.refuelCost(kind);
+    if (missing <= 0 && kind === car.fuelKind) return { ok: false, reason: 'full' };
+    if (missing > 0 && d.money <= 0) return { ok: false, reason: 'money' };
+    if (d.money >= cost) { d.money -= cost; car.fuel = tankSize(d.current, kind); }
+    else { car.fuel += d.money / FUELS[kind].price; d.money = 0; }
+    car.fuelKind = kind;
+    return { ok: true };
+  }
+  private missingFuel(kind: FuelKind) { return Math.max(0, tankSize(this.data.current, kind) - this.driven.fuel); }
+
+  repairCost(): number { return Math.ceil(this.driven.damage * CAR_COSTS[this.data.current].price * REPAIR_SHARE); }
+  repair(): Result {
+    const cost = this.repairCost();
+    if (!cost) return { ok: false, reason: 'intact' };
+    if (cost > this.data.money) return { ok: false, reason: 'money' };
+    this.data.money -= cost; this.driven.damage = 0;
+    return { ok: true };
+  }
+
+  owns(id: CarId): boolean { return !!this.data.cars[id]; }
+  /** Buys the car and moves the player into it. */
+  buyCar(id: CarId): Result {
+    const { price, level } = CAR_COSTS[id];
+    if (this.owns(id)) return { ok: false, reason: 'owned' };
+    if (this.level < level) return { ok: false, reason: 'level' };
+    if (this.data.money < price) return { ok: false, reason: 'money' };
+    this.data.money -= price; this.data.cars[id] = newCar(id); this.data.current = id;
+    return { ok: true };
+  }
+  takeCar(id: CarId): Result {
+    if (!this.owns(id)) return { ok: false, reason: 'notOwned' };
+    this.data.current = id;
+    return { ok: true };
+  }
+
+  private wear(km: number, impact: number, events: CareerEvent[]) {
+    const car = this.driven, burnt = (km * CAR_COSTS[this.data.current].litresPer100 * FUEL_BURN) / 100;
+    if (car.fuel > 0 && burnt >= car.fuel) events.push({ type: 'outOfFuel' });
+    car.fuel = Math.max(0, car.fuel - burnt);
+    if (impact > SOFT_HIT) car.damage = Math.min(1, car.damage + DAMAGE_RATE * (impact - SOFT_HIT) ** 2);
+  }
   private passCheckpoints(elapsed: Elapsed, m: Motion, signal: ReadSignal, events: CareerEvent[]) {
     const from = this.last;
     // A jump longer than the car could drive means it was placed there, not driven.

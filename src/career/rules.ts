@@ -1,3 +1,5 @@
+import type { CarSpec } from '../car/specs';
+
 /** Tuning for money, fines and progress. Numbers here are ours and meant to be adjusted after play. */
 export const START_MONEY = 20_000;
 
@@ -17,3 +19,36 @@ export const POINTS_WARNING = 8;
 export const POINTS_LIMIT = 12;
 /** One checkpoint does not fine the same car twice within this many seconds. */
 export const CHECKPOINT_PAUSE = 20;
+
+export type CarId = CarSpec['id'];
+/** What a car costs to own. Its power and speed live in car/specs.ts. */
+export const CAR_COSTS: Record<CarId, { price: number; level: number; litresPer100: number; tank: number }> = {
+  mitti: { price: 65_000, level: 1, litresPer100: 5.5, tank: 35 },
+  naqsh: { price: 90_000, level: 3, litresPer100: 8, tank: 50 },
+  malibor: { price: 320_000, level: 8, litresPer100: 9.5, tank: 65 },
+};
+export const FIRST_CAR: CarId = 'mitti';
+
+export type FuelKind = 'petrol' | 'propane' | 'methane';
+/** Prices are per litre of petrol equivalent, so every kind drives equally far on one litre. */
+export const FUELS: Record<FuelKind, { price: number; tank: number; power: number }> = {
+  petrol: { price: 60, tank: 1, power: 1 },
+  propane: { price: 38, tank: 0.8, power: 0.96 },
+  methane: { price: 24, tank: 0.5, power: 0.9 },
+};
+/** The city is small, so tanks empty this many times faster than in life. */
+export const FUEL_BURN = 5;
+export const EMPTY_TANK_POWER = 0.25;
+
+/** Hits softer than this, in m/s, leave no mark. */
+export const SOFT_HIT = 2;
+/** Damage from 0 to 1 per (m/s over a soft hit) squared. */
+export const DAMAGE_RATE = 0.0015;
+/** Share of the power a wrecked car loses. */
+export const DAMAGE_POWER_LOSS = 0.5;
+/** Share of the car's price that a complete repair costs. */
+export const REPAIR_SHARE = 0.15;
+
+/** Tajriba needed to reach a Daraja: 0, 100, 300, 600, 1000... */
+export const xpForLevel = (level: number) => 50 * level * (level - 1);
+export const MAX_LEVEL = 20;
