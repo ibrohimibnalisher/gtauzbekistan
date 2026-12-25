@@ -1,7 +1,7 @@
 import { crosses, type Checkpoint, type ReadSignal } from './checkpoints';
 import {
-  CAR_COSTS, CHECKPOINT_PAUSE, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, MAX_LEVEL, POINTS_LIMIT,
-  POINTS_WARNING, RED_LIGHT, REPAIR_SHARE, SOFT_HIT, SPEEDING, START_MONEY, xpForLevel, type CarId, type FuelKind, type Offence,
+  CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, LICENCE_RETURN_DAYS, MAX_LEVEL, POINTS_LIMIT,
+  POINTS_WARNING, RED_LIGHT, REPAIR_SHARE, SALARY, SOFT_HIT, SPEEDING, START_MONEY, xpForLevel, type CarId, type FuelKind, type Offence,
 } from './rules';
 
 export type SignalColor = 'red' | 'amber' | 'green';
@@ -19,18 +19,26 @@ export interface CareerState {
   /** Game days since the career began. */
   day: number;
   penaltyPoints: number; licence: boolean;
+  /** Day the last open fine was paid while the licence was away. */
+  settledOn: number | null;
   fines: Fine[]; nextFine: number;
+  /** Kilometres since the last fine, crash or reward, and since the last salary. */
+  cleanKm: number; salaryKm: number;
 }
 export type CareerEvent =
   | { type: 'fined'; fine: Fine }
   | { type: 'pointsWarning'; penaltyPoints: number }
   | { type: 'licenceTaken' }
+  | { type: 'licenceReturned' }
+  | { type: 'cleanKm'; money: number; xp: number }
+  | { type: 'salary'; money: number }
+  | { type: 'levelUp'; level: number }
   | { type: 'outOfFuel' };
 export type Result = { ok: true } | { ok: false; reason: 'unknown' | 'money' | 'level' | 'owned' | 'notOwned' | 'full' | 'intact' };
 
 const tankSize = (id: CarId, kind: FuelKind) => CAR_COSTS[id].tank * FUELS[kind].tank;
 const newCar = (id: CarId): OwnedCar => ({ fuel: tankSize(id, 'petrol'), fuelKind: 'petrol', damage: 0 });
-const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, day: 0, penaltyPoints: 0, licence: true, fines: [], nextFine: 1 });
+const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, day: 0, penaltyPoints: 0, licence: true, settledOn: null, fines: [], nextFine: 1, cleanKm: 0, salaryKm: 0 });
 
 /** The player's money, record and garage. Knows nothing about graphics, sound or the browser. */
 export class Career {
@@ -52,9 +60,12 @@ export class Career {
 
   advance(elapsed: Elapsed, motion: Motion, signal: ReadSignal): CareerEvent[] {
     const events: CareerEvent[] = [];
-    this.clock += elapsed.seconds; this.data.day += elapsed.days;
-    this.wear((motion.kmh / 3600) * elapsed.seconds, motion.impact, events);
+    const km = (motion.kmh / 3600) * elapsed.seconds;
+    this.clock += elapsed.seconds;
+    this.wear(km, motion.impact, events);
     this.passCheckpoints(elapsed, motion, signal, events);
+    this.reward(km, motion.impact, events);
+    this.passTime(elapsed.days, events);
     this.last = { x: motion.x, z: motion.z };
     return events;
   }
@@ -72,11 +83,16 @@ export class Career {
     if (due > this.data.money) return { ok: false, reason: 'money' };
     this.data.money -= due;
     this.data.fines = this.data.fines.filter((f) => f.id !== id);
+    if (!this.data.licence && !this.data.fines.length) this.data.settledOn = this.data.day;
     return { ok: true };
   }
 
   /** Pay or reward from a mode. */
-  earn({ money, xp }: { money: number; xp: number }) { this.data.money += money; this.data.xp += xp; }
+  earn({ money, xp }: { money: number; xp: number }): CareerEvent[] {
+    const before = this.level;
+    this.data.money += money; this.data.xp += xp;
+    return this.level > before ? [{ type: 'levelUp', level: this.level }] : [];
+  }
 
   refuelCost(kind: FuelKind): number { return Math.ceil(this.missingFuel(kind) * FUELS[kind].price); }
   /** Fills the tank, or as much of it as the money buys. */
@@ -122,6 +138,23 @@ export class Career {
     car.fuel = Math.max(0, car.fuel - burnt);
     if (impact > SOFT_HIT) car.damage = Math.min(1, car.damage + DAMAGE_RATE * (impact - SOFT_HIT) ** 2);
   }
+  private reward(km: number, impact: number, events: CareerEvent[]) {
+    const d = this.data;
+    d.salaryKm += km;
+    d.cleanKm = impact > SOFT_HIT || events.some((e) => e.type === 'fined') ? 0 : d.cleanKm + km;
+    for (; d.cleanKm >= 1; d.cleanKm--) events.push({ type: 'cleanKm', ...CLEAN_KM }, ...this.earn(CLEAN_KM));
+  }
+  private passTime(days: number, events: CareerEvent[]) {
+    const d = this.data, today = Math.floor(d.day);
+    d.day += days;
+    if (Math.floor(d.day) > today) {
+      if (d.salaryKm >= SALARY.minKm) { this.earn({ money: SALARY.money, xp: 0 }); events.push({ type: 'salary', money: SALARY.money }); }
+      d.salaryKm = 0;
+    }
+    if (d.settledOn !== null && d.day - d.settledOn >= LICENCE_RETURN_DAYS) {
+      d.licence = true; d.penaltyPoints = 0; d.settledOn = null; events.push({ type: 'licenceReturned' });
+    }
+  }
   private passCheckpoints(elapsed: Elapsed, m: Motion, signal: ReadSignal, events: CareerEvent[]) {
     const from = this.last;
     // A jump longer than the car could drive means it was placed there, not driven.
@@ -138,7 +171,7 @@ export class Career {
   private fine(offence: Offence, { amount, points }: { amount: number; points: number }, m: Motion, c: Checkpoint, events: CareerEvent[]) {
     const d = this.data, before = d.penaltyPoints;
     const fine: Fine = { id: d.nextFine++, offence, kmh: Math.round(m.kmh), limit: c.limit, street: c.street, day: d.day, amount, points };
-    d.fines.push(fine); events.push({ type: 'fined', fine });
+    d.fines.push(fine); d.settledOn = null; events.push({ type: 'fined', fine });
     d.penaltyPoints = Math.min(POINTS_LIMIT, before + points);
     if (d.penaltyPoints >= POINTS_LIMIT) { if (d.licence) { d.licence = false; events.push({ type: 'licenceTaken' }); } }
     else if (before < POINTS_WARNING && d.penaltyPoints >= POINTS_WARNING) events.push({ type: 'pointsWarning', penaltyPoints: d.penaltyPoints });
