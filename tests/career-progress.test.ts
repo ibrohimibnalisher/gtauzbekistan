@@ -46,6 +46,10 @@ describe('levels', () => {
 describe('getting the licence back', () => {
   const lose = () => { const c = new Career([camera]); for (let i = 0; i < 4; i++) runRed(c); expect(c.state.licence).toBe(false); return c; };
   const payAll = (c: Career) => { for (const f of [...c.state.fines]) expect(c.payFine(f.id)).toEqual({ ok: true }); };
+  it('pays no salary while the licence is away, but clean driving still earns the fines back', () => {
+    const c = lose(), money = c.state.money, events = [...drive(c, 2), ...wait(c, 1)];
+    expect(events.map((e) => e.type)).toEqual(['cleanKm', 'cleanKm']); expect(c.state.money).toBe(money + 2000);
+  });
   it('returns it with a clean record one game day after the last fine is paid', () => {
     const c = lose(); wait(c, 5); expect(c.state.licence).toBe(false);
     payAll(c); wait(c, 0.9); expect(c.state.licence).toBe(false);

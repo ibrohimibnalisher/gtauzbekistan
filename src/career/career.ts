@@ -148,7 +148,7 @@ export class Career {
     const d = this.data, today = Math.floor(d.day);
     d.day += days;
     if (Math.floor(d.day) > today) {
-      if (d.salaryKm >= SALARY.minKm) { this.earn({ money: SALARY.money, xp: 0 }); events.push({ type: 'salary', money: SALARY.money }); }
+      if (d.licence && d.salaryKm >= SALARY.minKm) { this.earn({ money: SALARY.money, xp: 0 }); events.push({ type: 'salary', money: SALARY.money }); }
       d.salaryKm = 0;
     }
     if (d.settledOn !== null && d.day - d.settledOn >= LICENCE_RETURN_DAYS) {
