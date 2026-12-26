@@ -1,6 +1,6 @@
 import { LineWatch, type Checkpoint, type LocalName, type ReadSignal } from './checkpoints';
 import {
-  BAD_DAMAGE, CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_GRIP_LOSS, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, DRIVING_STYLE, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, HIT_PAUSE, IGNORED_STOP, LICENCE_RETURN_DAYS, LOW_FUEL_KM, MAX_LEVEL, POINTS_LIMIT,
+  BAD_DAMAGE, CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_GRIP_LOSS, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, DRIVING_STYLE, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, HIT_PAUSE, IGNORED_STOP, LICENCE_RETURN_DAYS, LOW_FUEL_KM, MAX_LEVEL, PARKED_KM, POINTS_LIMIT,
   POINTS_WARNING, RED_LIGHT, REPAIR_SHARE, SALARY, SOFT_HIT, SPEEDING, START_MONEY, xpForLevel, type CarId, type FuelKind, type Offence,
 } from './rules';
 
@@ -39,9 +39,13 @@ export type CareerEvent =
   | { type: 'pointsWarning'; penaltyPoints: number }
   | { type: 'licenceTaken' }
   | { type: 'licenceReturned' }
-  | { type: 'cleanKm'; money: number; xp: number }
+  /** `first`: the player has never earned experience before, so the reward needs explaining. */
+  | { type: 'cleanKm'; money: number; xp: number; first: boolean }
   | { type: 'salary'; money: number }
-  | { type: 'levelUp'; level: number }
+  /** A game day ended without the salary, though the player drove. */
+  | { type: 'noSalary'; reason: 'licence' | 'distance' }
+  /** `opens`: the cars that need exactly this level. */
+  | { type: 'levelUp'; level: number; opens: CarId[] }
   | { type: 'lowFuel' }
   | { type: 'outOfFuel' }
   | { type: 'badlyDamaged' };
@@ -53,6 +57,7 @@ const usePerKm = (id: CarId, kind: FuelKind) => (CAR_COSTS[id].litresPer100 * FU
 const speedingRow = (over: number) => SPEEDING.find((s) => over > s.over);
 const unmarked = (): OwnedCar['marks'] => ({ front: 0, rear: 0, left: 0, right: 0 });
 const harm = (impact: number) => (impact > SOFT_HIT ? DAMAGE_RATE * (impact - SOFT_HIT) ** 2 : 0);
+const carsAt = (level: number) => (Object.keys(CAR_COSTS) as CarId[]).filter((id) => CAR_COSTS[id].level === level);
 const newCar = (id: CarId): OwnedCar => ({ fuel: tankSize(id, 'petrol'), fuelKind: 'petrol', damage: 0, marks: unmarked() });
 const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, day: 0, penaltyPoints: 0, licence: true, settledOn: null, fines: [], nextFine: 1, stop: null, cleanKm: 0, salaryKm: 0 });
 
@@ -70,6 +75,8 @@ export class Career {
   get car(): Readonly<OwnedCar> { return this.driven; }
   private get driven(): OwnedCar { return this.data.cars[this.data.current]!; }
   get level(): number { let n = 1; while (n < MAX_LEVEL && this.data.xp >= xpForLevel(n + 1)) n++; return n; }
+  /** The experience so far, where this level began and where the next one does; null at the highest level. */
+  get levelProgress(): { xp: number; from: number; next: number | null } { const { level } = this; return { xp: this.data.xp, from: xpForLevel(level), next: level < MAX_LEVEL ? xpForLevel(level + 1) : null }; }
   /** Share of the engine's power that the car's fuel and condition leave. */
   get power(): number {
     const c = this.driven;
@@ -121,6 +128,14 @@ export class Career {
   get finesDue(): number { return this.data.fines.reduce((all, f) => all + this.fineDue(f.id), 0); }
   /** Game days until a taken licence returns; null while the player has it or still owes fines. */
   get licenceBackIn(): number | null { const { settledOn, day } = this.data; return settledOn === null ? null : Math.max(0, settledOn + LICENCE_RETURN_DAYS - day); }
+  /**
+   * Today's way to the salary, which is paid as the game day ends. `licence` tells whether the player will hold one
+   * then: it is with them, comes back in time, or stays away too long.
+   */
+  get salary(): { km: number; enoughKm: boolean; licence: 'held' | 'returning' | 'away'; daysLeft: number } {
+    const { day, salaryKm: km, licence } = this.data, daysLeft = Math.floor(day) + 1 - day, back = this.licenceBackIn;
+    return { km, enoughKm: km >= SALARY.minKm, licence: licence ? 'held' : back !== null && back < daysLeft ? 'returning' : 'away', daysLeft };
+  }
   payFine(id: number): Result {
     if (!this.data.fines.some((f) => f.id === id)) return { ok: false, reason: 'unknown' };
     const due = this.fineDue(id);
@@ -143,7 +158,7 @@ export class Career {
   earn({ money, xp }: { money: number; xp: number }): CareerEvent[] {
     const before = this.level;
     this.data.money += money; this.data.xp += xp;
-    return this.level > before ? [{ type: 'levelUp', level: this.level }] : [];
+    return Array.from({ length: this.level - before }, (_, i) => ({ type: 'levelUp', level: before + 1 + i, opens: carsAt(before + 1 + i) }));
   }
 
   /** How much of this fuel the car's tank holds. */
@@ -215,14 +230,16 @@ export class Career {
   private reward(km: number, impact: number, events: CareerEvent[]) {
     const d = this.data;
     d.salaryKm += km;
-    d.cleanKm = impact > SOFT_HIT || events.some((e) => e.type === 'fined') ? 0 : d.cleanKm + km;
-    for (; d.cleanKm >= 1; d.cleanKm--) events.push({ type: 'cleanKm', ...CLEAN_KM }, ...this.earn(CLEAN_KM));
+    // Between a patrol's signal and its fine the player is not driving cleanly, whatever comes of it.
+    d.cleanKm = impact > SOFT_HIT || events.some((e) => e.type === 'fined') ? 0 : d.stop ? d.cleanKm : d.cleanKm + km;
+    for (; d.cleanKm >= 1; d.cleanKm--) events.push({ type: 'cleanKm', ...CLEAN_KM, first: d.xp === 0 }, ...this.earn(CLEAN_KM));
   }
   private passTime(days: number, events: CareerEvent[]) {
     const d = this.data, today = Math.floor(d.day);
     d.day += days;
     if (Math.floor(d.day) > today) {
-      if (d.licence && d.salaryKm >= SALARY.minKm) { this.earn({ money: SALARY.money, xp: 0 }); events.push({ type: 'salary', money: SALARY.money }); }
+      if (d.licence && d.salaryKm >= SALARY.minKm) events.push({ type: 'salary', money: SALARY.money }, ...this.earn({ money: SALARY.money, xp: 0 }));
+      else if (d.salaryKm > PARKED_KM) events.push({ type: 'noSalary', reason: d.licence ? 'distance' : 'licence' });
       d.salaryKm = 0;
     }
     if (d.settledOn !== null && d.day - d.settledOn >= LICENCE_RETURN_DAYS) {

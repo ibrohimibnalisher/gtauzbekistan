@@ -1,6 +1,6 @@
 import { h } from './dom';
 
-export interface Notice { title: string; text?: string; tone?: 'good' | 'bad'; seconds?: number }
+export interface Notice { title: string; text?: string; tone?: 'good' | 'bad' | 'level'; seconds?: number }
 const VISIBLE = 3, SECONDS = 3.5;
 
 /** Short messages at the top of the screen. Those that do not fit wait for their turn. */

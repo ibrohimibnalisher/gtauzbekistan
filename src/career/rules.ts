@@ -96,6 +96,8 @@ export const MAX_LEVEL = 20;
 export const CLEAN_KM = { money: 1000, xp: 20 };
 /** For each game day on which the player held a licence and drove at least `minKm`. */
 export const SALARY = { money: 5000, minKm: 1 };
+/** A day with no more driving than this passes without a word about the missing salary. */
+export const PARKED_KM = 0.05;
 /** Game days from paying the last fine until a taken licence returns. Stage 6 replaces this with the exam. */
 export const LICENCE_RETURN_DAYS = 1;
 

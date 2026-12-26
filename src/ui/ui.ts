@@ -1,4 +1,4 @@
-import '@fontsource-variable/onest'; import '@fontsource/russo-one'; import './style.css'; import './career.css'; import './fines.css'; import './patrol.css'; import './places.css';
+import '@fontsource-variable/onest'; import '@fontsource/russo-one'; import './style.css'; import './career.css'; import './fines.css'; import './patrol.css'; import './places.css'; import './income.css';
 import { CARS } from '../car/specs';
 import { getLang, LANGS, li, meters, t, type Key, type Lang } from '../i18n';
 import type { CareerCommand, CareerView, Refusal } from '../career/commands';
@@ -9,6 +9,7 @@ import type { Route } from '../world/route';
 import { CareerBar } from './career-bar';
 import { h } from './dom';
 import { FinesButton, finesDialog } from './fines';
+import { incomeDialog } from './income';
 import { drawPlaces, nearestButtons, placeIcon, placeLegend } from './place-marks';
 import { Notices } from './notices';
 import { PanelHost } from './panels';
@@ -34,7 +35,7 @@ const ICON = {
 const osm = () => h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors');
 
 export class UI {
-  private root = document.getElementById('ui')!; private host!: Host; private load: HTMLElement; private bar: HTMLElement; private menuEl: HTMLElement | null = null; private hudEl: HTMLElement | null = null; private dlg: HTMLElement | null = null; readonly notices = new Notices(); private career = new CareerBar(); private fines: FinesButton | null = null; private business: PanelHost | null = null; private patrol: PatrolPrompt | null = null;
+  private root = document.getElementById('ui')!; private host!: Host; private load: HTMLElement; private bar: HTMLElement; private menuEl: HTMLElement | null = null; private hudEl: HTMLElement | null = null; private dlg: HTMLElement | null = null; readonly notices = new Notices(); private career = new CareerBar(); private fines: FinesButton | null = null; private income: HTMLElement | null = null; private business: PanelHost | null = null; private patrol: PatrolPrompt | null = null;
   private mini!: CanvasRenderingContext2D; private dash!: CanvasRenderingContext2D; private navEl!: HTMLElement; private street!: HTMLElement; private tells: Record<string, HTMLElement> = {}; private base: HTMLCanvasElement | null = null; private navKey = '';
   constructor() { this.bar = h('i'); this.load = h('div', { class: 'load' }, h('h1', {}, 'Toshkent Ko‘chalari'), h('div', { class: 'bar' }, this.bar), h('p', {}, t('loading'))); this.root.append(this.load); }
   progress(v: number) { this.bar.style.width = `${v * 100}%`; }
@@ -45,6 +46,8 @@ export class UI {
   toast(title: string) { this.notices.push({ title, seconds: 2.6 }); }
   /** Brings money, level and record on the screen up to date. */
   careerFrame() { this.career.update(this.host.career); this.fines?.update(this.host.career); this.business?.update(); }
+  /** Money that comes in too often for a message of its own. */
+  careerGain(money: number) { this.career.gain(money); }
   /** What the patrol that is stopping the player wants. */
   patrolFrame(stop: Stop | null) { this.patrol?.update(stop); }
   /** Opens the panel of a place, or closes it. */
@@ -62,14 +65,17 @@ export class UI {
         this.row('time', this.seg('time', [['now', t('now')], ['morning', t('morning')], ['day', t('day')], ['evening', t('evening')], ['night', t('night')]])), this.row('traffic', this.seg('traffic', [[0, t('none')], [1, t('light')], [2, t('normal')], [3, t('heavy')]])),
         this.row('quality', this.seg('quality', [['eco', t('eco')], ['auto', t('auto')], ['ultra', t('ultra')]])), this.row('sound', this.seg('sound', [[true, t('on')], [false, t('off')]])), h('div', { class: 'seg', role: 'group' }, ...LANGS.map((l) => h('button', { type: 'button', lang: l, 'aria-pressed': String(getLang() === l), click: () => { s.lang = l; this.host.change('lang'); this.menu(running); } }, { uz: 'O‘zbekcha', ru: 'Русский', en: 'English' }[l]))),
         h('button', { class: 'go', type: 'button', id: 'go', disabled: !owned, click: () => this.host.start() }, !owned ? t('locked') : running ? t('resume') : t('start'))),
-      h('div', { class: 'record' }, this.career.el, this.finesButton()), h('div', { class: 'credit' }, osm()));
+      h('div', { class: 'record' }, this.career.el, h('div', { class: 'ask' }, this.incomeButton(), this.finesButton())), h('div', { class: 'credit' }, osm()));
     this.root.prepend(this.menuEl); this.careerFrame();
   }
   /** Leads to the fines and comes back to the screen it was opened from. */
   private finesButton() { this.fines = new FinesButton(() => this.showFines()); this.fines.update(this.host.career); return this.fines.el; }
-  private showFines() {
-    const paused = !!this.hudEl, back = () => { if (paused) this.pause(); else this.closeDialog(); this.fines?.el.focus(); };
-    this.closeDialog(); this.dlg = finesDialog(this.host.career, (c) => this.host.command(c), back); this.root.append(this.dlg); (this.dlg.firstElementChild as HTMLElement).focus();
+  private showFines() { this.step((back) => finesDialog(this.host.career, (c) => this.host.command(c), back), () => this.fines?.el); }
+  private incomeButton() { return (this.income = h('button', { class: 'plain income-open', type: 'button', click: () => this.step((back) => incomeDialog(this.host.career, back), () => this.income) }, t('incomeAndLevel'))); }
+  /** Opens a dialog in place of the pause screen or over the menu; closing it leads back there, to the button it came from. */
+  private step(dialog: (back: () => void) => HTMLElement, button: () => HTMLElement | null | undefined) {
+    const paused = !!this.hudEl, back = () => { if (paused) this.pause(); else this.closeDialog(); button()?.focus(); };
+    this.closeDialog(); this.dlg = dialog(back); this.root.append(this.dlg); (this.dlg.firstElementChild as HTMLElement).focus();
   }
   hud() {
     this.clear(); const b = (id: Parameters<Host['act']>[0], icon: string, label: Key) => { const e = h('button', { type: 'button', html: icon, 'aria-label': t(label), title: t(label), click: (ev) => { (ev.currentTarget as HTMLElement).blur(); this.host.act(id); } }); return e; }, ic = (...a: Parameters<typeof b>) => { const e = b(...a); e.className = 'icon'; return e; };
@@ -84,7 +90,7 @@ export class UI {
   closeDialog() { this.dlg?.remove(); this.dlg = null; }
   pause() {
     this.closeDialog(); const K: [string, Key][] = [['W A S D', 'kDrive'], ['Space', 'kHand'], ['Shift', 'kNitro'], ['C', 'kCam'], ['V', 'kCabin'], ['Q', 'kBack'], ['Z  B', 'kSignals'], ['X', 'kHazard'], ['L', 'kLights'], ['F', 'kHigh'], ['H', 'kHorn'], ['I', 'kCruise'], ['R', 'kReset'], ['M', 'map'], ['G', 'nearestStation'], ['T', 'nearestWorkshop'], ['Esc', 'kPause']], go = h('button', { class: 'go', type: 'button', click: () => this.host.resume() }, t('resume'));
-    this.dlg = h('div', { class: 'veil' }, h('div', { class: 'panel pause', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('pause') }, h('div', { class: 'acts' }, h('h2', {}, t('pause')), go, h('button', { class: 'plain', type: 'button', click: () => { this.host.resume(); this.host.act('map'); } }, t('map')), h('button', { class: 'plain', type: 'button', click: () => { this.host.resume(); this.host.act('reset'); } }, t('kReset')), this.finesButton(), h('button', { class: 'plain', type: 'button', click: () => this.host.toMenu() }, t('menu')), this.row('time', this.seg('time', [['now', t('now')], ['morning', t('morning')], ['day', t('day')]])), this.seg('time', [['evening', t('evening')], ['night', t('night')]])), h('div', { class: 'keys' }, h('h3', {}, t('keys')), ...K.flatMap(([k, l]) => [h('kbd', {}, k), h('span', {}, t(l))])))); this.root.append(this.dlg); go.focus();
+    this.dlg = h('div', { class: 'veil' }, h('div', { class: 'panel pause', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('pause') }, h('div', { class: 'acts' }, h('h2', {}, t('pause')), go, h('button', { class: 'plain', type: 'button', click: () => { this.host.resume(); this.host.act('map'); } }, t('map')), h('button', { class: 'plain', type: 'button', click: () => { this.host.resume(); this.host.act('reset'); } }, t('kReset')), this.incomeButton(), this.finesButton(), h('button', { class: 'plain', type: 'button', click: () => this.host.toMenu() }, t('menu')), this.row('time', this.seg('time', [['now', t('now')], ['morning', t('morning')], ['day', t('day')]])), this.seg('time', [['evening', t('evening')], ['night', t('night')]])), h('div', { class: 'keys' }, h('h3', {}, t('keys')), ...K.flatMap(([k, l]) => [h('kbd', {}, k), h('span', {}, t(l))])))); this.root.append(this.dlg); go.focus();
   }
   /** Full map: pick a destination while driving, or a starting point from the menu. */
   map() {

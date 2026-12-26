@@ -1,23 +1,26 @@
 import type { CareerEvent, Fine } from '../career/career';
-import { DISCOUNTS, LOW_FUEL_KM, POINTS_LIMIT } from '../career/rules';
+import { DISCOUNTS, LOW_FUEL_KM, POINTS_LIMIT, SALARY } from '../career/rules';
 import { fill, sum, t } from '../i18n';
 import type { SimEvent } from '../sim';
+import { levelBrings } from './income';
 import type { Notice } from './notices';
 
 export const reason = (f: Pick<Fine, 'offence' | 'kmh' | 'limit'>) => f.offence === 'ignoredStop' ? t('droveOn') : f.offence === 'speeding' ? `${f.kmh} ${t('kmh')}, ${t('allowed')} ${f.limit}` : t('ranRed');
 
-/** What the player reads when something happens in the career: one entry for each event type. */
-const NOTICES: { [K in CareerEvent['type']]: (e: Extract<CareerEvent, { type: K }>) => Notice } = {
+/** What the player reads when something happens in the career: one entry for each event type. Null: nothing. */
+const NOTICES: { [K in CareerEvent['type']]: (e: Extract<CareerEvent, { type: K }>) => Notice | null } = {
   fined: ({ fine }) => ({ title: `${t(fine.offence)}: ${sum(fine.amount)}`, text: `${reason(fine)}\n${t('penaltyPoints')}: +${fine.penaltyPoints}\n${fill('payEarly', { share: Math.round((1 - DISCOUNTS[0].owed) * 100) })}`, tone: 'bad', seconds: 9 }),
   pointsWarning: (e) => ({ title: `${t('penaltyPoints')}: ${e.penaltyPoints} / ${POINTS_LIMIT}`, text: fill('warnMore', { n: POINTS_LIMIT }), tone: 'bad', seconds: 9 }),
   licenceTaken: () => ({ title: t('licenceTaken'), text: t('takenMore'), tone: 'bad', seconds: 14 }),
   licenceReturned: () => ({ title: t('licenceReturned'), text: t('returnedMore'), tone: 'good', seconds: 8 }),
-  cleanKm: (e) => ({ title: `+${sum(e.money)}`, text: t('cleanKm'), tone: 'good' }),
+  // It comes every minute or so: after the first time the money strip alone shows it.
+  cleanKm: (e) => e.first ? { title: `+${sum(e.money)}`, text: t('firstClean'), tone: 'good', seconds: 10 } : null,
   salary: (e) => ({ title: `+${sum(e.money)}`, text: t('salary'), tone: 'good', seconds: 5 }),
-  levelUp: (e) => ({ title: `${t('levelUp')}: ${e.level}`, tone: 'good', seconds: 5 }),
+  noSalary: (e) => ({ title: t('noSalary'), text: e.reason === 'licence' ? t('noSalaryLicence') : fill('noSalaryDistance', { km: `${SALARY.minKm} ${t('km')}` }), seconds: 7 }),
+  levelUp: (e) => ({ title: `${t('levelUp')}: ${e.level}`, text: levelBrings(e.level, e.opens), tone: 'level', seconds: 7 }),
   lowFuel: () => ({ title: t('lowFuel'), text: fill('lowFuelMore', { km: `${LOW_FUEL_KM} ${t('km')}` }), tone: 'bad', seconds: 9 }),
   badlyDamaged: () => ({ title: t('badlyDamaged'), text: t('badlyDamagedMore'), tone: 'bad', seconds: 11 }),
   outOfFuel: () => ({ title: t('outOfFuel'), text: t('emptyMore'), tone: 'bad', seconds: 11 }),
 };
 export const isCareerEvent = (e: SimEvent): e is CareerEvent => e.type in NOTICES;
-export const careerNotice = (e: CareerEvent): Notice => (NOTICES[e.type] as (e: CareerEvent) => Notice)(e);
+export const careerNotice = (e: CareerEvent): Notice | null => (NOTICES[e.type] as (e: CareerEvent) => Notice | null)(e);

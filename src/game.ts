@@ -119,7 +119,7 @@ export class Game implements Host {
   private happen(): SimEvent[] {
     const all = this.sim.drain(), c = this.sim.car;
     for (const e of all) {
-      if (isCareerEvent(e)) this.ui.notices.push(careerNotice(e));
+      if (isCareerEvent(e)) { const n = careerNotice(e); if (n) this.ui.notices.push(n); if (e.type === 'cleanKm') this.ui.careerGain(e.money); else if (e.type === 'salary') this.audio.chime(); else if (e.type === 'levelUp') this.audio.fanfare(); }
       else if (e.type === 'crash') { this.audio.crash(e.speed); this.shake = Math.min(1, this.shake + e.speed * 0.05); this.fx.puff(c.x, 0.5, c.z, Math.min(10, e.speed)); }
       else if (e.type === 'patrolDone') this.ui.toast(t('patrolDone'));
       else if (e.type === 'arrived') { this.audio.chime(); this.ui.toast(t('arrived')); }

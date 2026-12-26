@@ -38,6 +38,14 @@ Qurol, mushtlashish va mashina o'g'irlashni yoqadigan sozlama. Alohida rejim ema
 O'yinchining tajribasi bilan oshadigan karyera bosqichi. Qimmat mashinalar ma'lum **Daraja** talab qiladi.
 _Avoid_: level, reyting
 
+**Tajriba**:
+Qoidaga rioya qilib yurilgan har kilometr uchun yig'iladigan son. Yetarlicha yig'ilsa, **Daraja** oshadi.
+_Avoid_: XP, ochko
+
+**Maosh**:
+**O'yin kuni** tugaganda, guvohnoma bor va kuniga belgilangan masofa yurilgan bo'lsa, beriladigan pul.
+_Avoid_: oylik, ish haqi
+
 **Reyting**:
 **Taksi** haydovchisiga yo'lovchilar bergan baho.
 _Avoid_: daraja, ball

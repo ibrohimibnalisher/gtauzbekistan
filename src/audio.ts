@@ -27,7 +27,9 @@ export class Audio {
     if (o.blink && t > this.nextTick) { this.click(1500, 0.05); this.click(1150, 0.05, 0.36); this.nextTick = t + 0.72; }
   }
   private click(f: number, v: number, at = 0) { const c = this.c!; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.022); o.connect(g).connect(this.out); o.start(t); o.stop(t + 0.03); }
-  chime() { if (!this.c) return; for (const [f, d] of [[660, 0], [880, 0.13], [1108, 0.26]]) { const c = this.c, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + d; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.13, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.connect(g).connect(this.out); o.start(t); o.stop(t + 0.52); } }
+  /** A new level. */
+  fanfare() { this.chime([[523, 0], [659, 0.12], [784, 0.24], [1047, 0.4], [1319, 0.4]]); }
+  chime(notes = [[660, 0], [880, 0.13], [1108, 0.26]]) { if (!this.c) return; for (const [f, d] of notes) { const c = this.c, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + d; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.13, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.connect(g).connect(this.out); o.start(t); o.stop(t + 0.52); } }
   /** A camera: mirror up, a puff of the flash, mirror down. */
   shutter() {
     const c = this.c; if (!c) return; const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; s.buffer = this.noise; b.type = 'highpass'; b.frequency.value = 2400;

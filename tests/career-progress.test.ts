@@ -34,11 +34,11 @@ describe('levels', () => {
   it('rises with experience and says so', () => {
     const c = new Career([]); expect(c.level).toBe(1);
     expect(c.earn({ money: 0, xp: 99 })).toEqual([]);
-    expect(c.earn({ money: 0, xp: 1 })).toEqual([{ type: 'levelUp', level: 2 }]);
-    expect(c.earn({ money: 0, xp: 200 })).toEqual([{ type: 'levelUp', level: 3 }]);
+    expect(c.earn({ money: 0, xp: 1 })).toEqual([{ type: 'levelUp', level: 2, opens: [] }]);
+    expect(c.earn({ money: 0, xp: 200 })).toEqual([{ type: 'levelUp', level: 3, opens: ['naqsh'] }]);
   });
   it('announces a level reached by driving', () => {
-    expect(drive(new Career([]), 5)).toContainEqual({ type: 'levelUp', level: 2 });
+    expect(drive(new Career([]), 5)).toContainEqual({ type: 'levelUp', level: 2, opens: [] });
   });
   it('stops at level 20', () => { const c = new Career([]); c.earn({ money: 0, xp: 1e9 }); expect(c.level).toBe(20); });
 });
@@ -48,7 +48,7 @@ describe('getting the licence back', () => {
   const payAll = (c: Career) => { for (const f of [...c.state.fines]) expect(c.payFine(f.id)).toEqual({ ok: true }); };
   it('pays no salary while the licence is away, but clean driving still earns the fines back', () => {
     const c = lose(), money = c.state.money, events = [...drive(c, 2), ...wait(c, 1)];
-    expect(events.map((e) => e.type)).toEqual(['cleanKm', 'cleanKm']); expect(c.state.money).toBe(money + 2000);
+    expect(events.map((e) => e.type)).toEqual(['cleanKm', 'cleanKm', 'noSalary']); expect(c.state.money).toBe(money + 2000);
   });
   it('returns it with a clean record one game day after the last fine is paid', () => {
     const c = lose(); wait(c, 5); expect(c.state.licence).toBe(false);
