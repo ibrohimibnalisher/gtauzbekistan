@@ -1,14 +1,15 @@
 import type { CareerView } from '../career/commands';
-import { POINTS_LIMIT, POINTS_WARNING } from '../career/rules';
+import { LOW_FUEL_KM, POINTS_LIMIT, POINTS_WARNING } from '../career/rules';
 import { sum, t } from '../i18n';
 import { h } from './dom';
 
 export interface Readout { label: string; value: string; tone?: 'bad' }
-/** What the strip shows, left to right, while driving and in the menu. Fuel and damage join here. */
+/** What the strip shows, left to right, while driving and in the menu. Damage joins here. */
 const READOUTS: ((c: CareerView) => Readout)[] = [
   (c) => ({ label: t('money'), value: sum(c.state.money) }),
   (c) => ({ label: t('level'), value: String(c.level) }),
   (c) => !c.state.licence ? { label: t('licence'), value: t('away'), tone: 'bad' } : ({ label: t('penaltyPoints'), value: `${c.state.penaltyPoints} / ${POINTS_LIMIT}`, tone: c.state.penaltyPoints >= POINTS_WARNING ? 'bad' : undefined }),
+  (c) => ({ label: t('fuel'), value: `${Math.ceil((c.car.fuel / c.tank(c.car.fuelKind)) * 100)}%`, tone: c.range() < LOW_FUEL_KM ? 'bad' : undefined }),
 ];
 
 /** One strip, moved between the menu and the driving screen. */

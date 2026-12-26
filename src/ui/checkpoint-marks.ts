@@ -12,4 +12,4 @@ export function drawCheckpoints(g: CanvasRenderingContext2D, all: readonly Check
     g.beginPath(); if (c.kind === 'camera') g.rect(-r, -r, 2 * r, 2 * r); else g.arc(0, 0, r, 0, 7); g.stroke(); g.fill(); g.restore();
   }
 }
-export const checkpointLegend = () => h('div', { class: 'panel legend' }, ...(['camera', 'radar'] as const).map((kind) => h('span', {}, h('i', { class: kind, style: `background:${COLORS[kind]}`, 'aria-hidden': 'true' }), t(kind))));
+export const checkpointLegend = (...more: HTMLElement[]) => h('div', { class: 'panel legend' }, ...(['camera', 'radar'] as const).map((kind) => h('span', {}, h('i', { class: kind, style: `background:${COLORS[kind]}`, 'aria-hidden': 'true' }), t(kind))), ...more);

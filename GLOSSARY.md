@@ -53,3 +53,7 @@ _Avoid_: kun (yolg'iz o'zi)
 **Patrul**:
 Tirbandlikda yuradigan, ko'rgan qoidabuzarini to'xtatib jarima yozadigan mashina. Rangi va belgisi o'zimizniki.
 _Avoid_: politsiya, YPX, GAI
+
+**Shoxobcha**:
+Yoqilg'i quyiladigan joy. Mashina shu yerda to'xtagandagina benzin, propan yoki metan quyiladi. "Alanga" nomi o'zimizniki.
+_Avoid_: zapravka, AYOQSH

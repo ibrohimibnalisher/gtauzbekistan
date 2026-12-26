@@ -1,6 +1,7 @@
 import type { CareerCommand, CareerView, Refusal } from '../career/commands';
 import type { Place, PlaceKind } from '../places';
 import { h } from './dom';
+import { fuelPanel } from './fuel-panel';
 
 export interface Business {
   career: CareerView; place: Place;
@@ -8,13 +9,18 @@ export interface Business {
   ask(c: CareerCommand): Refusal['reason'] | null;
 }
 /** What opens beside the road when the car stops at a place of this kind. */
-export const PANELS: Partial<Record<PlaceKind, (b: Business) => HTMLElement>> = {};
+export const PANELS: Partial<Record<PlaceKind, (b: Business) => HTMLElement>> = { station: fuelPanel };
 
 /** Shows the panel of the place the car has stopped at. The game goes on meanwhile: driving off closes it. */
 export class PanelHost {
+  private place: Place | null = null; private drawn = '';
   readonly el = h('div', { class: 'panel business', hidden: true });
   constructor(private career: CareerView, private command: (c: CareerCommand) => Refusal['reason'] | null) {}
+  /** Prices follow the money and the car: a salary may come in while the player stands here. */
+  update() { if (this.place && this.key() !== this.drawn) this.show(this.place); }
+  private key() { const { state, car } = this.career; return JSON.stringify([state.current, state.money, car]); }
   show(place: Place | null) {
+    this.place = place; this.drawn = this.key();
     const make = place && PANELS[place.kind]; this.el.hidden = !make; this.el.replaceChildren(); if (!make) return;
     this.el.append(make({ career: this.career, place, ask: (c) => { const no = this.command(c); if (!no) this.show(place); return no; } }));
   }

@@ -8,13 +8,14 @@ export const city = { night: { value: 0 }, lampMap: { value: null as THREE.Textu
  * Two thousand street lamps would be far too many real lights, so their pools are painted
  * once into a map of the city, and every material adds that light to itself after dark.
  */
-export function bakeLamps(raw: RawMap) {
+export function bakeLamps(raw: RawMap, pools: { x: number; z: number; r: number }[] = []) {
   const n = 2048, span = raw.half * 2, k = n / span, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d')!;
   g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.globalCompositeOperation = 'lighter';
   for (let i = 0; i < raw.lamps.length; i += 4) {
     const a = (raw.lamps[i + 2] * Math.PI) / 180, big = raw.lamps[i + 3], R = big ? 24 : 17, x = (raw.lamps[i] / 10 + Math.cos(a) * (big ? 2.4 : 1.2) + raw.half) * k, y = (raw.lamps[i + 1] / 10 + Math.sin(a) * (big ? 2.4 : 1.2) + raw.half) * k;
     const q = g.createRadialGradient(x, y, 0, x, y, R * k); q.addColorStop(0, 'rgb(190,190,190)'); q.addColorStop(0.3, 'rgb(120,120,120)'); q.addColorStop(0.62, 'rgb(38,38,38)'); q.addColorStop(1, 'rgb(0,0,0)'); g.fillStyle = q; g.fillRect(x - R * k, y - R * k, 2 * R * k, 2 * R * k);
   }
+  for (const p of pools) { const x = (p.x + raw.half) * k, y = (p.z + raw.half) * k, R = p.r * k, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, 'rgb(165,165,165)'); q.addColorStop(0.45, 'rgb(105,105,105)'); q.addColorStop(1, 'rgb(0,0,0)'); g.fillStyle = q; g.fillRect(x - R, y - R, 2 * R, 2 * R); }
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.generateMipmaps = true; city.lampMap.value = t; city.lampSpan.value = span;
 }
 interface Opts { ground?: number; facade?: boolean; reach?: number; sway?: boolean }

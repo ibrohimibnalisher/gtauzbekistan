@@ -24,7 +24,7 @@ npm run smoke    # tayyor o'yinni brauzerda sinaydi (Playwright kerak)
 - `src/career/`: pul, jarima, daraja va garaj qoidalari, narxlar (`rules.ts`), saqlash
 - `src/checkpoint-view.ts`: kamera va radar ustunlari, chaqnashi
 - `src/patrol.ts`, `src/pursuit.ts`, `src/patrol-view.ts`: patrul nimani ko'radi, qanday to'xtatadi va quvadi, chizilishi
-- `src/places.ts`: yo'l bo'yidagi shoxobcha, ustaxona va avtosalon joylari
+- `src/places.ts`, `src/place-view.ts`, `src/place-icons.ts`: yo'l bo'yidagi shoxobcha, ustaxona va avtosalon joylari, binolari va belgilari
 - `src/texts/`: har bo'limning uch tildagi matni
 - `src/world/`: xarita, yo'l topish, shahar, yorug'lik, svetoforlar
 - `src/traffic.ts`, `src/traffic-view.ts`: tirbandlik qoidalari va chizilishi
