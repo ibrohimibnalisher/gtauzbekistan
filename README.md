@@ -25,7 +25,7 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/career/`: pul, jarima, daraja va garaj qoidalari, narxlar (`rules.ts`), saqlash
 - `src/checkpoint-view.ts`: kamera va radar ustunlari, chaqnashi
 - `src/patrol.ts`, `src/pursuit.ts`, `src/patrol-view.ts`: patrul nimani ko'radi, qanday to'xtatadi va quvadi, chizilishi
-- `src/places.ts`, `src/place-view.ts`, `src/place-icons.ts`: yo'l bo'yidagi shoxobcha, ustaxona va avtosalon joylari, binolari va belgilari
+- `src/places.ts`, `src/place-view.ts`, `src/place-kinds.ts`: yo'l bo'yidagi shoxobcha, ustaxona va avtosalon joylari, binolari, belgilari va tugmalari
 - `src/ui/showroom.ts`, `src/car-pictures.ts`: avtosalon jadvali va undagi mashina rasmlari
 - `src/ui/paint-row.ts`: bosh menyuda mashinani bo'yash
 - `src/texts/`: har bo'limning uch tildagi matni

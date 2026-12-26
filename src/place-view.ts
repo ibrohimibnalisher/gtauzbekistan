@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildBody, buildWheel, type Part } from './car/body';
 import { carById } from './car/specs';
 import { FUELS, type FuelKind } from './career/rules';
-import { drawPlaceIcon } from './place-icons';
+import { drawPlaceIcon } from './place-kinds';
 import { LOT, type Place, type PlaceKind } from './places';
 import { city, lit } from './world/light';
 import { canvas, tex } from './world/textures';

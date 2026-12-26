@@ -23,6 +23,7 @@ import type { Host, Settings, UI } from './ui/ui';
 import { buildCity } from './world/city';
 import type { CityMap } from './world/data';
 import { bakeLamps } from './world/light';
+import { isPlaceKind } from './place-kinds';
 import { PlaceView } from './place-view';
 import { lotLights, type PlaceKind } from './places';
 import { Props, Trees } from './world/props';
@@ -114,7 +115,7 @@ export class Game implements Host {
     if (a === 'map' && this.ui.dialogOpen && this.mode === 'pause') { this.resume(); return; }
     if (this.mode !== 'drive') return;
     if (a === 'map') { this.mode = 'pause'; this.ui.map(); } else if (a === 'camera') { this.view = VIEWS[(VIEWS.indexOf(this.view) + 1) % VIEWS.length]; } else if (a === 'cabin') { if (this.view === 'cabin') this.view = this.lastOutside; else { this.lastOutside = this.view; this.view = 'cabin'; } }
-    else if (a === 'station' || a === 'workshop' || a === 'showroom') { if (!this.routeTo(a)) this.ui.toast(t('noRoute')); }
+    else if (isPlaceKind(a)) { if (!this.routeTo(a)) this.ui.toast(t('noRoute')); }
     else { this.sim.command({ do: a }); if (a === 'reset') this.camYaw = this.sim.car.yaw; }
   }
   private bind() {
