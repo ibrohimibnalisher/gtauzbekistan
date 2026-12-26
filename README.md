@@ -13,6 +13,7 @@ npm test         # fizika, xarita, tirbandlik va o'yin yadrosi
 npm run build    # tayyor o'yin dist/ papkasida
 npm run single   # internet va serversiz ochiladigan bitta fayl: release/
 npm run smoke    # tayyor o'yinni brauzerda sinaydi (Playwright kerak)
+node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha haydashni hisoblaydi
 ```
 
 `dist/` ni istalgan oddiy veb-server beradi. Ikki marta bosib ochiladigan nusxa kerak bo'lsa, `npm run single` ni ishlating.
