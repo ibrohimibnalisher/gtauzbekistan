@@ -192,6 +192,12 @@ export class Career {
     return { ok: true };
   }
 
+  /** Litres of petrol for a kilometre of usual driving in this car, owned or not. */
+  fuelPerKm(id: CarId): number { return usePerKm(id, 'petrol'); }
+  /** Kilometres of usual driving on a full tank of petrol in this car. */
+  fullRange(id: CarId): number { return tankSize(id, 'petrol') / usePerKm(id, 'petrol'); }
+  /** The levels and the money the player is short of for this car; zeros when both are there. */
+  lacks(id: CarId): { level: number; money: number } { const { price, level } = CAR_COSTS[id]; return { level: Math.max(0, level - this.level), money: Math.max(0, price - this.data.money) }; }
   owns(id: CarId): boolean { return !!this.data.cars[id]; }
   /** Buys the car and moves the player into it. */
   buyCar(id: CarId): Result {

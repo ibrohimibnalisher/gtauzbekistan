@@ -25,14 +25,19 @@ export const PLACES: Place[] = [
   { id: 'workshop-north', kind: 'workshop', x: 1239.7, z: -1208.4, heading: 0.483 },
   { id: 'workshop-east', kind: 'workshop', x: 1049.1, z: 1069.9, heading: 2.348 },
   { id: 'workshop-far-west', kind: 'workshop', x: -925.7, z: 908.5, heading: 0.891 },
+  { id: 'showroom-centre', kind: 'showroom', x: 293.2, z: 590.7, heading: -0.861 },
+  { id: 'showroom-south', kind: 'showroom', x: 54, z: 1005.4, heading: -2.269 },
 ];
 
 /** The lot, in metres: along the kerb, away from it, and how far from the kerb the driving lane and the pumps are. */
 export const LOT = { length: 15, depth: 9, lane: 2.4, island: 5 };
+/** A building across the whole back of the lot. */
+const HALL = [5.9, 8].flatMap((y) => [-6.2, -4.8, -3.2, -1.6, 0, 1.6, 3.2, 4.8, 6.2].map((x): [number, number, number] => [x, y, 0.95]));
 /** What stands in a lot and stops a car: x along the street, y away from the kerb, and a radius. */
 const SOLID: Partial<Record<PlaceKind, [x: number, y: number, radius: number][]>> = {
   station: [[-4.6, LOT.island, 0.3], [-2, LOT.island, 0.55], [2, LOT.island, 0.55], [4.6, LOT.island, 0.3], [7, 1, 0.45], [-2.4, 8.2, 0.9], [-0.8, 8.2, 0.9], [0.8, 8.2, 0.9], [2.4, 8.2, 0.9]],
-  workshop: [5.9, 8].flatMap((y) => [-6.2, -4.8, -3.2, -1.6, 0, 1.6, 3.2, 4.8, 6.2].map((x): [number, number, number] => [x, y, 0.95])),
+  workshop: HALL,
+  showroom: HALL,
 };
 /** Pools of light over the lots after dark. */
 export const lotLights = (places: readonly Place[]) => places.flatMap((p) => p.heading === undefined ? [] : [{ x: p.x - Math.sin(p.heading) * LOT.island, z: p.z + Math.cos(p.heading) * LOT.island, r: 15 }]);

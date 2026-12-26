@@ -38,7 +38,9 @@ export class CarBody {
     if (rpm > s.redline) return 0;
     if (rpm < s.peakTorqueRpm) { const k = rpm / s.peakTorqueRpm; return s.peakTorque * (0.62 + 0.38 * Math.sin(k * Math.PI / 2)); }
     const k = (rpm - s.peakTorqueRpm) / (wPeak - s.peakTorqueRpm);
-    return s.peakTorque + (tPow - s.peakTorque) * Math.min(1.25, k * k * 0.6 + k * 0.4);
+    const t = s.peakTorque + (tPow - s.peakTorque) * Math.min(1.25, k * k * 0.6 + k * 0.4);
+    // Past the peak the curve must not promise more power than the car is sold with.
+    return Math.min(t, (s.powerHp * 745.7) / (rpm * Math.PI / 30));
   }
   private ratio(g = this.gear) { return (g < 0 ? this.spec.gears[0] * 0.95 : this.spec.gears[g - 1]) * this.spec.final; }
 
@@ -79,7 +81,7 @@ export class CarBody {
     this.nitroOn = c.nitro && this.nitro > 0 && throttle > 0 && this.gear > 0;
     this.nitro = clamp(this.nitro + (this.nitroOn ? -dt / 4.5 : dt / 40 + this.slip * dt / 9), 0, 1);
     let drive = this.shiftTimer > 0 ? 0 : (throttle * this.torque(Math.max(this.rpm, 900)) * this.ratio() * 0.88) / s.wheelRadius;
-    if (locked > s.redline || this.u * 3.6 > s.topSpeed * 1.02) drive = 0;   // rev and speed limiters
+    if (locked > s.redline || this.u * 3.6 > s.topSpeed) drive = 0;   // rev and speed limiters
     if (this.nitroOn) drive += s.mass * 3.2;
     drive *= power;
     const engineBrake = throttle < 0.02 && this.shiftTimer <= 0 ? Math.min(speed, 1) * s.mass * 0.35 : 0;
