@@ -45,3 +45,7 @@ _Avoid_: daraja, ball
 **Jarima bali**:
 Qoidabuzarlik uchun yoziladigan ball. 12 taga yetsa, guvohnoma olib qo'yilishi mumkin.
 _Avoid_: ball (yolg'iz o'zi)
+
+**O'yin kuni**:
+Maosh, jarima chegirmasi va guvohnoma muddati o'lchanadigan kun. Faqat haydash paytida o'tadi, osmondagi tong yoki tun sozlamasiga bog'liq emas.
+_Avoid_: kun (yolg'iz o'zi)

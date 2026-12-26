@@ -26,7 +26,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .attr{position:absolute;left:20px;bottom:9px;font-size:11px;text-shadow:0 1px 4px #000;pointer-events:auto}
 .dash{position:absolute;right:20px;bottom:20px;width:236px;height:190px}.dash canvas{width:100%;height:100%}
 .tell{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:7px}.tell button{width:46px;height:42px;border-radius:9px;background:var(--panel);display:grid;place-items:center;pointer-events:auto;color:#7f9794}.tell button:hover{background:#1b4148}.tell svg{width:23px;height:23px}.tell .green{color:#5fe08a}.tell .blue{color:#6db7ff}.tell .red{color:#ff6b57}
-.toast{position:absolute;left:50%;top:92px;transform:translateX(-50%);padding:12px 20px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}
 /* dialogs */
 .veil{position:absolute;inset:0;background:rgba(6,18,21,.62);display:grid;place-items:center;pointer-events:auto}
 .pause{width:min(720px,92vw);padding:28px;display:grid;grid-template-columns:250px 1fr;gap:32px;max-height:92vh;overflow:auto}.pause h2,.mapbox h2{margin:0;font:400 30px/1.1 var(--title)}.pause .acts{display:flex;flex-direction:column;gap:9px}.pause .acts h2{margin-bottom:8px}

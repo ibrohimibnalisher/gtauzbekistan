@@ -1,5 +1,9 @@
+import { CAREER_TEXTS } from './texts/career';
+
 export type Lang = 'uz' | 'ru' | 'en';
+/** Texts of the shell. Each feature keeps its own in src/texts/ and joins here. */
 const T = {
+  ...CAREER_TEXTS,
   tagline: ['Toshkent markazida erkin haydash', 'Свободная езда по центру Ташкента', 'Free driving in central Tashkent'],
   start: ['Haydash', 'Поехали', 'Drive'], resume: ['Davom etish', 'Продолжить', 'Resume'], menu: ['Bosh menyu', 'Главное меню', 'Main menu'], pause: ['Pauza', 'Пауза', 'Paused'],
   car: ['Mashina', 'Машина', 'Car'], color: ['Rang', 'Цвет', 'Paint'], from: ['Qayerdan', 'Откуда', 'Start at'], time: ['Vaqt', 'Время', 'Time of day'], traffic: ['Tirbandlik', 'Движение', 'Traffic'],
@@ -22,3 +26,5 @@ export const getLang = () => lang;
 export const li = () => LANGS.indexOf(lang);
 export const t = (k: Key) => T[k][li()];
 export const meters = (m: number) => { const km = ['km', 'км', 'km'][li()], u = ['m', 'м', 'm'][li()]; return m >= 1000 ? `${(m / 1000).toFixed(1)} ${km}` : `${Math.max(0, Math.round(m / 10) * 10)} ${u}`; };
+/** An amount of money, digits grouped by thousands. */
+export const sum = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '\u00a0')}\u00a0${t('sum')}`;

@@ -6,11 +6,16 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { Audio } from './audio';
 import { CarModel, type LightState } from './car/model';
 import { carById, type CarSpec } from './car/specs';
+import type { Autosave } from './career/autosave';
+import type { Career } from './career/career';
+import type { CareerCommand } from './career/commands';
+import type { CarId } from './career/rules';
 import { Effects } from './effects';
 import { li, setLang, t } from './i18n';
 import { Input, type Action } from './input';
-import { Sim } from './sim';
+import { Sim, type SimEvent } from './sim';
 import { TrafficView } from './traffic-view';
+import { careerNotice, isCareerEvent } from './ui/career-notices';
 import type { Host, Settings, UI } from './ui/ui';
 import { buildCity } from './world/city';
 import type { CityMap } from './world/data';
@@ -28,11 +33,11 @@ const V = THREE.Vector3;
 /** Draws the core, plays its sounds and passes the player's wishes to it. */
 export class Game implements Host {
   readonly sim: Sim; readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(58, 1, 0.1, 4000); readonly sky: Sky;
-  mode: Mode = 'menu'; view: (typeof VIEWS)[number] = 'near'; private lastOutside: (typeof VIEWS)[number] = 'near';
+  mode: Mode = 'menu'; viewed: CarId; view: (typeof VIEWS)[number] = 'near'; private lastOutside: (typeof VIEWS)[number] = 'near';
   private composer: EffectComposer; private bloom: UnrealBloomPass; private props!: Props; private trees!: Trees; private cars!: TrafficView; private fx!: Effects; private model!: CarModel; private models = new Map<string, CarModel>(); private beam = new THREE.SpotLight(0xffeccb, 0, 95, 0.62, 0.75, 1.6);
   private audio = new Audio(); private input = new Input(); private running = false; private ratio = 1; private frames = 0; private spent = 0; private ceiling = 9; private hold = 0; private last = 0; private clock = 0; private orbit = 0.72; private camYaw = 0; private look = { yaw: 0, pitch: 0, idle: 0, on: false }; private shake = 0; private spin = 0; private horn = false; private lens = 58; private hudWait = 0; private pull = 1;
-  constructor(readonly map: CityMap, canvas: HTMLCanvasElement, private ui: UI, readonly settings: Settings, private save: () => void) {
-    this.sim = new Sim(map, Math.random, settings.car);
+  constructor(readonly map: CityMap, canvas: HTMLCanvasElement, private ui: UI, readonly settings: Settings, private save: () => void, career: Career, private autosave: Autosave) {
+    this.sim = new Sim(map, Math.random, { career, at: settings.at }); this.viewed = career.state.current;
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }));
     r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     this.sky = new Sky(r, this.scene, QUALITY[settings.quality].shadow); this.scene.add(this.beam, this.beam.target);
@@ -52,11 +57,11 @@ export class Game implements Host {
 
   // ── settings ──
   change(k: keyof Settings) {
-    const s = this.settings; if (k === 'car') { this.sim.command({ do: 'car', id: s.car }); this.setCar(); } if (k === 'colors') this.model.setColor(this.color()); if (k === 'lang') setLang(s.lang); if (k === 'time') this.sky.setTime(s.time); if (k === 'traffic') this.sim.command({ do: 'traffic', count: TRAFFIC[s.traffic] }); if (k === 'quality') this.quality(); if (k === 'sound') { if (s.sound && this.mode === 'drive') this.audio.start(this.sim.car.spec); this.audio.mute(!s.sound); } this.save();
+    const s = this.settings; if (k === 'colors') this.model.setColor(this.color()); if (k === 'lang') setLang(s.lang); if (k === 'time') this.sky.setTime(s.time); if (k === 'traffic') this.sim.command({ do: 'traffic', count: TRAFFIC[s.traffic] }); if (k === 'quality') this.quality(); if (k === 'sound') { if (s.sound && this.mode === 'drive') this.audio.start(this.sim.car.spec); this.audio.mute(!s.sound); } this.save();
   }
-  private color() { const spec = carById(this.settings.car); return this.settings.colors[spec.id] ?? spec.colors[0]; }
+  private color() { const spec = carById(this.viewed); return this.settings.colors[spec.id] ?? spec.colors[0]; }
   private setCar() {
-    const spec = carById(this.settings.car); if (this.model) this.scene.remove(this.model.group); let m = this.models.get(spec.id); if (!m) { this.settings.colors[spec.id] ??= spec.colors[0]; m = new CarModel(spec, this.color()); m.group.rotation.order = 'YZX'; this.models.set(spec.id, m); }
+    const spec = carById(this.viewed); if (this.model) this.scene.remove(this.model.group); let m = this.models.get(spec.id); if (!m) { this.settings.colors[spec.id] ??= spec.colors[0]; m = new CarModel(spec, this.color()); m.group.rotation.order = 'YZX'; this.models.set(spec.id, m); }
     m.setColor(this.color()); this.model = m; this.scene.add(m.group);
   }
   private quality() {
@@ -71,49 +76,71 @@ export class Game implements Host {
   }
 
   // ── what the menus may ask for ──
-  start() { this.mode = 'drive'; this.audio.start(this.sim.car.spec); this.audio.mute(!this.settings.sound); if (this.sky.night > 0.25) this.sim.lamps.on = true; this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); }
+  start() { if (!this.career.owns(this.viewed)) return; this.mode = 'drive'; this.audio.start(this.sim.car.spec); this.audio.mute(!this.settings.sound); if (this.sky.night > 0.25) this.sim.lamps.on = true; this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); }
   resume() { this.ui.closeDialog(); this.mode = 'drive'; this.input.clear(); this.last = performance.now(); }
   mapClosed() { if (this.mode === 'pause') this.resume(); }
-  toMenu() { this.mode = 'menu'; const c = this.sim.car; c.u = c.v = c.r = 0; this.ui.menu(true); }
-  route(x: number, z: number) { this.sim.command({ do: 'route', x, z }); return !this.sim.drain().some((e) => e.type === 'noRoute'); }
+  toMenu() { this.mode = 'menu'; const c = this.sim.car; c.u = c.v = c.r = 0; this.keep(); this.ui.menu(true); }
+  route(x: number, z: number) { this.sim.command({ do: 'route', x, z }); return !this.happen().some((e) => e.type === 'noRoute'); }
   clearRoute() { this.sim.command({ do: 'clearRoute' }); }
-  teleport(x: number, z: number) { this.sim.command({ do: 'place', x, z }); this.camYaw = this.sim.car.yaw; this.trees.refresh(); }
+  teleport(x: number, z: number) { this.sim.command({ do: 'place', x, z }); this.camYaw = this.sim.car.yaw; this.trees.refresh(); this.keep(); }
   me() { return this.sim.car; }
   currentRoute() { return this.sim.route; }
+  get career() { return this.sim.career; }
+  nearPlace() { return this.sim.near; }
+  /** Shows a car in the menu, and moves the player into it when it is theirs. */
+  viewCar(id: CarId) { if (this.career.owns(id)) this.command({ do: 'take', id }); else this.show(id); }
+  command(c: CareerCommand) { this.sim.command(c); const no = this.happen().find((e) => e.type === 'refused'); this.show(this.career.state.current); this.keep(); this.ui.careerFrame(); return no?.reason ?? null; }
+  private show(id: CarId) { if (id === this.viewed) return; this.viewed = id; this.setCar(); }
+  /** Stores the career, and where the car stands. */
+  private keep() { this.settings.at = { x: this.sim.car.x, z: this.sim.car.z }; this.autosave.now(); this.save(); }
   startPlace() { const c = this.sim.car, n = this.map.nearest(c.x, c.z, 80, (e) => e.name >= 0 && e.cls < 6); return n ? this.map.raw.names[n.edge.name][li()] : t('point'); }
   act(a: Action) {
-    if (a === 'pause') { if (this.ui.dialogOpen) { if (this.mode === 'menu') this.ui.closeDialog(); else this.resume(); } else if (this.mode === 'drive') { this.mode = 'pause'; this.ui.pause(); } return; }
+    if (a === 'pause') { if (this.ui.dialogOpen) { if (this.mode === 'menu') this.ui.closeDialog(); else this.resume(); } else if (this.mode === 'drive') { this.mode = 'pause'; this.keep(); this.ui.pause(); } return; }
     if (a === 'map' && this.ui.dialogOpen && this.mode === 'pause') { this.resume(); return; }
     if (this.mode !== 'drive') return;
     if (a === 'map') { this.mode = 'pause'; this.ui.map(); } else if (a === 'camera') { this.view = VIEWS[(VIEWS.indexOf(this.view) + 1) % VIEWS.length]; } else if (a === 'cabin') { if (this.view === 'cabin') this.view = this.lastOutside; else { this.lastOutside = this.view; this.view = 'cabin'; } }
     else { this.sim.command({ do: a }); if (a === 'reset') this.camYaw = this.sim.car.yaw; }
   }
   private bind() {
-    this.input.on = (a) => this.act(a); addEventListener('resize', () => this.resize()); document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'drive') this.act('pause'); });
+    this.input.on = (a) => this.act(a); addEventListener('resize', () => this.resize()); document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (this.mode === 'drive') this.act('pause'); this.keep(); }); addEventListener('pagehide', () => this.keep());
     const cv = this.renderer.domElement; let id = -1; cv.addEventListener('pointerdown', (e) => { id = e.pointerId; cv.setPointerCapture(id); this.look.on = true; }); const up = () => { id = -1; this.look.on = false; this.look.idle = 0; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; if (this.mode === 'menu') { this.orbit -= e.movementX * 0.006; this.look.idle = -4; } else { this.look.yaw = wrap(this.look.yaw - e.movementX * 0.005 * (this.view === 'cabin' ? -1 : 1)); this.look.pitch = THREE.MathUtils.clamp(this.look.pitch + e.movementY * 0.003, -0.5, 0.7); } });
   }
 
   // ── one frame ──
+  /** Answers everything the core reports with sound, dust and messages. */
+  private happen(): SimEvent[] {
+    const all = this.sim.drain(), c = this.sim.car;
+    for (const e of all) {
+      if (isCareerEvent(e)) this.ui.notices.push(careerNotice(e));
+      else if (e.type === 'crash') { this.audio.crash(e.speed); this.shake = Math.min(1, this.shake + e.speed * 0.05); this.fx.puff(c.x, 0.5, c.z, Math.min(10, e.speed)); }
+      else if (e.type === 'arrived') { this.audio.chime(); this.ui.toast(t('arrived')); }
+      else if (e.type === 'rerouted') this.ui.toast(t('rerouted'));
+      else if (e.type === 'backOnRoad') this.ui.toast(t('back'));
+      else if (e.type === 'placeEntered' || e.type === 'placeLeft') this.ui.showPlace(this.sim.near);
+    }
+    if (all.some(isCareerEvent)) this.keep();
+    return all;
+  }
   frame(dt: number) {
     const sim = this.sim; this.clock += dt; let lookX = 0, back = false;
     if (this.mode === 'drive') {
-      const i = this.input.read(); this.horn = i.horn; lookX = i.lookX; back = i.back; sim.step(dt, i);
-      for (const e of sim.drain()) { if (e.type === 'crash') { this.audio.crash(e.speed); this.shake = Math.min(1, this.shake + e.speed * 0.05); this.fx.puff(sim.car.x, 0.5, sim.car.z, Math.min(10, e.speed)); } else if (e.type === 'arrived') { this.audio.chime(); this.ui.toast(t('arrived')); } else if (e.type === 'rerouted') this.ui.toast(t('rerouted')); else if (e.type === 'backOnRoad') this.ui.toast(t('back')); }
+      const i = this.input.read(); this.horn = i.horn; lookX = i.lookX; back = i.back; sim.step(dt, i); this.autosave.tick(dt); this.happen();
     } else { this.input.read(); this.horn = false; if (this.mode === 'menu') sim.time += dt; }
+    if (this.mode !== 'pause') this.ui.notices.tick(dt);
     const c = sim.car, [vx, vz] = c.worldVelocity(), x = c.x + vx * c.pending, z = c.z + vz * c.pending, yaw = c.yaw + c.r * c.pending;
     this.drawCar(x, z, yaw, this.mode === 'drive' ? dt : 0); this.place(x, z, yaw, dt, lookX, back);
     const dir = this.camera.getWorldDirection(new V()), f = new V(x, 0, z).addScaledVector(new V(dir.x, 0, dir.z).normalize(), this.view === 'cabin' || this.view === 'hood' ? 45 : 32);
     this.sky.update(dt, this.mode === 'menu' ? new V(x, 0, z) : f); this.renderer.toneMappingExposure = 0.92 + this.sky.night * 0.35; this.bloom.strength = 0.1 + this.sky.night * 0.3;
     this.props.update(sim.time); this.trees.update(this.camera.position, dir); this.cars.update(sim.traffic.cars); this.fx.update(dt, sim, this.mode === 'drive');
     const blink = this.blink(), k = sim.controls, inside = this.view === 'cabin'; this.audio.frame({ rpm: c.rpm, throttle: c.gear < 0 ? k.brake : k.throttle, speed: Math.hypot(c.u, c.v), slip: c.slip, horn: this.horn, blink: blink.any, nitro: c.nitroOn, inside, idle: this.mode !== 'drive' });
-    if (this.mode !== 'menu' && (this.hudWait -= dt) <= 0) { this.hudWait = 1 / 40; const l = sim.lamps; this.ui.frame({ x, z, yaw, kmh: Math.hypot(c.u, c.v) * 3.6, rpm: c.rpm, redline: c.spec.redline, gear: this.gear(), nitro: c.nitro, limit: sim.limit, street: sim.street >= 0 ? this.map.raw.names[sim.street][li()] : '', route: sim.route, at: sim.at, turn: sim.turn, tells: { left: blink.left, right: blink.right, hazard: l.hazard && blink.phase, lights: l.on, high: l.high }, cruise: sim.cruise, cars: sim.traffic.cars }); }
+    if (this.mode !== 'menu' && (this.hudWait -= dt) <= 0) { this.hudWait = 1 / 40; this.ui.careerFrame(); const l = sim.lamps; this.ui.frame({ x, z, yaw, kmh: Math.hypot(c.u, c.v) * 3.6, rpm: c.rpm, redline: c.spec.redline, gear: this.gear(), nitro: c.nitro, limit: sim.limit, street: sim.street >= 0 ? this.map.raw.names[sim.street][li()] : '', route: sim.route, at: sim.at, turn: sim.turn, tells: { left: blink.left, right: blink.right, hazard: l.hazard && blink.phase, lights: l.on, high: l.high }, cruise: sim.cruise, cars: sim.traffic.cars }); }
     this.composer.render(dt);
   }
   private gear() { const c = this.sim.car; return c.gear < 0 ? 'R' : c.kmh < 0.5 && !this.sim.controls.throttle ? 'N' : String(c.gear); }
   private blink() { const l = this.sim.lamps, phase = this.sim.time % 0.72 < 0.4; return { phase, left: phase && (l.left || l.hazard), right: phase && (l.right || l.hazard), any: this.mode === 'drive' && (l.left || l.right || l.hazard) }; }
   private drawCar(x: number, z: number, yaw: number, dt: number) {
-    const m = this.model, c = this.sim.car, s = c.spec, g = this.sim.ground, n = this.sky.night, b = this.blink(), k = this.sim.controls, l = this.sim.lamps, menu = this.mode === 'menu', on = l.on || (menu && n > 0.25);
+    const m = this.model, c = this.sim.car, s = carById(this.viewed), g = this.sim.ground, n = this.sky.night, b = this.blink(), k = this.sim.controls, l = this.sim.lamps, menu = this.mode === 'menu', on = l.on || (menu && n > 0.25);
     m.group.position.set(x, (g[0] + g[1] + g[2] + g[3]) / 4, z); m.group.rotation.set(-(g[1] + g[3] - g[0] - g[2]) / 2 / s.track, -yaw, (g[0] + g[1] - g[2] - g[3]) / 2 / s.wheelbase);
     const soft = s.id === 'malibor' ? 0.8 : 1; m.body.rotation.set(-c.ay * 0.0095 * soft, 0, c.ax * 0.006 * soft); m.body.position.y = Math.sin(this.clock * 42) * 0.0006;
     this.spin -= (c.u * dt) / s.wheelRadius; m.spinners.forEach((o) => (o.rotation.z = this.spin)); m.wheels[0].rotation.y = m.wheels[1].rotation.y = menu ? -0.42 : -c.steer; m.steering.rotation.z = -c.steer * 7;

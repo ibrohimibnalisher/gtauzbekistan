@@ -1,0 +1,21 @@
+import type { CareerView } from '../career/commands';
+import { POINTS_LIMIT, POINTS_WARNING } from '../career/rules';
+import { sum, t } from '../i18n';
+import { h } from './dom';
+
+export interface Readout { label: string; value: string; tone?: 'bad' }
+/** What the strip shows, left to right, while driving and in the menu. Fuel and damage join here. */
+const READOUTS: ((c: CareerView) => Readout)[] = [
+  (c) => ({ label: t('money'), value: sum(c.state.money) }),
+  (c) => ({ label: t('level'), value: String(c.level) }),
+  (c) => ({ label: t('penaltyPoints'), value: `${c.state.penaltyPoints} / ${POINTS_LIMIT}`, tone: c.state.penaltyPoints >= POINTS_WARNING ? 'bad' : undefined }),
+];
+
+/** One strip, moved between the menu and the driving screen. */
+export class CareerBar {
+  readonly el = h('dl', { class: 'panel career' }); private shown = '';
+  update(c: CareerView) {
+    const all = READOUTS.map((r) => r(c)), key = JSON.stringify(all); if (key === this.shown) return; this.shown = key;
+    this.el.replaceChildren(...all.map((r) => h('div', { class: r.tone }, h('dt', {}, r.label), h('dd', {}, r.value))));
+  }
+}

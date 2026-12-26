@@ -21,6 +21,9 @@ npm run smoke    # tayyor o'yinni brauzerda sinaydi (Playwright kerak)
 
 - `src/sim.ts`: o'yin yadrosi, ekransiz ishlaydi
 - `src/car/`: mashina ma'lumotlari, fizikasi va modeli
+- `src/career/`: pul, jarima, daraja va garaj qoidalari, narxlar (`rules.ts`), saqlash
+- `src/places.ts`: yo'l bo'yidagi shoxobcha, ustaxona va avtosalon joylari
+- `src/texts/`: har bo'limning uch tildagi matni
 - `src/world/`: xarita, yo'l topish, shahar, yorug'lik, svetoforlar
 - `src/traffic.ts`, `src/traffic-view.ts`: tirbandlik qoidalari va chizilishi
 - `src/game.ts`, `src/ui/`, `src/audio.ts`, `src/input.ts`: ekran, menyu, ovoz, boshqaruv

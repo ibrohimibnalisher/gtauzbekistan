@@ -1,57 +1,70 @@
-import '@fontsource-variable/onest'; import '@fontsource/russo-one'; import './style.css';
-import { CARS, type CarSpec } from '../car/specs';
+import '@fontsource-variable/onest'; import '@fontsource/russo-one'; import './style.css'; import './career.css';
+import { CARS } from '../car/specs';
 import { getLang, LANGS, li, meters, t, type Key, type Lang } from '../i18n';
+import type { CareerCommand, CareerView, Refusal } from '../career/commands';
+import type { CarId } from '../career/rules';
+import type { Place } from '../places';
 import type { CityMap } from '../world/data';
 import type { Route } from '../world/route';
+import { CareerBar } from './career-bar';
+import { h } from './dom';
+import { Notices } from './notices';
+import { PanelHost } from './panels';
 import { drawMap, drawRoute, MAPC } from './mapdraw';
 
-export interface Settings { lang: Lang; car: CarSpec['id']; colors: Record<string, number>; time: 'now' | 'morning' | 'day' | 'evening' | 'night'; traffic: 0 | 1 | 2 | 3; quality: 'eco' | 'auto' | 'ultra'; sound: boolean }
+export interface Settings { lang: Lang; colors: Record<string, number>; time: 'now' | 'morning' | 'day' | 'evening' | 'night'; traffic: 0 | 1 | 2 | 3; quality: 'eco' | 'auto' | 'ultra'; sound: boolean; /** Where the car stood last. */ at?: { x: number; z: number } }
 export interface Host {
   settings: Settings; map: CityMap; change(k: keyof Settings): void; start(): void; resume(): void; toMenu(): void; act(a: 'left' | 'right' | 'hazard' | 'lights' | 'high' | 'cabin' | 'camera' | 'map' | 'pause' | 'reset'): void;
   route(x: number, z: number): boolean; clearRoute(): void; teleport(x: number, z: number): void; me(): { x: number; z: number; yaw: number }; currentRoute(): Route | null; startPlace(): string; mapClosed(): void;
+  readonly career: CareerView; command(c: CareerCommand): Refusal['reason'] | null; nearPlace(): Place | null;
+  /** The car on show in the menu. It may be one the player does not own. */
+  readonly viewed: CarId; viewCar(id: CarId): void;
 }
 const I = (d: string, fill = false) => `<svg viewBox="0 0 24 24" fill="${fill ? 'currentColor' : 'none'}" stroke="${fill ? 'none' : 'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
-  prev: I('<path d="M15 5l-7 7 7 7"/>'), next: I('<path d="M9 5l7 7-7 7"/>'), pause: I('<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>', true), map: I('<path d="M9 4L3 6.5v13L9 17l6 3 6-2.5v-13L15 7z"/><path d="M9 4v13M15 7v13"/>'), cam: I('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'), sound: I('<path d="M4 9.5h4L13 5v14l-5-4.5H4z"/><path d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/>'), mute: I('<path d="M4 9.5h4L13 5v14l-5-4.5H4z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/>'), close: I('<path d="M6 6l12 12M18 6L6 18"/>'), plus: I('<path d="M12 5v14M5 12h14"/>'), minus: I('<path d="M5 12h14"/>'), me: I('<path d="M12 3l7 17-7-4-7 4z"/>', true),
+  prev: I('<path d="M15 5l-7 7 7 7"/>'), next: I('<path d="M9 5l7 7-7 7"/>'), pause: I('<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>', true), map: I('<path d="M9 4L3 6.5v13L9 17l6 3 6-2.5v-13L15 7z"/><path d="M9 4v13M15 7v13"/>'), cam: I('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'), sound: I('<path d="M4 9.5h4L13 5v14l-5-4.5H4z"/><path d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/>'), lock: I('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'), mute: I('<path d="M4 9.5h4L13 5v14l-5-4.5H4z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/>'), close: I('<path d="M6 6l12 12M18 6L6 18"/>'), plus: I('<path d="M12 5v14M5 12h14"/>'), minus: I('<path d="M5 12h14"/>'), me: I('<path d="M12 3l7 17-7-4-7 4z"/>', true),
   left: I('<path d="M11 5L3 12l8 7v-4.500h10v-5H11z"/>', true), right: I('<path d="M13 5l8 7-8 7v-4.500H3v-5h10z"/>', true), hazard: I('<path d="M12 4l9 16H3z"/><path d="M12 10v5"/>'), low: I('<path d="M13 5c5 0 8 3 8 7s-3 7-8 7c1.500-4 1.500-10 0-14z"/><path d="M9 7l-6 2M9 11.500l-6 2M9 16l-6 2"/>'), high: I('<path d="M13 5c5 0 8 3 8 7s-3 7-8 7c1.500-4 1.500-10 0-14z"/><path d="M9 7H3M9 12H3M9 17H3"/>'),
   tl: I('<path d="M17 20v-8a3 3 0 00-3-3H5M9 4.500L4.500 9 9 13.500"/>'), tr: I('<path d="M7 20v-8a3 3 0 013-3h9M15 4.500L19.500 9 15 13.500"/>'), up: I('<path d="M12 20V5M6 10.500L12 4.500l6 6"/>'), ut: I('<path d="M17 20V9.500a4.500 4.500 0 00-9 0V15M4 11.500L8 15.500l4-4"/>'), flag: I('<path d="M6 21V4h12l-3 4.500 3 4.500H6"/>'),
 };
-type Attrs = Record<string, string | boolean | ((e: Event) => void) | undefined>;
-function h(tag: string, a: Attrs = {}, ...kids: (Node | string)[]) { const e = document.createElement(tag); for (const [k, v] of Object.entries(a)) { if (typeof v === 'function') e.addEventListener(k, v); else if (k === 'html') e.innerHTML = v as string; else if (typeof v === 'boolean') e.toggleAttribute(k, v); else if (v !== undefined) e.setAttribute(k, v); } e.append(...kids); return e; }
 const osm = () => h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors');
 
 export class UI {
-  private root = document.getElementById('ui')!; private host!: Host; private load: HTMLElement; private bar: HTMLElement; private menuEl: HTMLElement | null = null; private hudEl: HTMLElement | null = null; private dlg: HTMLElement | null = null; private toastEl = h('div', { class: 'panel toast', role: 'status' }); private toastT = 0;
+  private root = document.getElementById('ui')!; private host!: Host; private load: HTMLElement; private bar: HTMLElement; private menuEl: HTMLElement | null = null; private hudEl: HTMLElement | null = null; private dlg: HTMLElement | null = null; readonly notices = new Notices(); private career = new CareerBar(); private business: PanelHost | null = null;
   private mini!: CanvasRenderingContext2D; private dash!: CanvasRenderingContext2D; private navEl!: HTMLElement; private street!: HTMLElement; private tells: Record<string, HTMLElement> = {}; private base: HTMLCanvasElement | null = null; private navKey = '';
   constructor() { this.bar = h('i'); this.load = h('div', { class: 'load' }, h('h1', {}, 'Toshkent Ko‘chalari'), h('div', { class: 'bar' }, this.bar), h('p', {}, t('loading'))); this.root.append(this.load); }
   progress(v: number) { this.bar.style.width = `${v * 100}%`; }
   fail(msg?: string) { this.load.querySelector('p')!.textContent = t('failed'); this.load.querySelector('.bar')!.remove(); if (msg) console.error(msg); }
-  ready(host: Host) { this.host = host; this.load.classList.add('done'); setTimeout(() => this.load.remove(), 600); const c = document.createElement('canvas'); c.width = c.height = 2100; const g = c.getContext('2d')!, k = 0.75; g.fillStyle = MAPC.bg; g.fillRect(0, 0, 2100, 2100); g.scale(k, k); g.translate(1400, 1400); drawMap(g, host.map, k, { x0: -1400, x1: 1400, z0: -1400, z1: 1400 }); this.base = c; this.root.append(this.toastEl); }
-  toast(s: string) { this.toastEl.textContent = s; this.toastEl.classList.add('show'); clearTimeout(this.toastT); this.toastT = window.setTimeout(() => this.toastEl.classList.remove('show'), 2600); }
+  ready(host: Host) { this.host = host; this.load.classList.add('done'); setTimeout(() => this.load.remove(), 600); const c = document.createElement('canvas'); c.width = c.height = 2100; const g = c.getContext('2d')!, k = 0.75; g.fillStyle = MAPC.bg; g.fillRect(0, 0, 2100, 2100); g.scale(k, k); g.translate(1400, 1400); drawMap(g, host.map, k, { x0: -1400, x1: 1400, z0: -1400, z1: 1400 }); this.base = c; this.root.append(this.notices.el); }
+  toast(title: string) { this.notices.push({ title, seconds: 2.6 }); }
+  /** Brings money, level and record on the screen up to date. */
+  careerFrame() { this.career.update(this.host.career); }
+  /** Opens the panel of a place, or closes it. */
+  showPlace(p: Place | null) { this.business?.show(p); }
   private seg<T extends string | number | boolean>(key: keyof Settings, opts: [T, string][]) { const s = this.host.settings as unknown as Record<string, unknown>, box = h('div', { class: 'seg', role: 'group' }); for (const [v, label] of opts) box.append(h('button', { type: 'button', 'aria-pressed': String(s[key] === v), click: (e) => { s[key] = v; box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); this.host.change(key); } }, label)); return box; }
   private row(label: Key, el: HTMLElement) { return h('div', { class: 'row' }, h('span', {}, t(label)), el); }
   menu(running: boolean) {
-    this.clear(); const s = this.host.settings, spec = CARS.find((c) => c.id === s.car)!, step = (d: number) => { s.car = CARS[(CARS.indexOf(spec) + d + CARS.length) % CARS.length].id; this.host.change('car'); this.menu(running); };
+    this.clear(); const s = this.host.settings, spec = CARS.find((c) => c.id === this.host.viewed)!, owned = this.host.career.owns(spec.id), step = (d: number) => { this.host.viewCar(CARS[(CARS.indexOf(spec) + d + CARS.length) % CARS.length].id); this.menu(running); };
     const sw = h('div', { class: 'swatches', role: 'group' }); spec.colors.forEach((c, i) => sw.append(h('button', { type: 'button', style: `background:#${c.toString(16).padStart(6, '0')}`, 'aria-label': `${t('color')} ${i + 1}`, 'aria-pressed': String(s.colors[spec.id] === c), click: () => { s.colors[spec.id] = c; this.host.change('colors'); this.menu(running); } })));
     this.menuEl = h('div', { class: 'menu' },
       h('div', { class: 'brand' }, h('h1', {}, 'Toshkent Ko‘chalari'), h('p', {}, t(matchMedia('(hover: none) and (pointer: coarse)').matches ? 'phone' : 'tagline'))),
-      h('div', { class: 'showcar' }, h('div', {}, h('small', {}, spec.maker), h('h2', {}, spec.name), h('div', { class: 'pick', style: 'margin-top:14px' }, h('button', { class: 'arrow', type: 'button', 'aria-label': '‹', html: ICON.prev, click: () => step(-1) }), h('span', {}, `${CARS.indexOf(spec) + 1} / ${CARS.length}`), h('button', { class: 'arrow', type: 'button', 'aria-label': '›', html: ICON.next, click: () => step(1) }))),
+      h('div', { class: 'showcar' }, h('div', {}, h('small', {}, spec.maker), h('h2', {}, spec.name), ...(owned ? [] : [h('p', { class: 'locked' }, h('span', { html: ICON.lock, style: 'display:flex' }), t('notOwned'))]), h('div', { class: 'pick', style: 'margin-top:14px' }, h('button', { class: 'arrow', type: 'button', 'aria-label': '‹', html: ICON.prev, click: () => step(-1) }), h('span', {}, `${CARS.indexOf(spec) + 1} / ${CARS.length}`), h('button', { class: 'arrow', type: 'button', 'aria-label': '›', html: ICON.next, click: () => step(1) }))),
         h('div', { class: 'stats' }, ...([['power', `${spec.powerHp} ${t('hp')}`], ['accel', `${spec.zeroTo100} ${t('sec')}`], ['top', `${spec.topSpeed} ${t('kmh')}`]] as [Key, string][]).map(([k, v]) => h('div', {}, h('b', {}, v), h('i', {}, t(k)))))),
-      h('div', { class: 'panel setup' }, this.row('color', sw), this.row('from', h('button', { class: 'place', type: 'button', click: () => this.map() }, h('span', {}, this.host.startPlace()), h('em', {}, t('map')))),
+      h('div', { class: 'panel setup' }, ...(owned ? [this.row('color', sw)] : []), this.row('from', h('button', { class: 'place', type: 'button', click: () => this.map() }, h('span', {}, this.host.startPlace()), h('em', {}, t('map')))),
         this.row('time', this.seg('time', [['now', t('now')], ['morning', t('morning')], ['day', t('day')], ['evening', t('evening')], ['night', t('night')]])), this.row('traffic', this.seg('traffic', [[0, t('none')], [1, t('light')], [2, t('normal')], [3, t('heavy')]])),
         this.row('quality', this.seg('quality', [['eco', t('eco')], ['auto', t('auto')], ['ultra', t('ultra')]])), this.row('sound', this.seg('sound', [[true, t('on')], [false, t('off')]])), h('div', { class: 'seg', role: 'group' }, ...LANGS.map((l) => h('button', { type: 'button', lang: l, 'aria-pressed': String(getLang() === l), click: () => { s.lang = l; this.host.change('lang'); this.menu(running); } }, { uz: 'O‘zbekcha', ru: 'Русский', en: 'English' }[l]))),
-        h('button', { class: 'go', type: 'button', id: 'go', click: () => this.host.start() }, running ? t('resume') : t('start'))),
-      h('div', { class: 'credit' }, osm()));
-    this.root.prepend(this.menuEl);
+        h('button', { class: 'go', type: 'button', id: 'go', disabled: !owned, click: () => this.host.start() }, !owned ? t('locked') : running ? t('resume') : t('start'))),
+      this.career.el, h('div', { class: 'credit' }, osm()));
+    this.root.prepend(this.menuEl); this.careerFrame();
   }
   hud() {
     this.clear(); const b = (id: Parameters<Host['act']>[0], icon: string, label: Key) => { const e = h('button', { type: 'button', html: icon, 'aria-label': t(label), title: t(label), click: (ev) => { (ev.currentTarget as HTMLElement).blur(); this.host.act(id); } }); return e; }, ic = (...a: Parameters<typeof b>) => { const e = b(...a); e.className = 'icon'; return e; };
     this.tells = { left: b('left', ICON.left, 'kSignals'), hazard: b('hazard', ICON.hazard, 'kHazard'), right: b('right', ICON.right, 'kSignals'), lights: b('lights', ICON.low, 'kLights'), high: b('high', ICON.high, 'kHigh') };
     const m = h('canvas', { width: '432', height: '432' }) as HTMLCanvasElement, d = h('canvas', { width: '472', height: '380' }) as HTMLCanvasElement; this.mini = m.getContext('2d')!; this.dash = d.getContext('2d')!; this.street = h('p'); this.navEl = h('div', { class: 'panel nav', hidden: true }); this.navKey = '';
     const snd = h('button', { class: 'icon', type: 'button', 'aria-label': t('sound'), html: this.host.settings.sound ? ICON.sound : ICON.mute, click: (e) => { const el = e.currentTarget as HTMLElement; this.host.settings.sound = !this.host.settings.sound; el.innerHTML = this.host.settings.sound ? ICON.sound : ICON.mute; el.blur(); this.host.change('sound'); } });
-    this.hudEl = h('div', { class: 'hud' }, h('div', { class: 'tr' }, ic('map', ICON.map, 'map'), ic('camera', ICON.cam, 'kCam'), snd, ic('pause', ICON.pause, 'pause')), this.navEl, h('div', { class: 'mini' }, this.street, m), h('div', { class: 'attr' }, osm()), h('div', { class: 'tell' }, ...Object.values(this.tells)), h('div', { class: 'dash' }, d)); this.root.prepend(this.hudEl);
+    this.hudEl = h('div', { class: 'hud' }, h('div', { class: 'tr' }, ic('map', ICON.map, 'map'), ic('camera', ICON.cam, 'kCam'), snd, ic('pause', ICON.pause, 'pause')), this.navEl, h('div', { class: 'mini' }, this.street, m), h('div', { class: 'attr' }, osm()), h('div', { class: 'tell' }, ...Object.values(this.tells)), h('div', { class: 'dash' }, d), this.career.el); this.careerFrame();
+    this.business = new PanelHost(this.host.career, (c) => this.host.command(c)); this.hudEl.append(this.business.el); this.business.show(this.host.nearPlace()); this.root.prepend(this.hudEl);
   }
-  clear() { this.menuEl?.remove(); this.hudEl?.remove(); this.dlg?.remove(); this.menuEl = this.hudEl = this.dlg = null; }
+  clear() { this.menuEl?.remove(); this.hudEl?.remove(); this.dlg?.remove(); this.menuEl = this.hudEl = this.dlg = null; this.business = null; }
   get dialogOpen() { return !!this.dlg; }
   closeDialog() { this.dlg?.remove(); this.dlg = null; }
   pause() {

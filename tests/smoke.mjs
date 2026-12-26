@@ -13,5 +13,10 @@ try {
   await p.keyboard.press('KeyV'); await p.keyboard.press('KeyF'); const d = await st(); ok('cabin and high beam', d.view === 'cabin' && d.high);
   await p.keyboard.press('KeyM'); await p.fill('.mside input', 'oloy'); await p.click('.list button'); await p.click('.mside .go'); const e = await st(); ok('map sets a route', e.route && e.mode === 'drive');
   await p.keyboard.press('Escape'); ok('Esc pauses', (await st()).mode === 'pause'); await p.keyboard.press('Escape'); ok('Esc resumes', (await st()).mode === 'drive');
+  const career = () => p.innerText('.career'), money = () => p.evaluate(() => window.__game.career.state.money), again = async () => { await p.reload(); await p.waitForFunction('window.__game', null, { timeout: 60000 }); };
+  ok('money, level and penalty points while driving', /20\s000/.test(await career()) && /0 \/ 12/.test(await career()));
+  await p.evaluate(() => { window.__game.career.state.money = 12345; }); await again(); ok('a reload keeps the money', (await money()) === 12345 && /12\s345/.test(await career()));
+  await p.click('.arrow >> nth=1'); ok('a car that is not owned cannot be driven', await p.isDisabled('#go')); await p.click('.arrow >> nth=0'); ok('the own car can', await p.isEnabled('#go'));
+  await p.evaluate(() => localStorage.setItem('toshkent-kochalari.career', '{broken')); await again(); ok('a broken save starts a new game and says so', (await money()) === 20000 && await p.isVisible('.notice.bad')); await p.click('#go'); ok('and it can be played', (await st()).mode === 'drive');
 } catch (e) { bad.push(String(e)); } finally { await b.close(); srv.close(); }
 if (bad.length) { console.log(bad.join('\n')); process.exit(1); }
