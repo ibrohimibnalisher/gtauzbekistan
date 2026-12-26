@@ -1,21 +1,22 @@
 import { LineWatch, type Checkpoint, type LocalName, type ReadSignal } from './checkpoints';
 import {
-  CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, IGNORED_STOP, LICENCE_RETURN_DAYS, MAX_LEVEL, POINTS_LIMIT,
+  CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, DRIVING_STYLE, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, IGNORED_STOP, LICENCE_RETURN_DAYS, LOW_FUEL_KM, MAX_LEVEL, POINTS_LIMIT,
   POINTS_WARNING, RED_LIGHT, REPAIR_SHARE, SALARY, SOFT_HIT, SPEEDING, START_MONEY, xpForLevel, type CarId, type FuelKind, type Offence,
 } from './rules';
 
 /**
  * What the player's car did during one step. `nose` is the front bumper, which is what crosses a line first;
- * without it the centre counts. `impact` is the hardest closing speed in m/s.
+ * without it the centre counts. `impact` is the hardest closing speed in m/s. `effort` is what the driver asks
+ * of the engine; without it the car is driven the usual way.
  */
-export interface Motion { x: number; z: number; nose?: { x: number; z: number }; kmh: number; impact: number }
+export interface Motion { x: number; z: number; nose?: { x: number; z: number }; kmh: number; impact: number; effort?: { throttle: number; nitro: boolean } }
 /** Playing time in seconds and the share of a game day that went by with it. */
 export interface Elapsed { seconds: number; days: number }
 
 export interface Fine { id: number; offence: Offence; kmh: number; limit: number; street: LocalName; day: number; amount: number; penaltyPoints: number }
 /** What a patrol wants to fine the player for once the car stands. */
 export interface PendingStop { offence: 'speeding' | 'redLight'; kmh: number; limit: number; street: LocalName }
-/** `fuel` is in litres of petrol equivalent, `damage` runs from 0 to 1. */
+/** `fuel` is in litres, or cubic metres of methane; `damage` runs from 0 to 1. */
 export interface OwnedCar { fuel: number; fuelKind: FuelKind; damage: number }
 export interface CareerState {
   money: number; xp: number;
@@ -40,10 +41,13 @@ export type CareerEvent =
   | { type: 'cleanKm'; money: number; xp: number }
   | { type: 'salary'; money: number }
   | { type: 'levelUp'; level: number }
+  | { type: 'lowFuel' }
   | { type: 'outOfFuel' };
 export type Result = { ok: true } | { ok: false; reason: 'unknown' | 'money' | 'level' | 'owned' | 'notOwned' | 'full' | 'intact' };
 
 const tankSize = (id: CarId, kind: FuelKind) => CAR_COSTS[id].tank * FUELS[kind].tank;
+/** Units of fuel for a kilometre of usual driving. */
+const usePerKm = (id: CarId, kind: FuelKind) => (CAR_COSTS[id].litresPer100 * FUEL_BURN * FUELS[kind].use) / 100;
 const speedingRow = (over: number) => SPEEDING.find((s) => over > s.over);
 const newCar = (id: CarId): OwnedCar => ({ fuel: tankSize(id, 'petrol'), fuelKind: 'petrol', damage: 0 });
 const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, day: 0, penaltyPoints: 0, licence: true, settledOn: null, fines: [], nextFine: 1, stop: null, cleanKm: 0, salaryKm: 0 });
@@ -71,7 +75,7 @@ export class Career {
     const events: CareerEvent[] = [];
     const km = (motion.kmh / 3600) * elapsed.seconds;
     this.clock += elapsed.seconds;
-    this.wear(km, motion.impact, events);
+    this.wear(km, motion, events);
     this.passCheckpoints(elapsed, motion, signal, patrolHasIt, events);
     this.reward(km, motion.impact, events);
     this.passTime(elapsed.days, events);
@@ -133,6 +137,12 @@ export class Career {
     return this.level > before ? [{ type: 'levelUp', level: this.level }] : [];
   }
 
+  /** How much of this fuel the car's tank holds. */
+  tank(kind: FuelKind): number { return tankSize(this.data.current, kind); }
+  /** Kilometres of usual driving on a full tank of this kind, or on what is in the tank now. */
+  range(kind?: FuelKind): number { const { fuel, fuelKind } = this.driven; return (kind ? this.tank(kind) : fuel) / usePerKm(this.data.current, kind ?? fuelKind); }
+  /** How much of this fuel `refuel` would leave in the tank with the money there is. */
+  fuelAfter(kind: FuelKind): number { return this.data.money >= this.refuelCost(kind) ? this.tank(kind) : (this.fuelWorth() + this.data.money) / FUELS[kind].price; }
   /** Price of a full tank less the worth of the fuel already in it. Below zero, the player gets money back. */
   refuelCost(kind: FuelKind): number { return Math.ceil(tankSize(this.data.current, kind) * FUELS[kind].price - this.fuelWorth()); }
   /** Fills the tank, or as much of it as the money buys. A new kind of fuel replaces the old one. */
@@ -140,9 +150,7 @@ export class Career {
     const car = this.driven, d = this.data, cost = this.refuelCost(kind);
     if (cost <= 0 && kind === car.fuelKind) return { ok: false, reason: 'full' };
     if (cost > 0 && d.money <= 0) return { ok: false, reason: 'money' };
-    if (d.money >= cost) { d.money -= cost; car.fuel = tankSize(d.current, kind); }
-    else { car.fuel = (this.fuelWorth() + d.money) / FUELS[kind].price; d.money = 0; }
-    car.fuelKind = kind;
+    car.fuel = this.fuelAfter(kind); car.fuelKind = kind; d.money -= Math.min(cost, d.money);
     return { ok: true };
   }
   private fuelWorth() { return this.driven.fuel * FUELS[this.driven.fuelKind].price; }
@@ -172,10 +180,14 @@ export class Career {
     return { ok: true };
   }
 
-  private wear(km: number, impact: number, events: CareerEvent[]) {
-    const car = this.driven, burnt = (km * CAR_COSTS[this.data.current].litresPer100 * FUEL_BURN) / 100;
-    if (car.fuel > 0 && burnt >= car.fuel) events.push({ type: 'outOfFuel' });
+  private wear(km: number, { impact, effort }: Motion, events: CareerEvent[]) {
+    const car = this.driven, { coasting, throttle, nitro } = DRIVING_STYLE, before = this.range();
+    const style = effort ? coasting + throttle * effort.throttle + (effort.nitro ? nitro : 0) : 1, burnt = km * usePerKm(this.data.current, car.fuelKind) * style;
+    const ranOut = car.fuel > 0 && burnt >= car.fuel;
     car.fuel = Math.max(0, car.fuel - burnt);
+    // Only the moment of getting low counts, so one tank gives one warning.
+    if (ranOut) events.push({ type: 'outOfFuel' });
+    else if (before >= LOW_FUEL_KM && this.range() < LOW_FUEL_KM) events.push({ type: 'lowFuel' });
     if (impact > SOFT_HIT) car.damage = Math.min(1, car.damage + DAMAGE_RATE * (impact - SOFT_HIT) ** 2);
   }
   private reward(km: number, impact: number, events: CareerEvent[]) {

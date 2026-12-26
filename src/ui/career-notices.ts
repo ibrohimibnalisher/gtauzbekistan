@@ -1,5 +1,5 @@
 import type { CareerEvent, Fine } from '../career/career';
-import { DISCOUNTS, POINTS_LIMIT } from '../career/rules';
+import { DISCOUNTS, LOW_FUEL_KM, POINTS_LIMIT } from '../career/rules';
 import { fill, sum, t } from '../i18n';
 import type { SimEvent } from '../sim';
 import type { Notice } from './notices';
@@ -15,7 +15,8 @@ const NOTICES: { [K in CareerEvent['type']]: (e: Extract<CareerEvent, { type: K 
   cleanKm: (e) => ({ title: `+${sum(e.money)}`, text: t('cleanKm'), tone: 'good' }),
   salary: (e) => ({ title: `+${sum(e.money)}`, text: t('salary'), tone: 'good', seconds: 5 }),
   levelUp: (e) => ({ title: `${t('levelUp')}: ${e.level}`, tone: 'good', seconds: 5 }),
-  outOfFuel: () => ({ title: t('outOfFuel'), tone: 'bad', seconds: 6 }),
+  lowFuel: () => ({ title: t('lowFuel'), text: fill('lowFuelMore', { km: `${LOW_FUEL_KM} ${t('km')}` }), tone: 'bad', seconds: 9 }),
+  outOfFuel: () => ({ title: t('outOfFuel'), text: t('emptyMore'), tone: 'bad', seconds: 11 }),
 };
 export const isCareerEvent = (e: SimEvent): e is CareerEvent => e.type in NOTICES;
 export const careerNotice = (e: CareerEvent): Notice => (NOTICES[e.type] as (e: CareerEvent) => Notice)(e);

@@ -57,14 +57,21 @@ export const CAR_COSTS: Record<CarId, { price: number; level: number; litresPer1
 export const FIRST_CAR: CarId = 'mitti';
 
 export type FuelKind = 'petrol' | 'propane' | 'methane';
-/** Prices are per litre of petrol equivalent, so every kind drives equally far on one litre. */
-export const FUELS: Record<FuelKind, { price: number; tank: number; power: number }> = {
-  petrol: { price: 60, tank: 1, power: 1 },
-  propane: { price: 38, tank: 0.8, power: 0.96 },
-  methane: { price: 24, tank: 0.5, power: 0.9 },
+/**
+ * `price` is for one unit: a litre of petrol or propane, a cubic metre of methane. `tank` is how many units fit
+ * for each litre of the petrol tank, `use` how many units go where petrol takes one litre.
+ */
+export const FUELS: Record<FuelKind, { price: number; tank: number; use: number; power: number }> = {
+  petrol: { price: 60, tank: 1, use: 1, power: 1 },
+  propane: { price: 38, tank: 0.8, use: 1.2, power: 0.96 },
+  methane: { price: 24, tank: 0.5, use: 0.9, power: 0.9 },
 };
 /** The city is small, so tanks empty this many times faster than in life. */
-export const FUEL_BURN = 5;
+export const FUEL_BURN = 20;
+/** Share of the usual use at no throttle, and what full throttle and nitro add. Half throttle is the usual use. */
+export const DRIVING_STYLE = { coasting: 0.5, throttle: 1, nitro: 1.5 };
+/** The driver is warned when the fuel lasts for fewer kilometres than this. */
+export const LOW_FUEL_KM = 4;
 export const EMPTY_TANK_POWER = 0.25;
 
 /** Hits softer than this, in m/s, leave no mark. */
