@@ -6,7 +6,7 @@ import { isCareerCommand, runCareerCommand, type CareerCommand, type CareerView,
 import { DAY_SECONDS } from './career/rules';
 import { placeNear, PLACES, type Place, type PlaceEvent } from './places';
 import { Traffic } from './traffic';
-import { along, laneOffset, SERVICE, Surf, type CityMap } from './world/data';
+import { along, laneOffset, SERVICE, shownLimit, Surf, type CityMap } from './world/data';
 import { signalColor } from './world/signals';
 import { findRoute, progress, wrap, type Route } from './world/route';
 
@@ -94,12 +94,12 @@ export class Sim {
     this.live(dt); this.wheels(dt);
     // Indicators cancel themselves once the turn is over.
     const l = this.lamps; if (l.left || l.right) { const w = l.right ? c.r : -c.r; if (w > 0.12) this.turned += w * dt; else if (this.turned > 0.5 && Math.abs(c.steer) < 0.05) { l.left = l.right = false; this.turned = 0; } }
-    if ((this.slow -= dt) <= 0) { this.slow = 0.2; const e = this.map.nearest(c.x, c.z, 30, (q) => q.cls !== SERVICE); this.street = e && e.edge.name >= 0 ? e.edge.name : this.street; this.limit = e && e.d < e.edge.width / 2 + 3 ? e.edge.speed : 0; this.navigate(); }
+    if ((this.slow -= dt) <= 0) { this.slow = 0.2; const e = this.map.nearest(c.x, c.z, 30, (q) => q.cls !== SERVICE); this.street = e && e.edge.name >= 0 ? e.edge.name : this.street; this.limit = shownLimit(e); this.navigate(); }
   }
   /** Lets the career see this step, then looks for a place to do business. */
   private live(dt: number) {
-    const c = this.car, kmh = Math.hypot(c.u, c.v) * 3.6;
-    this.events.push(...this.record.advance({ seconds: dt, days: dt / DAY_SECONDS }, { x: c.x, z: c.z, kmh, impact: this.impact }, (group, phase) => signalColor(group, phase, this.time)));
+    const c = this.car, kmh = Math.hypot(c.u, c.v) * 3.6, half = c.spec.length / 2, nose = { x: c.x + Math.cos(c.yaw) * half, z: c.z + Math.sin(c.yaw) * half };
+    this.events.push(...this.record.advance({ seconds: dt, days: dt / DAY_SECONDS }, { x: c.x, z: c.z, nose, kmh, impact: this.impact }, (group, phase) => signalColor(group, phase, this.time)));
     const near = placeNear(this.places, this.near, c.x, c.z, kmh); if (near === this.near) return;
     if (this.near) this.events.push({ type: 'placeLeft', place: this.near });
     if (near) this.events.push({ type: 'placeEntered', place: near });

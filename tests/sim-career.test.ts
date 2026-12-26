@@ -15,13 +15,13 @@ const start = (o: SimOptions = {}) => { const sim = new Sim(map, rng(7), o); sim
 const run = (sim: Sim, s: number, c: Partial<Controls> = {}, dt = 1 / 30) => { const ev: SimEvent[] = []; for (let i = 0; i < s / dt; i++) { sim.step(dt, { ...none, ...c }); ev.push(...sim.drain()); } return ev; };
 const saved = (change: Partial<CareerState>) => new Career([], { ...structuredClone(new Career([]).state), ...change } as CareerState);
 /** A camera 25 m in front of the place where every game starts. */
-const camera = (): Checkpoint => { const c = start().car; return { id: 'cam', kind: 'camera', x: c.x + Math.cos(c.yaw) * 25, z: c.z + Math.sin(c.yaw) * 25, heading: c.yaw, halfWidth: 6, limit: 30, street: ['A', 'B', 'C'], signal: { group: 0, phase: 0 } }; };
+const camera = (): Checkpoint => { const c = start().car; return { id: 'cam', kind: 'camera', x: c.x + Math.cos(c.yaw) * 25, z: c.z + Math.sin(c.yaw) * 25, heading: c.yaw, halfWidth: 6, post: { x: c.x, z: c.z }, limit: 30, street: ['A', 'B', 'C'], signal: { group: 0, phase: 0 } }; };
 /** Passes the camera at about this speed, at a moment when its light shows the colour. */
 function pass(kmh: number, color: string) {
   const c = camera(), sim = start({ career: new Career([c]) });
-  while (signalColor(0, 0, sim.time + 25 / (kmh / 3.6)) !== color) sim.time += 0.5;
+  while ([21, 27].some((d) => signalColor(0, 0, sim.time + d / (kmh / 3.6)) !== color)) sim.time += 0.5;
   const ev: SimEvent[] = []; for (let i = 0; i < 900 && !(Math.hypot(sim.car.x - c.x, sim.car.z - c.z) < 3 && i > 5); i++) { sim.car.u = kmh / 3.6; ev.push(...run(sim, 1 / 30)); }
-  for (let i = 0; i < 20; i++) { sim.car.u = kmh / 3.6; ev.push(...run(sim, 1 / 30)); }
+  for (let i = 0; i < 40; i++) { sim.car.u = kmh / 3.6; ev.push(...run(sim, 1 / 30)); }
   return { sim, ev };
 }
 
@@ -43,10 +43,19 @@ describe('career inside the game core', () => {
   });
   it('fines a car that speeds past a camera, and leaves a careful one alone', () => {
     const fast = pass(60, 'green'), fines = fast.ev.filter((e) => e.type === 'fined');
-    expect(fines).toHaveLength(1); expect(fines[0]).toMatchObject({ fine: { offence: 'speeding', limit: 30 } }); expect(fast.sim.career.state.penaltyPoints).toBeGreaterThan(0);
+    expect(fines).toHaveLength(1); expect(fines[0]).toMatchObject({ checkpoint: 'cam', fine: { offence: 'speeding', limit: 30 } }); expect(fast.sim.career.state.penaltyPoints).toBeGreaterThan(0);
     expect(pass(25, 'green').ev.filter((e) => e.type === 'fined')).toEqual([]);
   });
   it('fines a car that runs the red light the player sees', () => { expect(pass(25, 'red').ev.filter((e) => e.type === 'fined')).toMatchObject([{ fine: { offence: 'redLight' } }]); });
+  it('leaves a car alone that brakes for the red light and stops with its nose over the line', () => {
+    const c = camera(), sim = start({ career: new Career([c]) }), ev: SimEvent[] = [], ahead = () => (c.x - sim.car.x) * Math.cos(c.heading) + (c.z - sim.car.z) * Math.sin(c.heading);
+    while (signalColor(0, 0, sim.time + 6) !== 'red' || signalColor(0, 0, sim.time + 20) !== 'red') sim.time += 0.5;
+    while (ahead() > 3) { sim.car.u = 4; ev.push(...run(sim, 1 / 30)); }
+    ev.push(...run(sim, 2, { handbrake: true }));
+    expect(ahead()).toBeLessThan(sim.car.spec.length / 2); while (signalColor(0, 0, sim.time) !== 'green') ev.push(...run(sim, 0.2, { handbrake: true }));
+    for (let i = 0; i < 40; i++) { sim.car.u = 5; ev.push(...run(sim, 1 / 30)); }
+    expect(ahead()).toBeLessThan(-2); expect(ev.filter((e) => e.type === 'fined')).toEqual([]);
+  });
   it('burns fuel with distance and marks a car that hits a wall', () => {
     const sim = start(), full = sim.career.car.fuel; run(sim, 8, { throttle: 1 }); // the street bends, the car does not
     expect(sim.career.car.fuel).toBeLessThan(full); expect(sim.career.car.damage).toBeGreaterThan(0);

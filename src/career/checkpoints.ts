@@ -1,4 +1,4 @@
-import { along, type Arc, type CityMap } from '../world/data';
+import { along, laneOffset, SERVICE, shownLimit, Surf, type Arc, type CityMap } from '../world/data';
 
 export type SignalColor = 'red' | 'amber' | 'green';
 /** Uzbek, Russian, English. */
@@ -17,13 +17,16 @@ export interface Checkpoint {
   limit: number;
   street: LocalName;
   signal?: { group: number; phase: number };
+  /** Where its post stands, beside the road. */
+  post: { x: number; z: number };
 }
 export type ReadSignal = (group: number, phase: number) => SignalColor;
 
+/** How far past the line a point is, in metres; below zero it is still in front. */
+export const past = (c: Pick<Checkpoint, 'x' | 'z' | 'heading'>, x: number, z: number) => (x - c.x) * Math.cos(c.heading) + (z - c.z) * Math.sin(c.heading);
 /** Did the move from (x0,z0) to (x1,z1) cross the line in the watched direction? */
-export function crosses(c: Checkpoint, x0: number, z0: number, x1: number, z1: number): boolean {
-  const cos = Math.cos(c.heading), sin = Math.sin(c.heading);
-  const before = (x0 - c.x) * cos + (z0 - c.z) * sin, after = (x1 - c.x) * cos + (z1 - c.z) * sin;
+export function crosses(c: Omit<Checkpoint, 'post'>, x0: number, z0: number, x1: number, z1: number): boolean {
+  const cos = Math.cos(c.heading), sin = Math.sin(c.heading), before = past(c, x0, z0), after = past(c, x1, z1);
   if (before >= 0 || after < 0) return false;
   const t = before / (before - after), x = x0 + (x1 - x0) * t - c.x, z = z0 + (z1 - z0) * t - c.z;
   return Math.abs(-x * sin + z * cos) <= c.halfWidth;
@@ -33,6 +36,10 @@ export function crosses(c: Checkpoint, x0: number, z0: number, x1: number, z1: n
 const CAMERA_GAP = 150, RADAR_GAP = 350;
 /** Road classes: 0-2 are the main avenues, 3-4 the busy streets. */
 const AVENUE = 2, BUSY = 4;
+/** The car cannot get closer than this to the edge of the map, in metres. */
+const MARGIN = 40;
+/** The limit must have been on the screen for this many metres before it is enforced. */
+const NOTICE = 30;
 
 /** Cameras at traffic lights and radars on open stretches of avenue. The same map always gives the same places. */
 export function placeCheckpoints(map: CityMap): Checkpoint[] {
@@ -42,16 +49,59 @@ export function placeCheckpoints(map: CityMap): Checkpoint[] {
     // On a two-way street only the right half belongs to this direction.
     const half = edge.oneway ? edge.width / 2 : edge.width / 4, at = along(arc, s, edge.oneway ? 0 : half);
     // Streets run on past the edge of the drawn city.
-    if (Math.max(Math.abs(at.x), Math.abs(at.z)) > map.half) return;
+    if (Math.max(Math.abs(at.x), Math.abs(at.z)) > map.half - MARGIN) return;
     if (out.some((c) => c.kind === kind && Math.hypot(c.x - at.x, c.z - at.z) < gap)) return;
-    out.push({
+    const line = {
       id: `${kind}-${edge.id}-${arc.dir}`, kind, x: at.x, z: at.z, heading: at.h, halfWidth: half, limit: edge.speed,
       street: map.raw.names[edge.name] ?? ['', '', ''],
       ...(kind === 'camera' && { signal: { group: arc.signal!.group, phase: arc.signal!.phase } }),
-    });
+    };
+    if (!limitWasShown(map, arc, s) || othersCross(map, arc, line)) return;
+    const post = findPost(map, arc, s, line);
+    if (post) out.push({ ...line, post });
   };
   // Some stop lines sit on the very end of a street; step back so the line is crossed before the turn.
   for (const a of map.arcs) if (a.signal && a.edge.cls <= BUSY) put('camera', a, Math.min(a.signal.s, a.edge.len - 1), CAMERA_GAP);
   for (const a of map.arcs) if (!a.signal && !a.edge.link && a.edge.cls <= AVENUE && a.edge.len > 80) put('radar', a, a.edge.len / 2, RADAR_GAP);
   return out;
+}
+
+type Line = Omit<Checkpoint, 'post'>;
+const lanes = (arc: Arc) => Array.from({ length: arc.lanes }, (_, lane) => laneOffset(arc, lane));
+/** Near a junction the screen may still show the limit of another street. */
+function limitWasShown(map: CityMap, arc: Arc, s: number): boolean {
+  for (const off of lanes(arc)) for (let q = s; q >= Math.max(0, s - NOTICE); q--) {
+    const p = along(arc, q, off);
+    if (shownLimit(map.nearest(p.x, p.z, 30, (e) => e.cls !== SERVICE)) > arc.edge.speed) return false;
+  }
+  return true;
+}
+/** Do cars of another street, who obey another light and limit, drive over this line? */
+function othersCross(map: CityMap, own: Arc, line: Line): boolean {
+  return map.arcs.some((arc) => {
+    if (arc === own || arc.edge.cls === SERVICE) return false;
+    const { pts } = arc.edge, r = line.halfWidth + arc.edge.width;
+    let close = false;
+    for (let i = 0; i + 3 < pts.length && !close; i += 2) close = Math.min(pts[i], pts[i + 2]) < line.x + r && Math.max(pts[i], pts[i + 2]) > line.x - r && Math.min(pts[i + 1], pts[i + 3]) < line.z + r && Math.max(pts[i + 1], pts[i + 3]) > line.z - r;
+    return close && lanes(arc).some((off) => {
+      for (let s = 0, a = along(arc, 0, off); s < arc.edge.len; s++) { const b = along(arc, s + 1, off); if (crosses(line, a.x, a.z, b.x, b.z)) return true; a = b; }
+      return false;
+    });
+  });
+}
+/** A free spot beside the road, best a little past the line on the right, where the driver sees the flash. */
+function findPost(map: CityMap, arc: Arc, s: number, line: Line): { x: number; z: number } | null {
+  const cos = Math.cos(line.heading), sin = Math.sin(line.heading), near = arc.edge.width / 2 + 0.9;
+  const masts = map.arcs.filter((a) => a.signal && Math.hypot(along(a, a.signal.s).x - line.x, along(a, a.signal.s).z - line.z) < 60).map((a) => along(a, a.signal!.s, a.edge.width / 2 + 0.7));
+  const middle = along(arc, s);
+  const free = (x: number, z: number) => {
+    for (const [dx, dz] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) { const g = map.surface(x + dx, z + dz); if (g === Surf.Road || g === Surf.Water) return false; }
+    if (map.contacts(x, z, 0.6).length || masts.some((m) => Math.hypot(m.x - x, m.z - z) < 1.2)) return false;
+    return [0, 15, 30].every((d) => map.sight(x, z, line.x - cos * d, line.z - sin * d) === 1);
+  };
+  for (const side of arc.edge.oneway ? [1, -1] : [1]) for (let out = 0; out <= 5; out += 0.5) for (const ahead of [8, 10, 6, 12, 4, 14, 2, -2, -5, -8]) {
+    const off = side * (near + out), x = middle.x + cos * ahead - sin * off, z = middle.z + sin * ahead + cos * off;
+    if (free(x, z)) return { x, z };
+  }
+  return null;
 }

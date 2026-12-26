@@ -11,5 +11,5 @@ export const isCareerCommand = (c: { do: string }): c is CareerCommand => c.do i
 export const runCareerCommand = (career: Career, c: CareerCommand): Result => RUN[c.do](career, c);
 
 /** The career as the view, the sound and the menus see it: they read it and change it only by commands. */
-export type CareerView = Pick<Career, 'state' | 'car' | 'level' | 'power' | 'owns' | 'fineDue' | 'refuelCost' | 'repairCost'>;
+export type CareerView = Pick<Career, 'state' | 'checkpoints' | 'car' | 'level' | 'power' | 'owns' | 'fineDue' | 'refuelCost' | 'repairCost'>;
 export type Refusal = { type: 'refused'; command: CareerCommand['do']; reason: Extract<Result, { ok: false }>['reason'] };

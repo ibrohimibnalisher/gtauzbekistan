@@ -20,6 +20,11 @@ export const POINTS_LIMIT = 12;
 /** One checkpoint does not fine the same car twice within this many seconds. */
 export const CHECKPOINT_PAUSE = 20;
 
+/** Above this speed in km/h a car that enters on red can no longer stop at the line. */
+export const RED_LIGHT_SURE = 30;
+/** A slower car is fined for a red light only after rolling this many metres past the line. */
+export const RED_LIGHT_ROLL = 6;
+
 export type CarId = CarSpec['id'];
 /** What a car costs to own. Its power and speed live in car/specs.ts. */
 export const CAR_COSTS: Record<CarId, { price: number; level: number; litresPer100: number; tank: number }> = {

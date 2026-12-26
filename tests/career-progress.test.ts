@@ -3,11 +3,11 @@ import { Career } from '../src/career/career';
 import type { Checkpoint } from '../src/career/checkpoints';
 import { crash, drive, wait } from './career-helpers';
 
-const camera: Checkpoint = { id: 'cam', kind: 'camera', x: 0, z: 0, heading: 0, halfWidth: 4, limit: 60, street: ['', '', ''], signal: { group: 0, phase: 0 } };
+const camera: Checkpoint = { id: 'cam', kind: 'camera', x: 0, z: 0, heading: 0, halfWidth: 4, limit: 60, street: ['', '', ''], post: { x: 0, z: 6 }, signal: { group: 0, phase: 0 } };
 /** Runs the red light: 4000 so'm and 3 penalty points. */
 const runRed = (c: Career) => {
-  c.advance({ seconds: 60, days: 0 }, { x: -0.5, z: 0, kmh: 5, impact: 0 }, () => 'red');
-  c.advance({ seconds: 1, days: 0 }, { x: 0.5, z: 0, kmh: 5, impact: 0 }, () => 'red');
+  c.advance({ seconds: 60, days: 0 }, { x: -5, z: 0, kmh: 0, impact: 0 }, () => 'red');
+  c.advance({ seconds: 1, days: 0 }, { x: 5, z: 0, kmh: 40, impact: 0 }, () => 'red');
 };
 
 describe('income', () => {

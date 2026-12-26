@@ -111,6 +111,8 @@ export class CityMap {
   }
 }
 function push<K, V>(m: Map<K, V[]>, k: K, v: V) { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); }
+/** The speed limit the player sees on the street found by `nearest`; 0 away from any street. */
+export const shownLimit = (n: ReturnType<CityMap['nearest']>) => (n && n.d < n.edge.width / 2 + 3 ? n.edge.speed : 0);
 /** Point and heading at distance s along an arc, moved `off` metres to the right of travel. */
 export function along(a: Arc, s: number, off = 0): { x: number; z: number; h: number } {
   const e = a.edge, q = Math.max(0, Math.min(e.len, a.dir ? e.len - s : s)); let i = 0, hi = e.cum.length - 2; while (i < hi && e.cum[i + 1] < q) i++;
