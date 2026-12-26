@@ -46,7 +46,7 @@ export class TrafficView {
       for (const fx of [1, -1]) for (const s of [1, -1]) { e.set(0, (fx > 0 ? -c.steer : 0) + (s < 0 ? Math.PI : 0), -c.roll * (s > 0 ? 1 : -1) * (0.3 / wr), 'YXZ'); w.makeRotationFromEuler(e).setPosition((fx * wb) / 2, wr, (s * tr) / 2); l.multiplyMatrices(m, w); for (const o of this.wheelM[k]) o.setMatrixAt(i * 4 + j, l); j++; }
       if (night > 0.2) this.pool.setMatrixAt(pools++, m);
     }
-    this.meshes.forEach((list, k) => { for (const { mesh } of list) { mesh.count = n[k]; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; } for (const o of this.wheelM[k]) { o.count = n[k] * 4; o.instanceMatrix.needsUpdate = true; } });
+    this.meshes.forEach((list, k) => { for (const { mesh } of list) { mesh.count = n[k]; mesh.visible = n[k] > 0; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; } for (const o of this.wheelM[k]) { o.count = n[k] * 4; o.visible = n[k] > 0; o.instanceMatrix.needsUpdate = true; } });
     this.pool.count = pools; this.pool.instanceMatrix.needsUpdate = true; (this.pool.material as THREE.MeshBasicMaterial).opacity = night * 0.5;
     this.mats.head.emissiveIntensity = night * 6; this.mats.tail.emissiveIntensity = night * 1.6;
   }

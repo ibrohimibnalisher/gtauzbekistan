@@ -54,7 +54,20 @@ export type CarId = CarSpec['id'];
 export const CAR_COSTS: Record<CarId, { price: number; level: number; litresPer100: number; tank: number }> = {
   mitti: { price: 65_000, level: 1, litresPer100: 5.5, tank: 35 },
   naqsh: { price: 90_000, level: 3, litresPer100: 8, tank: 50 },
+  damdor: { price: 75_000, level: 2, litresPer100: 6.5, tank: 37 },
+  tikan: { price: 45_000, level: 1, litresPer100: 4.8, tank: 30 },
+  chaqmoq: { price: 105_000, level: 3, litresPer100: 5.8, tank: 35 },
+  gavhar: { price: 130_000, level: 4, litresPer100: 7.6, tank: 60 },
+  qobil: { price: 145_000, level: 4, litresPer100: 7, tank: 47 },
+  yoqut: { price: 175_000, level: 5, litresPer100: 5.9, tank: 44 },
+  chagalay: { price: 190_000, level: 5, litresPer100: 3, tank: 30 },
+  izchi: { price: 215_000, level: 6, litresPer100: 6.8, tank: 44 },
+  manzil: { price: 225_000, level: 6, litresPer100: 5.8, tank: 45 },
+  chaqqon: { price: 250_000, level: 7, litresPer100: 3.8, tank: 48 },
+  yulduz: { price: 260_000, level: 7, litresPer100: 4.2, tank: 45 },
   malibor: { price: 320_000, level: 8, litresPer100: 9.5, tank: 65 },
+  sarbon: { price: 340_000, level: 9, litresPer100: 4.5, tank: 60 },
+  xon: { price: 560_000, level: 12, litresPer100: 5.5, tank: 50 },
 };
 export const FIRST_CAR: CarId = 'mitti';
 

@@ -76,10 +76,10 @@ describe('levels', () => {
     expect(game({ xp: 19_500 }).sim.career.levelProgress).toEqual({ xp: 19_500, from: 19_000, next: null });
   });
   it('tell which car a new one opens', () => {
-    expect(roll(game({ xp: 290, cleanKm: 0.995 }).sim)).toContainEqual({ type: 'levelUp', level: 3, opens: ['naqsh'] });
-    expect(roll(game({ xp: 90, cleanKm: 0.995 }).sim)).toContainEqual({ type: 'levelUp', level: 2, opens: [] });
+    expect(roll(game({ xp: 290, cleanKm: 0.995 }).sim)).toContainEqual({ type: 'levelUp', level: 3, opens: ['naqsh', 'chaqmoq'] });
+    expect(roll(game({ xp: 90, cleanKm: 0.995 }).sim)).toContainEqual({ type: 'levelUp', level: 2, opens: ['damdor'] });
   });
   it('are announced one by one when a big reward passes several', () => {
-    expect(game().career.earn({ money: 0, xp: 300 })).toEqual([{ type: 'levelUp', level: 2, opens: [] }, { type: 'levelUp', level: 3, opens: ['naqsh'] }]);
+    expect(game().career.earn({ money: 0, xp: 300 })).toEqual([{ type: 'levelUp', level: 2, opens: ['damdor'] }, { type: 'levelUp', level: 3, opens: ['naqsh', 'chaqmoq'] }]);
   });
 });

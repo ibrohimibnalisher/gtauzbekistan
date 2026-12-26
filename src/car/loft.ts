@@ -24,16 +24,18 @@ export function curve(pts: Pt[]): (x: number) => number {
 
 /** Signed distance to a closed polygon, negative inside; r rounds the corners outwards. */
 export function polySd(poly: Pt[], r = 0): (x: number, y: number) => number {
+  const n = poly.length, ax = poly.map((p) => p[0]), ay = poly.map((p) => p[1]), ex = ax.map((x, i) => ax[(i + 1) % n] - x), ey = ay.map((y, i) => ay[(i + 1) % n] - y), l = ex.map((x, i) => x * x + ey[i] * ey[i] || 1e-12);
+  const x0 = Math.min(...ax), x1 = Math.max(...ax), y0 = Math.min(...ay), y1 = Math.max(...ay);
   return (x, y) => {
+    // Well outside, the distance to the box around it will do.
+    const off = Math.max(x0 - x, x - x1, y0 - y, y - y1); if (off > 0.09) return off - r;
     let d = Infinity, inside = false;
-    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-      const [ax, ay] = poly[j], [bx, by] = poly[i];
-      const ex = bx - ax, ey = by - ay, wx = x - ax, wy = y - ay;
-      const t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey), 0, 1);
-      d = Math.min(d, (wx - ex * t) ** 2 + (wy - ey * t) ** 2);
-      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+    for (let i = 0; i < n; i++) {
+      const wx = x - ax[i], wy = y - ay[i]; let t = (wx * ex[i] + wy * ey[i]) / l[i]; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const qx = wx - ex[i] * t, qy = wy - ey[i] * t, m = qx * qx + qy * qy; if (m < d) d = m;
+      if (ay[i] > y !== ay[(i + 1) % n] > y && wx < (ex[i] * wy) / ey[i]) inside = !inside;
     }
-    return (inside ? -1 : 1) * Math.sqrt(d) - r;
+    return (inside ? -Math.sqrt(d) : Math.sqrt(d)) - r;
   };
 }
 export const shrink = (poly: Pt[], r: number): Pt[] => {
@@ -55,16 +57,25 @@ export const rounded = (poly: Pt[], r: number) => polySd(shrink(poly, r), r);
 export type V = [number, number, number, number, number, number]; // position, normal
 export type Tri = [V, V, V];
 export type Field = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => number;
-const mix = (a: V, b: V, t: number): V => [0, 1, 2, 3, 4, 5].map((i) => a[i] + (b[i] - a[i]) * t) as V;
+const mix = (a: V, b: V, t: number): V => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, a[4] + (b[4] - a[4]) * t, a[5] + (b[5] - a[5]) * t];
 
-/** Bisect long edges until every triangle that passes `where` is finer than `size`, so small cut-outs come out clean. */
-export function refine(tris: Tri[], size: number, where: (t: Tri) => boolean): Tri[] {
-  const out: Tri[] = [], stack = tris.slice(), s2 = size * size;
-  const d2 = (a: V, b: V) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+/**
+ * Halves edges until each is shorter than `size` allows at its middle. Only the edge itself decides, so
+ * neighbours always agree and no cracks open between them. `size` must change no faster than distance does,
+ * or a long edge left whole keeps its triangle's other two being cut for ever.
+ */
+export function refine(tris: Tri[], size: (x: number, y: number, z: number, n: V) => number): Tri[] {
+  const out: Tri[] = [], stack = tris.slice();
   while (stack.length) {
-    const t = stack.pop()!, l = [d2(t[0], t[1]), d2(t[1], t[2]), d2(t[2], t[0])], k = l[0] >= l[1] && l[0] >= l[2] ? 0 : l[1] >= l[2] ? 1 : 2;
-    if (l[k] <= s2 || !where(t)) { out.push(t); continue; }
-    const a = t[k], b = t[(k + 1) % 3], c = t[(k + 2) % 3], m = mix(a, b, 0.5); stack.push([a, m, c], [m, b, c]);
+    const t = stack.pop()!; if ([0, 1, 2].some((i) => { const b = t[(i + 1) % 3]; return t[i][0] === b[0] && t[i][1] === b[1] && t[i][2] === b[2]; })) continue; // folded flat: nothing to see
+    // Summed, not mixed: the middle must come out the same from either end.
+    const mid = [0, 1, 2].map((i) => { const a = t[i], b = t[(i + 1) % 3], m = a.map((v, k) => (v + b[k]) / 2) as V; return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > size(m[0], m[1], m[2], m) ? m : null; });
+    const u = [0, 1, 2].map((k) => t[1][k] - t[0][k]), w = [0, 1, 2].map((k) => t[2][k] - t[0][k]), sliver = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) < 1e-8;
+    const n = sliver ? 0 : mid.filter(Boolean).length; if (!n) { out.push(t); continue; }
+    if (n === 3) { const [p, q, r] = mid as V[]; stack.push([t[0], p, r], [p, t[1], q], [r, q, t[2]], [p, q, r]); continue; }
+    // Turn the triangle so that its first edge is cut and, with two cuts, the third is not.
+    const k = n === 1 ? mid.findIndex(Boolean) : (mid.findIndex((m) => !m) + 1) % 3, a = t[k], b = t[(k + 1) % 3], c = t[(k + 2) % 3], p = mid[k]!;
+    if (n === 1) stack.push([a, p, c], [p, b, c]); else { const q = mid[(k + 1) % 3]!; stack.push([p, b, q], [a, p, q], [a, q, c]); }
   }
   return out;
 }
@@ -73,7 +84,7 @@ export function refine(tris: Tri[], size: number, where: (t: Tri) => boolean): T
 export function split(tris: Tri[], f: Field): [Tri[], Tri[]] {
   const inn: Tri[] = [], out: Tri[] = [];
   for (const t of tris) {
-    const d = t.map((p) => f(...p));
+    const [p, q, r] = t, d = [f(p[0], p[1], p[2], p[3], p[4], p[5]), f(q[0], q[1], q[2], q[3], q[4], q[5]), f(r[0], r[1], r[2], r[3], r[4], r[5])];
     if (d[0] <= 0 && d[1] <= 0 && d[2] <= 0) { inn.push(t); continue; }
     if (d[0] > 0 && d[1] > 0 && d[2] > 0) { out.push(t); continue; }
     const a: V[] = [], b: V[] = [];
@@ -86,6 +97,32 @@ export function split(tris: Tri[], f: Field): [Tri[], Tri[]] {
     for (let i = 1; i < b.length - 1; i++) out.push([b[0], b[i], b[i + 1]]);
   }
   return [inn, out];
+}
+/** Keep what is inside every field. Cut one by one, so that corners between them stay sharp. */
+export function within(tris: Tri[], fields: Field[]): [Tri[], Tri[]] {
+  const out: Tri[] = []; let inn = tris;
+  for (const f of fields) { const [a, b] = split(inn, f); inn = a; for (const t of b) out.push(t); }
+  return [inn, out];
+}
+/** Cut triangles along f = each level and keep all of them, so that edges run along a fold instead of across it. */
+export function score(tris: Tri[], f: Field, levels: number[]): Tri[] {
+  const lo = Math.min(...levels), hi = Math.max(...levels), far: Tri[] = []; let near: Tri[] = [];
+  for (const t of tris) { const d = t.map((p) => f(...p)); (Math.max(...d) < lo || Math.min(...d) > hi ? far : near).push(t); }
+  for (const l of levels) { const [a, b] = split(near, (x, y, z, a, b, c) => f(x, y, z, a, b, c) - l); near = a.concat(b); }
+  return far.concat(near);
+}
+/** Raise every point by height(point) along its normal, and turn the normals to match. */
+export function raise(tris: Tri[], height: Field): Tri[] {
+  const seen = new Map<V, V>(), e = 0.004;
+  const move = (v: V): V => {
+    let to = seen.get(v); if (to) return to;
+    const l = Math.hypot(v[3], v[4], v[5]) || 1, a = v[3] / l, b = v[4] / l, c = v[5] / l, [x, y, z] = v, h = height(x, y, z, a, b, c);
+    if (h === 0) { to = [x, y, z, a, b, c]; seen.set(v, to); return to; }
+    // The gradient along the surface tilts the normal.
+    const gx = (height(x + e, y, z, a, b, c) - height(x - e, y, z, a, b, c)) / (2 * e), gy = (height(x, y + e, z, a, b, c) - height(x, y - e, z, a, b, c)) / (2 * e), gz = (height(x, y, z + e, a, b, c) - height(x, y, z - e, a, b, c)) / (2 * e), k = gx * a + gy * b + gz * c;
+    to = [x + a * h, y + b * h, z + c * h, a - gx + k * a, b - gy + k * b, c - gz + k * c]; seen.set(v, to); return to;
+  };
+  return tris.map((t) => [move(t[0]), move(t[1]), move(t[2])]);
 }
 export function toGeometry(tris: Tri[], offset = 0): THREE.BufferGeometry {
   const p = new Float32Array(tris.length * 9), n = new Float32Array(tris.length * 9);

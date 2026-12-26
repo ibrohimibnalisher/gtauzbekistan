@@ -10,11 +10,13 @@ const M = THREE.MeshStandardMaterial;
 export function carMaterials() {
   const lamp = (color: number, emissive: number) => lit(new M({ color, emissive, emissiveIntensity: 0, roughness: 0.12, metalness: 0.1 }), { reach: 11 }), solid = (o: THREE.MeshStandardMaterialParameters) => lit(new M(o), { reach: 11 });
   return {
-    trim: solid({ color: 0x15171a, roughness: 0.62 }),
+    trim: solid({ color: 0x0a0b0c, roughness: 0.75, envMapIntensity: 0.5 }),
     gap: solid({ color: 0x050607, roughness: 0.9 }),
     inner: solid({ color: 0x3a3b3e, roughness: 0.95 }),
     cabin: new M({ color: 0x57524c, roughness: 0.9, emissive: 0x8f8a82, emissiveIntensity: 0 }),
     glass: new THREE.MeshPhysicalMaterial({ color: 0x0c1416, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.62, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false }),
+    /** The clear cover of a headlamp. */
+    lens: new THREE.MeshPhysicalMaterial({ color: 0xe8eef2, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.16, envMapIntensity: 1.6, depthWrite: false }),
     chrome: solid({ color: 0xd5d9dc, roughness: 0.16, metalness: 1 }),
     lampBowl: solid({ color: 0xb9c2c8, roughness: 0.14, metalness: 0.75 }),
     head: lamp(0xf5f7f8, 0xfff1d8), tail: lamp(0x8d0f12, 0xff1a10), brake: lamp(0xa81417, 0xff1408), reverse: lamp(0xe6e6e2, 0xffffff),
@@ -60,7 +62,7 @@ export class CarModel {
     for (const k of Object.keys(parts) as Part[]) {
       const mat = k === 'paint' ? this.paint : k === 'plate' || k === 'plateRear' ? plate : this.mats[k];
       const m = new THREE.Mesh(parts[k], mat);
-      m.castShadow = k === 'paint' || k === 'trim' || k === 'glass'; m.receiveShadow = k !== 'glass'; if (k === 'glass') m.renderOrder = 3;
+      m.castShadow = k === 'paint' || k === 'trim' || k === 'glass'; m.receiveShadow = k !== 'glass' && k !== 'lens'; if (k === 'glass' || k === 'lens') m.renderOrder = 3;
       m.name = k; this.body.add(m);
     }
     this.group.add(this.body); this.damage = new DamageLook(spec, this.body, this.paint);

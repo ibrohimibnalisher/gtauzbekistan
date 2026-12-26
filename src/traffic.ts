@@ -1,5 +1,5 @@
 import type { CarBody } from './car/physics';
-import { CARS } from './car/specs';
+import { CARS, type CarSpec } from './car/specs';
 import { along, laneOffset, SERVICE, type Arc, type CityMap } from './world/data';
 import { signalColor } from './world/signals';
 import type { Side } from './career/career';
@@ -16,6 +16,9 @@ export interface TrafficCar { kind: number; x: number; z: number; yaw: number; v
 export interface Hit { speed: number; jolt: number; side: Side }
 const COLORS = [0xf3f3f0, 0xf3f3f0, 0xf3f3f0, 0xdcdedf, 0xb4babd, 0x8b9195, 0x1b1e21, 0x1b1e21, 0x2a4766, 0x6b1f24, 0x7a7566];
 export const BUS = CARS.length;
+/** How common each car is on the road, out of a hundred. */
+const SHARE: Record<CarSpec['id'], number> = { mitti: 9, naqsh: 15, malibor: 5, damdor: 8, tikan: 4, chaqmoq: 11, qobil: 18, gavhar: 11, yoqut: 5, manzil: 3, izchi: 4, chagalay: 1, chaqqon: 2, yulduz: 1, sarbon: 2, xon: 1 };
+const pick = (q: number) => { let left = q * CARS.reduce((sum, c) => sum + SHARE[c.id], 0); return Math.max(0, CARS.findIndex((c) => (left -= SHARE[c.id]) < 0)); };
 
 /** Traffic rules and movement. Knows nothing about graphics; see traffic-view.ts. */
 export class Traffic {
@@ -29,7 +32,7 @@ export class Traffic {
     for (let t = 0; t < 30; t++) {
       const a = this.streets[(this.rnd() * this.streets.length) | 0], s = this.rnd() * a.edge.len, lane = (this.rnd() * a.lanes) | 0, p = along(a, s, laneOffset(a, lane)), dx = p.x - px, dz = p.z - pz, d = Math.hypot(dx, dz);
       if (d > 330 || d < (first ? 22 : 90)) continue; if (!first && d < 230 && (dx * fx + dz * fz) / d > 0.35) continue; if (Math.abs(p.x) > 1380 || Math.abs(p.z) > 1380) continue; if (this.cars.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 13)) continue;
-      const bus = a.edge.cls <= 2 && this.rnd() < 0.07 && this.cars.filter((c) => c.kind === BUS).length < 6, q = this.rnd(), patrol = !bus && this.needsPatrol, kind = bus ? BUS : patrol ? 1 : q < 0.34 ? 0 : q < 0.78 ? 1 : 2, sp = CARS[Math.min(kind, 2)];
+      const bus = a.edge.cls <= 2 && this.rnd() < 0.07 && this.cars.filter((c) => c.kind === BUS).length < 6, q = this.rnd(), patrol = !bus && this.needsPatrol, kind = bus ? BUS : patrol ? 1 : pick(q), sp = CARS[bus ? 0 : kind];
       this.cars.push({ kind, x: p.x, z: p.z, yaw: p.h, v: first ? 6 : 9, vx: 0, vz: 0, spin: 0, stun: 0, arcs: [a], lanes: [bus ? 0 : lane], s, color: patrol ? (this.rnd(), 0xf4f4f1) : COLORS[(this.rnd() * COLORS.length) | 0], wait: 0, brake: false, turn: 0, cruise: 0.78 + this.rnd() * 0.3, roll: 0, len: bus ? 11.4 : sp.length, wid: bus ? 2.5 : sp.width, mass: bus ? 9000 : sp.mass, steer: 0, patrol, chase: false, shift: 0 }); return;
     }
   }

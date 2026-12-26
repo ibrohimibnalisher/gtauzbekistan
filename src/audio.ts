@@ -4,7 +4,7 @@ export class Audio {
   private c: AudioContext | null = null; private out!: GainNode; private eng: OscillatorNode[] = []; private engGain!: GainNode; private lp!: BiquadFilterNode; private rough!: GainNode; private tyre!: GainNode; private wind!: GainNode; private windF!: BiquadFilterNode; private horn!: GainNode; private roll!: GainNode; private nitro!: GainNode; private noise!: AudioBuffer; private town!: GainNode; private siren!: GainNode; private wail!: OscillatorNode; muted = false; private cyl = 4; private nextTick = 0;
   start(spec: CarSpec) {
     if (!this.c) { const C = window.AudioContext; if (!C) return; try { this.c = new C(); this.build(this.c); } catch { this.c = null; return; } }
-    void this.c.resume(); this.cyl = spec.cylinders; const h = spec.cylinders === 3 ? [0, 0.55, 0.9, 0.5, 0.42, 0.2, 0.24, 0.1, 0.08] : spec.id === 'malibor' ? [0, 1, 0.42, 0.3, 0.12, 0.1, 0.05] : [0, 0.9, 0.62, 0.42, 0.3, 0.16, 0.13, 0.08];
+    void this.c.resume(); this.cyl = spec.cylinders; const h = spec.cylinders === 3 ? [0, 0.55, 0.9, 0.5, 0.42, 0.2, 0.24, 0.1, 0.08] : spec.powerHp > 160 ? [0, 1, 0.42, 0.3, 0.12, 0.1, 0.05] : [0, 0.9, 0.62, 0.42, 0.3, 0.16, 0.13, 0.08];
     const w = this.c.createPeriodicWave(new Float32Array(h.length), Float32Array.from(h)); this.eng.forEach((o) => o.setPeriodicWave(w)); this.mute(this.muted);
   }
   private build(c: AudioContext) {

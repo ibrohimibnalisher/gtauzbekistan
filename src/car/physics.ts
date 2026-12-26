@@ -106,7 +106,7 @@ export class CarBody {
     const uu = Math.max(speed, 0.5);
     const af = Math.atan2(this.v + this.a * this.r, uu) - this.steer * dir, ar = Math.atan2(this.v - this.b * this.r, uu);
     const curve = (al: number) => Math.sin(1.35 * Math.atan(11 * al));
-    const latR = Math.sqrt(Math.max(0.04, 1 - (Fxr / capR) ** 2)) * (c.handbrake ? 0.52 : 1.04);
+    const latR = Math.sqrt(Math.max(0.04, 1 - (Fxr / capR) ** 2)) * (c.handbrake ? 0.52 : s.drive === 'rear' ? 1.14 : 1.04);   // a driven rear axle has the load of the engine on it
     const latF = Math.sqrt(Math.max(0.12, 1 - (Fxf / capF) ** 2 * 0.8));
     const Fyf = -capF * latF * curve(af), Fyr = -capR * latR * curve(ar);
 
