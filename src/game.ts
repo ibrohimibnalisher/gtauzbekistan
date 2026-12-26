@@ -84,10 +84,10 @@ export class Game implements Host {
   }
 
   // ── what the menus may ask for ──
-  start() { if (!this.career.owns(this.viewed)) return; this.tryColor(null); this.mode = 'drive'; this.engine(); if (this.sky.night > 0.25) this.sim.lamps.on = true; this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); }
+  start() { if (!this.career.owns(this.viewed)) return; this.tryColor(null); this.mode = 'drive'; this.engine(); if (this.sky.night > 0.25 && !this.sim.lamps.on) this.sim.command({ do: 'lights' }); this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); }
   resume() { this.ui.closeDialog(); this.mode = 'drive'; this.input.clear(); this.last = performance.now(); }
   mapClosed() { if (this.mode === 'pause') this.resume(); }
-  toMenu() { this.mode = 'menu'; const c = this.sim.car; c.u = c.v = c.r = 0; this.keep(); this.ui.menu(true); }
+  toMenu() { this.mode = 'menu'; this.sim.command({ do: 'halt' }); this.keep(); this.ui.menu(true); }
   route(x: number, z: number) { this.sim.command({ do: 'route', x, z }); return !this.happen().some((e) => e.type === 'noRoute'); }
   routeTo(kind: PlaceKind) { this.sim.command({ do: 'routeTo', kind }); return !this.happen().some((e) => e.type === 'noRoute'); }
   get places() { return this.sim.places; }
@@ -145,7 +145,7 @@ export class Game implements Host {
     const sim = this.sim; this.clock += dt; let lookX = 0, back = false;
     if (this.mode === 'drive') {
       const i = this.input.read(); this.horn = i.horn; lookX = i.lookX; back = i.back; sim.step(dt, i); this.autosave.tick(dt); this.happen();
-    } else { this.input.read(); this.horn = false; if (this.mode === 'menu') sim.time += dt; }
+    } else { this.input.read(); this.horn = false; if (this.mode === 'menu') sim.idle(dt); }
     if (this.mode !== 'pause') this.ui.notices.tick(dt);
     const c = sim.car, [vx, vz] = c.worldVelocity(), x = c.x + vx * c.pending, z = c.z + vz * c.pending, yaw = c.yaw + c.r * c.pending;
     this.drawCar(x, z, yaw, this.mode === 'drive' ? dt : 0); this.place(x, z, yaw, dt, lookX, back);

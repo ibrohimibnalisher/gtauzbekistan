@@ -21,7 +21,7 @@ export type SimCommand =
   | { do: 'route'; x: number; z: number }
   | { do: 'routeTo'; kind: PlaceKind }
   | { do: 'traffic'; count: number }
-  | { do: 'clearRoute' | 'left' | 'right' | 'hazard' | 'lights' | 'high' | 'cruise' | 'reset' };
+  | { do: 'clearRoute' | 'left' | 'right' | 'hazard' | 'lights' | 'high' | 'cruise' | 'reset' | 'halt' };
 export type SimEvent = { type: 'crash'; speed: number } | { type: 'arrived' | 'rerouted' | 'noRoute' | 'backOnRoad' } | CareerEvent | PlaceEvent | PatrolEvent | Refusal;
 /** `at` is where the car stood when the player left. */
 export interface SimOptions { career?: Career; places?: Place[]; at?: { x: number; z: number } }
@@ -68,6 +68,7 @@ export class Sim {
       case 'lights': l.on = !l.on; if (!l.on) l.high = false; break;
       case 'high': l.high = !l.high; if (l.high) l.on = true; break;
       case 'cruise': this.cruise = this.cruise === null && this.car.gear > 0 && this.car.kmh > 15 ? Math.round(this.car.kmh) : null; break;
+      case 'halt': this.car.u = this.car.v = this.car.r = 0; this.cruise = null; break;
       case 'reset': this.place(this.car.x, this.car.z); this.events.push({ type: 'backOnRoad' }); break;
     }
   }
@@ -97,6 +98,8 @@ export class Sim {
     }
   }
 
+  /** Time in the menu: traffic lights go on, but nobody drives and no game day passes. */
+  idle(dt: number) { this.time += dt; }
   step(dt: number, input: Controls) {
     dt = Math.min(dt, 0.1); this.time += dt; const c = this.car, k = { ...input };
     if (this.cruise !== null) { if (k.brake > 0 || k.handbrake || c.gear < 0) this.cruise = null; else if (!k.throttle) k.throttle = Math.max(0, Math.min(1, (this.cruise + 1.5 - c.kmh) * 0.25)); }
