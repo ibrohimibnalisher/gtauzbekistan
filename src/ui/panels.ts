@@ -2,6 +2,7 @@ import type { CareerCommand, CareerView, Refusal } from '../career/commands';
 import type { Place, PlaceKind } from '../places';
 import { h } from './dom';
 import { fuelPanel } from './fuel-panel';
+import { repairPanel } from './repair-panel';
 
 export interface Business {
   career: CareerView; place: Place;
@@ -9,7 +10,7 @@ export interface Business {
   ask(c: CareerCommand): Refusal['reason'] | null;
 }
 /** What opens beside the road when the car stops at a place of this kind. */
-export const PANELS: Partial<Record<PlaceKind, (b: Business) => HTMLElement>> = { station: fuelPanel };
+export const PANELS: Partial<Record<PlaceKind, (b: Business) => HTMLElement>> = { station: fuelPanel, workshop: repairPanel };
 
 /** Shows the panel of the place the car has stopped at. The game goes on meanwhile: driving off closes it. */
 export class PanelHost {

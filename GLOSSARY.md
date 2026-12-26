@@ -57,3 +57,11 @@ _Avoid_: politsiya, YPX, GAI
 **Shoxobcha**:
 Yoqilg'i quyiladigan joy. Mashina shu yerda to'xtagandagina benzin, propan yoki metan quyiladi. "Alanga" nomi o'zimizniki.
 _Avoid_: zapravka, AYOQSH
+
+**Ustaxona**:
+Mashina pul evaziga ta'mirlanadigan joy. Ta'mir faqat shu yerda to'xtaganda qilinadi. "Sozgar" nomi o'zimizniki.
+_Avoid_: servis, avtoservis
+
+**Holat**:
+Mashinaning butunligi, foizda: 100% butun. Shikast oshgani sari kamayadi, quvvat va yo'lni tutish ham shunga qarab pasayadi.
+_Avoid_: jon, HP

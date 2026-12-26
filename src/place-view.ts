@@ -53,8 +53,29 @@ function station(): Model {
 function flame(g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
   g.save(); g.translate(x, y); g.scale(r, r); g.fillStyle = color; g.beginPath(); g.moveTo(0.05, -1); g.bezierCurveTo(0.2, -0.5, 0.75, -0.2, 0.7, 0.35); g.bezierCurveTo(0.66, 0.8, 0.35, 1, 0, 1); g.bezierCurveTo(-0.4, 1, -0.7, 0.75, -0.7, 0.3); g.bezierCurveTo(-0.7, -0.05, -0.45, -0.2, -0.38, -0.5); g.bezierCurveTo(-0.15, -0.35, 0.05, -0.55, 0.05, -1); g.fill(); g.restore();
 }
+/** Sozgar ("the one who puts things right"), a workshop that exists only in this game: three bays, the middle one open with a car on the lift. */
+function workshop(): Model {
+  const WALL = 0xd9dcd6, TEAL = 0x1f6b72, ORANGE = 0xffa045, body: THREE.BufferGeometry[] = [], glow: THREE.BufferGeometry[] = [], front = 4.95, back = 8.85, deep = back - front, mid = (front + back) / 2, high = 3.9;
+  body.push(box(14, high, 0.2, 0, high / 2 + 0.1, back - 0.1, WALL), box(14.3, 0.22, deep + 0.3, 0, high + 0.2, mid, TEAL), box(14.06, 0.95, 0.24, 0, high - 0.35, front + 0.06, TEAL), box(14.1, 0.1, 0.28, 0, high - 0.86, front + 0.06, ORANGE));
+  for (const x of [-6.8, -2.3, 2.3, 6.8]) body.push(box(0.4, high, deep, x, high / 2 + 0.1, mid, WALL), box(0.44, 0.8, 0.1, x, 0.5, front - 0.02, ORANGE));
+  for (const x of [-4.55, 4.55]) { body.push(box(4.1, 3, 0.1, x, 1.6, front + 0.25, STEEL)); for (let y = 0.35; y < 3; y += 0.36) body.push(box(4.1, 0.05, 0.14, x, y, front + 0.24, DARK)); glow.push(box(2.6, 0.34, 0.04, x, 2.28, front + 0.17, 0xffdca6)); }
+  // The open bay: tools on the back wall, lamps under the ceiling, a car up on two posts.
+  body.push(box(4.2, 0.05, deep, 0, 0.17, mid, STEEL), box(3.4, 1, 0.5, 0, 0.6, back - 0.5, ORANGE), box(3.5, 0.08, 0.56, 0, 1.12, back - 0.5, DARK)); for (const x of [-1.3, -0.8, -0.3, 0.3, 0.8, 1.3]) body.push(box(0.09, 0.5 + 0.2 * Math.abs(x), 0.05, x, 1.85, back - 0.24, STEEL));
+  for (const x of [-1, 1]) { glow.push(box(0.18, 0.06, 2.6, x * 1.5, 3.28, mid, LAMP)); body.push(box(0.24, 2.9, 0.3, x * 1.45, 1.6, mid - 0.2, ORANGE), box(0.8, 0.1, 0.16, x * 0.98, 1.22, mid - 0.2, DARK)); for (const z of [-1, 0.95]) body.push(paint(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 18).rotateZ(Math.PI / 2).translate(x * 0.64, 1.3, mid - 0.2 + z), DARK)); }
+  body.push(box(1.42, 0.5, 3.2, 0, 1.6, mid - 0.2, 0xb7352c), box(1.2, 0.42, 1.7, 0, 2.05, mid, DARK), box(1.22, 0.06, 1.5, 0, 2.28, mid, 0xb7352c), box(1.44, 0.14, 0.08, 0, 1.45, front + 0.15, DARK)); for (const x of [-0.5, 0.5]) body.push(box(0.26, 0.15, 0.05, x, 1.66, front + 0.15, CREAM));
+  // Old tyres in front of a wall between two bays.
+  for (const [x, n] of [[-2.35, 4], [6.75, 3], [-6.75, 2]] as const) for (let i = 0; i < n; i++) body.push(paint(new THREE.TorusGeometry(0.23, 0.1, 8, 18).rotateX(Math.PI / 2).translate(x + (i % 2) * 0.04, 0.26 + i * 0.19, front - 0.32), DARK));
+  body.push(box(0.3, 1.7, 3.3, -5.6, high + 1.35, mid - 0.2, TEAL), box(0.36, 0.1, 3.36, -5.6, high + 2.22, mid - 0.2, ORANGE), box(0.12, 0.4, 0.12, -5.6, high + 0.4, mid - 1.4, STEEL), box(0.12, 0.4, 0.12, -5.6, high + 0.4, mid + 1, STEEL));
+  const board = canvas(1024, 512, (g) => { g.fillStyle = '#1f6b72'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#ffa045'; g.fillRect(0, 376, 1024, 136); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f3ecdc'; g.font = '400 208px "Russo One", sans-serif'; g.fillText('SOZGAR', 512, 200, 960); g.fillStyle = '#161c1f'; g.font = '400 100px "Russo One", sans-serif'; g.fillText('USTAXONA', 512, 450, 900); });
+  const name = canvas(1024, 96, (g) => { g.fillStyle = '#1f6b72'; g.fillRect(0, 0, 1024, 96); g.fillStyle = '#f3ecdc'; g.font = '400 74px "Russo One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SOZGAR', 512, 52); });
+  const plate = (w: number, h: number, turn: number, x: number, y: number, z: number) => new THREE.PlaneGeometry(w, h).rotateY(turn).translate(x, y, z);
+  return {
+    body, glow, ground: new THREE.BoxGeometry(LOT.length, 0.12, LOT.depth - 0.25).translate(0, 0.09, (LOT.depth + 0.25) / 2),
+    signs: [{ face: board, at: [plate(3.2, 1.6, -Math.PI / 2, -5.77, high + 1.35, mid - 0.2), plate(3.2, 1.6, Math.PI / 2, -5.43, high + 1.35, mid - 0.2)] }, { face: name, at: [plate(7.4, 0.7, Math.PI, 0, high - 0.35, front - 0.09)] }],
+  };
+}
 /** What is built at each kind of place. A kind without a model still gets its mark in the air. */
-const MODELS: Partial<Record<PlaceKind, () => Model>> = { station };
+const MODELS: Partial<Record<PlaceKind, () => Model>> = { station, workshop };
 
 /** The buildings of roadside places and the marks floating above them. */
 export class PlaceView {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildBody, buildWheel, type Part, type Parts } from './body';
+import { DamageLook } from './damage';
 import { DESIGNS } from './designs';
 import { lit } from '../world/light';
 import type { CarSpec } from './specs';
@@ -50,6 +51,8 @@ export class CarModel {
   readonly eye: THREE.Vector3;
   private cluster = document.createElement('canvas'); private clusterTex: THREE.CanvasTexture; private last = '';
   private bezel: THREE.Mesh;
+  /** Dents, scratches and broken lamps. */
+  readonly damage: DamageLook;
   constructor(readonly spec: CarSpec, color: number, parts: Parts = buildBody(spec, true)) {
     const d = DESIGNS[spec.id]; this.eye = new THREE.Vector3(...d.eye);
     this.paint = paintMaterial(color);
@@ -60,7 +63,7 @@ export class CarModel {
       m.castShadow = k === 'paint' || k === 'trim' || k === 'glass'; m.receiveShadow = k !== 'glass'; if (k === 'glass') m.renderOrder = 3;
       m.name = k; this.body.add(m);
     }
-    this.group.add(this.body);
+    this.group.add(this.body); this.damage = new DamageLook(spec, this.body, this.paint);
     const w = buildWheel(spec, true);
     for (const [ax, s] of [[1, -1], [1, 1], [-1, -1], [-1, 1]]) {
       const pivot = new THREE.Group(), spin = new THREE.Group();

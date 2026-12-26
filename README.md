@@ -20,7 +20,7 @@ npm run smoke    # tayyor o'yinni brauzerda sinaydi (Playwright kerak)
 ## Tuzilishi
 
 - `src/sim.ts`: o'yin yadrosi, ekransiz ishlaydi
-- `src/car/`: mashina ma'lumotlari, fizikasi va modeli
+- `src/car/`: mashina ma'lumotlari, fizikasi, modeli va shikast ko'rinishi (`damage.ts`)
 - `src/career/`: pul, jarima, daraja va garaj qoidalari, narxlar (`rules.ts`), saqlash
 - `src/checkpoint-view.ts`: kamera va radar ustunlari, chaqnashi
 - `src/patrol.ts`, `src/pursuit.ts`, `src/patrol-view.ts`: patrul nimani ko'radi, qanday to'xtatadi va quvadi, chizilishi
