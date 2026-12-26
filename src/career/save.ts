@@ -3,9 +3,9 @@ import { Career, type CareerState } from './career';
 import type { Checkpoint } from './checkpoints';
 import { CAR_COSTS, FUELS } from './rules';
 
-const KEY = 'toshkent-kochalari.career';
-/** The settings. Up to version 3 they held the colours, `{ colors: { mitti: 0xf2efe6 } }`, free to change. They are only read here, never removed: a career is not stored again until something changes. */
-const SETTINGS = 'toshkent-kochalari';
+/** Where the settings are stored. Up to version 3 they held the colours, `{ colors: { mitti: 0xf2efe6 } }`, free to change. They are only read here, never removed: a career is not stored again until something changes. */
+export const SETTINGS_KEY = 'toshkent-kochalari';
+const KEY = `${SETTINGS_KEY}.career`;
 const VERSION = 5;
 /** Step n turns a version n save into version n + 1. Add one, and a fixture in tests, whenever CareerState changes. */
 const MIGRATIONS: Record<number, (state: any, oldColor: OldColor) => unknown> = {
@@ -33,7 +33,7 @@ export function saveCareer(storage: Storage, career: Pick<Career, 'state'>): boo
 }
 /** The colour a car had in the settings, or its factory colour when there is none that it can have. */
 function oldColors(storage: Storage): OldColor {
-  let old: any; try { old = JSON.parse(storage.getItem(SETTINGS) ?? 'null')?.colors; } catch { /* unreadable: factory colours */ }
+  let old: any; try { old = JSON.parse(storage.getItem(SETTINGS_KEY) ?? 'null')?.colors; } catch { /* unreadable: factory colours */ }
   return (id) => { const { colors } = carById(id), c = old?.[id]; return colors.includes(c) ? c : colors[0]; };
 }
 function freeKey(storage: Storage) { let n = 1; while (storage.getItem(`${KEY}.unreadable.${n}`) !== null) n++; return `${KEY}.unreadable.${n}`; }
