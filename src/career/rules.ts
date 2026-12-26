@@ -78,8 +78,13 @@ export const EMPTY_TANK_POWER = 0.25;
 export const SOFT_HIT = 2;
 /** Damage from 0 to 1 per (m/s over a soft hit) squared. */
 export const DAMAGE_RATE = 0.0015;
-/** Share of the power a wrecked car loses. */
+/** Touches this close together, in seconds, are one hit: a long scrape costs what its hardest moment does. */
+export const HIT_PAUSE = 0.6;
+/** Share of the power and of the grip a wrecked car loses. */
 export const DAMAGE_POWER_LOSS = 0.5;
+export const DAMAGE_GRIP_LOSS = 0.2;
+/** From this damage on the car smokes, and the driver is told to have it repaired. */
+export const BAD_DAMAGE = 0.6;
 /** Share of the car's price that a complete repair costs. */
 export const REPAIR_SHARE = 0.15;
 

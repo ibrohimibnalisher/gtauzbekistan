@@ -2,6 +2,7 @@ import type { CarBody } from './car/physics';
 import { CARS } from './car/specs';
 import { along, laneOffset, SERVICE, type Arc, type CityMap } from './world/data';
 import { signalColor } from './world/signals';
+import type { Side } from './career/career';
 import { PATROL } from './career/rules';
 import { wayTo } from './pursuit';
 import { wrap } from './world/route';
@@ -11,6 +12,8 @@ export interface TrafficCar { kind: number; x: number; z: number; yaw: number; v
   patrol: boolean; chase: boolean;
   /** Metres to the right of its lane, to give way or to drive round something. */
   shift: number }
+/** A hit on the player's car: the closing speed, the speed at which a wall would hit as hard, and where it landed. */
+export interface Hit { speed: number; jolt: number; side: Side }
 const COLORS = [0xf3f3f0, 0xf3f3f0, 0xf3f3f0, 0xdcdedf, 0xb4babd, 0x8b9195, 0x1b1e21, 0x1b1e21, 0x2a4766, 0x6b1f24, 0x7a7566];
 export const BUS = CARS.length;
 
@@ -100,15 +103,15 @@ export class Traffic {
     const q = this.ahead(c, 0), lag = (c.x - q.x) * Math.cos(q.h) + (c.z - q.z) * Math.sin(q.h); c.s = Math.max(0, c.s + Math.max(-1, Math.min(1, lag)) * dt * 1.2); if (Math.hypot(q.x - c.x, q.z - c.z) > 14) { c.x = q.x; c.z = q.z; c.yaw = q.h; }
     c.roll += (c.v * dt) / 0.3;
   }
-  /** Bumper contact between the player's car and the traffic. Returns the hardest closing speed. */
-  collide(me: CarBody): number {
-    let hard = 0; const R = 0.92, mine = [-1, 0, 1].map((k) => k * (me.spec.length / 2 - R * 0.9));
+  /** Bumper contact between the player's car and the traffic. Returns the hardest hit, or null. */
+  collide(me: CarBody): Hit | null {
+    let hard: Hit | null = null; const R = 0.92, mine = [-1, 0, 1].map((k) => k * (me.spec.length / 2 - R * 0.9));
     for (const c of this.cars) {
       const reach = (me.spec.length + c.len) / 2 + 1; if (Math.abs(c.x - me.x) > reach || Math.abs(c.z - me.z) > reach) continue; const r = c.wid / 2, n = c.kind === BUS ? 5 : 3;
       for (let j = 0; j < n; j++) { const o = (j / (n - 1) - 0.5) * (c.len - 2 * r * 0.95), ox = c.x + Math.cos(c.yaw) * o, oz = c.z + Math.sin(c.yaw) * o;
         for (const q of mine) { const x = me.x + Math.cos(me.yaw) * q, z = me.z + Math.sin(me.yaw) * q, dx = x - ox, dz = z - oz, d = Math.hypot(dx, dz), sum = r + R * me.spec.width / 1.84; if (d >= sum || d < 1e-3) continue;
           const nx = dx / d, nz = dz / d, cvx = c.stun > 0 ? c.vx : Math.cos(c.yaw) * c.v, cvz = c.stun > 0 ? c.vz : Math.sin(c.yaw) * c.v, hit = me.collide(ox + nx * r, oz + nz * r, nx, nz, sum - d, cvx, cvz, c.mass);
-          c.x -= nx * (sum - d) * 0.4; c.z -= nz * (sum - d) * 0.4; if (hit > 0.8) { const j2 = (hit * 1.18 * me.spec.mass) / (me.spec.mass + c.mass); c.vx = cvx - nx * j2; c.vz = cvz - nz * j2; c.spin = Math.max(-2.2, Math.min(2.2, ((ox - c.x) * -nz - (oz - c.z) * -nx) * -j2 * 0.28)); c.stun = 1.6 + hit * 0.25; hard = Math.max(hard, hit); } } }
+          c.x -= nx * (sum - d) * 0.4; c.z -= nz * (sum - d) * 0.4; if (hit > 0.8) { const j2 = (hit * 1.18 * me.spec.mass) / (me.spec.mass + c.mass); c.vx = cvx - nx * j2; c.vz = cvz - nz * j2; c.spin = Math.max(-2.2, Math.min(2.2, ((ox - c.x) * -nz - (oz - c.z) * -nx) * -j2 * 0.28)); c.stun = 1.6 + hit * 0.25; if (!hard || hit > hard.speed) hard = { speed: hit, jolt: (hit * c.mass) / (c.mass + me.spec.mass), side: me.sideHit(nx, nz) }; } } }
     }
     return hard;
   }

@@ -1,23 +1,24 @@
 import { LineWatch, type Checkpoint, type LocalName, type ReadSignal } from './checkpoints';
 import {
-  CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, DRIVING_STYLE, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, IGNORED_STOP, LICENCE_RETURN_DAYS, LOW_FUEL_KM, MAX_LEVEL, POINTS_LIMIT,
+  BAD_DAMAGE, CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_GRIP_LOSS, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, DRIVING_STYLE, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, HIT_PAUSE, IGNORED_STOP, LICENCE_RETURN_DAYS, LOW_FUEL_KM, MAX_LEVEL, POINTS_LIMIT,
   POINTS_WARNING, RED_LIGHT, REPAIR_SHARE, SALARY, SOFT_HIT, SPEEDING, START_MONEY, xpForLevel, type CarId, type FuelKind, type Offence,
 } from './rules';
 
 /**
  * What the player's car did during one step. `nose` is the front bumper, which is what crosses a line first;
- * without it the centre counts. `impact` is the hardest closing speed in m/s. `effort` is what the driver asks
- * of the engine; without it the car is driven the usual way.
+ * without it the centre counts. `impact` is the hardest hit, as the speed in m/s at which a wall would hit as hard,
+ * and `side` where it landed. `effort` is what the driver asks of the engine; without it the car is driven the usual way.
  */
-export interface Motion { x: number; z: number; nose?: { x: number; z: number }; kmh: number; impact: number; effort?: { throttle: number; nitro: boolean } }
+export interface Motion { x: number; z: number; nose?: { x: number; z: number }; kmh: number; impact: number; side?: Side; effort?: { throttle: number; nitro: boolean } }
+export type Side = 'front' | 'rear' | 'left' | 'right';
 /** Playing time in seconds and the share of a game day that went by with it. */
 export interface Elapsed { seconds: number; days: number }
 
 export interface Fine { id: number; offence: Offence; kmh: number; limit: number; street: LocalName; day: number; amount: number; penaltyPoints: number }
 /** What a patrol wants to fine the player for once the car stands. */
 export interface PendingStop { offence: 'speeding' | 'redLight'; kmh: number; limit: number; street: LocalName }
-/** `fuel` is in litres, or cubic metres of methane; `damage` runs from 0 to 1. */
-export interface OwnedCar { fuel: number; fuelKind: FuelKind; damage: number }
+/** `fuel` is in litres, or cubic metres of methane; `damage` runs from 0 to 1, and `marks` tell where it was done, each from 0 to 1. */
+export interface OwnedCar { fuel: number; fuelKind: FuelKind; damage: number; marks: Record<Side, number> }
 export interface CareerState {
   money: number; xp: number;
   current: CarId; cars: Partial<Record<CarId, OwnedCar>>;
@@ -42,20 +43,25 @@ export type CareerEvent =
   | { type: 'salary'; money: number }
   | { type: 'levelUp'; level: number }
   | { type: 'lowFuel' }
-  | { type: 'outOfFuel' };
+  | { type: 'outOfFuel' }
+  | { type: 'badlyDamaged' };
 export type Result = { ok: true } | { ok: false; reason: 'unknown' | 'money' | 'level' | 'owned' | 'notOwned' | 'full' | 'intact' };
 
 const tankSize = (id: CarId, kind: FuelKind) => CAR_COSTS[id].tank * FUELS[kind].tank;
 /** Units of fuel for a kilometre of usual driving. */
 const usePerKm = (id: CarId, kind: FuelKind) => (CAR_COSTS[id].litresPer100 * FUEL_BURN * FUELS[kind].use) / 100;
 const speedingRow = (over: number) => SPEEDING.find((s) => over > s.over);
-const newCar = (id: CarId): OwnedCar => ({ fuel: tankSize(id, 'petrol'), fuelKind: 'petrol', damage: 0 });
+const unmarked = (): OwnedCar['marks'] => ({ front: 0, rear: 0, left: 0, right: 0 });
+const harm = (impact: number) => (impact > SOFT_HIT ? DAMAGE_RATE * (impact - SOFT_HIT) ** 2 : 0);
+const newCar = (id: CarId): OwnedCar => ({ fuel: tankSize(id, 'petrol'), fuelKind: 'petrol', damage: 0, marks: unmarked() });
 const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, day: 0, penaltyPoints: 0, licence: true, settledOn: null, fines: [], nextFine: 1, stop: null, cleanKm: 0, salaryKm: 0 });
 
 /** The player's money, record and garage. Knows nothing about graphics, sound or the browser. */
 export class Career {
   private data: CareerState;
   private clock = 0;
+  /** The hit going on now: its hardest moment, and when it was last felt. */
+  private hit = { peak: 0, at: -Infinity };
   private noFineUntil = new Map<string, number>();
   private watch: LineWatch<Checkpoint>;
   constructor(readonly checkpoints: Checkpoint[], saved: CareerState = newCareer()) { this.data = saved; this.watch = new LineWatch(checkpoints); }
@@ -69,6 +75,9 @@ export class Career {
     const c = this.driven;
     return (c.fuel > 0 ? FUELS[c.fuelKind].power : EMPTY_TANK_POWER) * (1 - DAMAGE_POWER_LOSS * c.damage);
   }
+
+  /** Share of the tyres' grip that the car's condition leaves. */
+  get grip(): number { return 1 - DAMAGE_GRIP_LOSS * this.driven.damage; }
 
   /** `patrolHasIt`: a patrol deals with the speeding going on now, so no checkpoint fines it again. */
   advance(elapsed: Elapsed, motion: Motion, signal: ReadSignal, patrolHasIt = false): CareerEvent[] {
@@ -156,11 +165,15 @@ export class Career {
   private fuelWorth() { return this.driven.fuel * FUELS[this.driven.fuelKind].price; }
 
   repairCost(): number { return Math.ceil(this.driven.damage * CAR_COSTS[this.data.current].price * REPAIR_SHARE); }
+  /** The damage `repair` would leave with the money there is. */
+  get damageAfter(): number { const cost = this.repairCost(), { money } = this.data; return money >= cost ? 0 : this.driven.damage * (1 - Math.max(0, money) / cost); }
+  /** Mends the car, or as much of it as the money buys. */
   repair(): Result {
-    const cost = this.repairCost();
+    const cost = this.repairCost(), car = this.driven, d = this.data, left = this.damageAfter;
     if (!cost) return { ok: false, reason: 'intact' };
-    if (cost > this.data.money) return { ok: false, reason: 'money' };
-    this.data.money -= cost; this.driven.damage = 0;
+    if (d.money <= 0) return { ok: false, reason: 'money' };
+    for (const side of Object.keys(car.marks) as Side[]) car.marks[side] *= left / car.damage;
+    car.damage = left; d.money -= Math.min(cost, d.money);
     return { ok: true };
   }
 
@@ -180,7 +193,7 @@ export class Career {
     return { ok: true };
   }
 
-  private wear(km: number, { impact, effort }: Motion, events: CareerEvent[]) {
+  private wear(km: number, { impact, side, effort }: Motion, events: CareerEvent[]) {
     const car = this.driven, { coasting, throttle, nitro } = DRIVING_STYLE, before = this.range();
     const style = effort ? coasting + throttle * effort.throttle + (effort.nitro ? nitro : 0) : 1, burnt = km * usePerKm(this.data.current, car.fuelKind) * style;
     const ranOut = car.fuel > 0 && burnt >= car.fuel;
@@ -188,7 +201,16 @@ export class Career {
     // Only the moment of getting low counts, so one tank gives one warning.
     if (ranOut) events.push({ type: 'outOfFuel' });
     else if (before >= LOW_FUEL_KM && this.range() < LOW_FUEL_KM) events.push({ type: 'lowFuel' });
-    if (impact > SOFT_HIT) car.damage = Math.min(1, car.damage + DAMAGE_RATE * (impact - SOFT_HIT) ** 2);
+    if (impact > SOFT_HIT) this.hurt(car, impact, side ?? 'front', events);
+  }
+  private hurt(car: OwnedCar, impact: number, side: Side, events: CareerEvent[]) {
+    const { hit } = this, before = car.damage;
+    if (this.clock - hit.at > HIT_PAUSE) hit.peak = 0;
+    // The same hit only adds what it does beyond its hardest moment so far.
+    const more = Math.max(0, harm(impact) - harm(hit.peak));
+    hit.peak = Math.max(hit.peak, impact); hit.at = this.clock;
+    car.damage = Math.min(1, before + more); car.marks[side] = Math.min(1, car.marks[side] + more);
+    if (before < BAD_DAMAGE && car.damage >= BAD_DAMAGE) events.push({ type: 'badlyDamaged' });
   }
   private reward(km: number, impact: number, events: CareerEvent[]) {
     const d = this.data;

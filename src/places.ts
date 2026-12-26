@@ -7,7 +7,7 @@ export interface Place { id: string; kind: PlaceKind; x: number; z: number; head
 export type PlaceEvent = { type: 'placeEntered' | 'placeLeft'; place: Place };
 
 /**
- * Every place in the city. The map names no fuel stations, so these spots are ours: straight kerbs with
+ * Every place in the city. The map names no fuel stations or workshops, so these spots are ours: straight kerbs with
  * room for a lot between the street and the next building, tree or lamp.
  */
 export const PLACES: Place[] = [
@@ -19,6 +19,12 @@ export const PLACES: Place[] = [
   { id: 'station-mahtumquli', kind: 'station', x: 871.9, z: 354.1, heading: 0.363 },
   { id: 'station-azimov', kind: 'station', x: 566.7, z: 959.7, heading: 2.45 },
   { id: 'station-south', kind: 'station', x: -381.8, z: 1195, heading: 2.431 },
+  { id: 'workshop-centre', kind: 'workshop', x: 458.6, z: 171.8, heading: 0.352 },
+  { id: 'workshop-south', kind: 'workshop', x: -368.3, z: 622.5, heading: -1.784 },
+  { id: 'workshop-west', kind: 'workshop', x: -1257.4, z: -1108.5, heading: 1.682 },
+  { id: 'workshop-north', kind: 'workshop', x: 1239.7, z: -1208.4, heading: 0.483 },
+  { id: 'workshop-east', kind: 'workshop', x: 1049.1, z: 1069.9, heading: 2.348 },
+  { id: 'workshop-far-west', kind: 'workshop', x: -925.7, z: 908.5, heading: 0.891 },
 ];
 
 /** The lot, in metres: along the kerb, away from it, and how far from the kerb the driving lane and the pumps are. */
@@ -26,6 +32,7 @@ export const LOT = { length: 15, depth: 9, lane: 2.4, island: 5 };
 /** What stands in a lot and stops a car: x along the street, y away from the kerb, and a radius. */
 const SOLID: Partial<Record<PlaceKind, [x: number, y: number, radius: number][]>> = {
   station: [[-4.6, LOT.island, 0.3], [-2, LOT.island, 0.55], [2, LOT.island, 0.55], [4.6, LOT.island, 0.3], [7, 1, 0.45], [-2.4, 8.2, 0.9], [-0.8, 8.2, 0.9], [0.8, 8.2, 0.9], [2.4, 8.2, 0.9]],
+  workshop: [5.9, 8].flatMap((y) => [-6.2, -4.8, -3.2, -1.6, 0, 1.6, 3.2, 4.8, 6.2].map((x): [number, number, number] => [x, y, 0.95])),
 };
 /** Pools of light over the lots after dark. */
 export const lotLights = (places: readonly Place[]) => places.flatMap((p) => p.heading === undefined ? [] : [{ x: p.x - Math.sin(p.heading) * LOT.island, z: p.z + Math.cos(p.heading) * LOT.island, r: 15 }]);

@@ -6,7 +6,7 @@ import { DONE_AT, isCareerCommand, runCareerCommand, type CareerCommand, type Ca
 import { DAY_SECONDS } from './career/rules';
 import { buildPlaces, placeNear, PLACES, type Place, type PlaceEvent, type PlaceKind } from './places';
 import { Patrol, type PatrolEvent } from './patrol';
-import { Traffic } from './traffic';
+import { Traffic, type Hit } from './traffic';
 import { along, laneOffset, SERVICE, shownLimit, Surf, type CityMap } from './world/data';
 import { signalColor } from './world/signals';
 import { findRoute, progress, wrap, type Route } from './world/route';
@@ -41,7 +41,7 @@ export class Sim {
   /** Ground height under each wheel: front left, front right, rear left, rear right. */
   readonly ground = [0, 0, 0, 0];
   /** The roadside place the car has stopped at. */
-  near: Place | null = null; readonly places: readonly Place[]; private readonly record: Career; private impact = 0;
+  near: Place | null = null; readonly places: readonly Place[]; private readonly record: Career; private hit: Hit | null = null;
   private events: SimEvent[] = []; private slow = 0; private off = 0; private turned = 0; private crashWait = 0;
   constructor(readonly map: CityMap, rnd: () => number = Math.random, { career, places = PLACES, at }: SimOptions = {}) {
     this.record = career ?? new Career(placeCheckpoints(map)); this.places = places; buildPlaces(map, places);
@@ -102,8 +102,8 @@ export class Sim {
     if (this.cruise !== null) { if (k.brake > 0 || k.handbrake || c.gear < 0) this.cruise = null; else if (!k.throttle) k.throttle = Math.max(0, Math.min(1, (this.cruise + 1.5 - c.kmh) * 0.25)); }
     this.controls = k;
     // Short steps, so that a fast car cannot pass through a wall between two checks.
-    const n = Math.max(1, Math.ceil(dt * 90)), h = dt / n, power = this.record.power; this.impact = 0;
-    for (let i = 0; i < n; i++) { c.update(h, k, GRIP[this.map.surface(c.x, c.z)], power); this.walls(); }
+    const n = Math.max(1, Math.ceil(dt * 90)), h = dt / n, { power, grip } = this.record; this.hit = null;
+    for (let i = 0; i < n; i++) { c.update(h, k, GRIP[this.map.surface(c.x, c.z)] * grip, power); this.walls(); }
     this.traffic.update(dt, this.time, c); this.crash(this.traffic.collide(c)); this.crashWait -= dt;
     this.live(dt); this.wheels(dt);
     // Indicators cancel themselves once the turn is over.
@@ -114,21 +114,22 @@ export class Sim {
   private live(dt: number) {
     const c = this.car, kmh = Math.hypot(c.u, c.v) * 3.6, half = c.spec.length / 2, nose = { x: c.x + Math.cos(c.yaw) * half, z: c.z + Math.sin(c.yaw) * half };
     const light = (group: number, phase: number) => signalColor(group, phase, this.time);
-    const booked = this.record.advance({ seconds: dt, days: dt / DAY_SECONDS }, { x: c.x, z: c.z, nose, kmh, impact: this.impact, effort: { throttle: c.gear < 0 ? this.controls.brake : this.controls.throttle, nitro: c.nitroOn } }, light, this.patrol.hasSpeeding);
+    const booked = this.record.advance({ seconds: dt, days: dt / DAY_SECONDS }, { x: c.x, z: c.z, nose, kmh, impact: this.hit?.jolt ?? 0, side: this.hit?.side, effort: { throttle: c.gear < 0 ? this.controls.brake : this.controls.throttle, nitro: c.nitroOn } }, light, this.patrol.hasSpeeding);
     this.events.push(...booked, ...this.patrol.update(dt, { x: c.x, z: c.z, yaw: c.yaw, nose, kmh, limit: this.limit, street: this.map.raw.names[this.street] ?? ['', '', ''] }, light, booked));
     const near = placeNear(this.places, this.near, c.x, c.z, kmh); if (near === this.near) return;
     if (this.near) this.events.push({ type: 'placeLeft', place: this.near });
     if (near) this.events.push({ type: 'placeEntered', place: near });
     this.near = near;
   }
-  private crash(speed: number) { this.impact = Math.max(this.impact, speed); if (speed > 1 && this.crashWait <= 0) { this.events.push({ type: 'crash', speed }); this.crashWait = 0.25; if (speed > 3) this.cruise = null; } }
+  private crash(hit: Hit | null) { if (!hit) return; const { speed } = hit; if (!this.hit || hit.jolt > this.hit.jolt) this.hit = hit; if (speed > 1 && this.crashWait <= 0) { this.events.push({ type: 'crash', speed }); this.crashWait = 0.25; if (speed > 3) this.cruise = null; } }
   private walls() {
-    const c = this.car, R = c.spec.width * 0.46, half = c.spec.length / 2 - R; let hard = 0;
+    const c = this.car, R = c.spec.width * 0.46, half = c.spec.length / 2 - R; let hard: Hit | null = null;
+    const push = (x: number, z: number, nx: number, nz: number, depth: number) => { const side = c.sideHit(nx, nz), speed = c.collide(x, z, nx, nz, depth); if (speed > (hard?.speed ?? 0)) hard = { speed, jolt: speed, side }; };
     for (const q of [half, 0, -half]) {
       const x = c.x + Math.cos(c.yaw) * q, z = c.z + Math.sin(c.yaw) * q;
-      for (const w of this.map.contacts(x, z, R)) hard = Math.max(hard, c.collide(w.x, w.z, w.nx, w.nz, w.depth));
-      if (Math.abs(x) > EDGE) hard = Math.max(hard, c.collide(x, z, -Math.sign(x), 0, Math.abs(x) - EDGE));
-      if (Math.abs(z) > EDGE) hard = Math.max(hard, c.collide(x, z, 0, -Math.sign(z), Math.abs(z) - EDGE));
+      for (const w of this.map.contacts(x, z, R)) push(w.x, w.z, w.nx, w.nz, w.depth);
+      if (Math.abs(x) > EDGE) push(x, z, -Math.sign(x), 0, Math.abs(x) - EDGE);
+      if (Math.abs(z) > EDGE) push(x, z, 0, -Math.sign(z), Math.abs(z) - EDGE);
     }
     this.crash(hard);
   }

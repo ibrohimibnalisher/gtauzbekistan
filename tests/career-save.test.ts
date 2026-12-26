@@ -35,6 +35,14 @@ describe('saving', () => {
     expect(status).toBe('loaded'); expect(career.state.stop).toMatchObject({ offence: 'speeding', kmh: 91 });
     expect(career.settleStop(false)).toMatchObject([{ type: 'fined', fine: { offence: 'speeding', amount: 3000 } }]); expect(career.state.penaltyPoints).toBe(7);
   });
+  it('opens a save written by version 2 with a damaged car, and takes the damage to be in front', () => {
+    const { career } = loadCareer(storage({ [KEY]: readFileSync('tests/fixtures/career-v2.json', 'utf8') }), []);
+    expect(career.state.cars.mitti).toMatchObject({ damage: 0.2, marks: { front: 0.2, rear: 0, left: 0, right: 0 } });
+  });
+  it('opens a save written by version 3', () => {
+    const { career, status } = loadCareer(storage({ [KEY]: readFileSync('tests/fixtures/career-v3.json', 'utf8') }), []);
+    expect(status).toBe('loaded'); expect(career.car).toEqual({ fuel: 31, fuelKind: 'petrol', damage: 0.35, marks: { front: 0.1, rear: 0, left: 0.25, right: 0 } });
+  });
   it.each([
     ['cut-off text', '{"version":1,"sta'],
     ['a newer game', '{"version":99,"state":{}}'],
@@ -42,6 +50,7 @@ describe('saving', () => {
     ['money that is not a number', '{"version":1,"state":{"money":null,"xp":0}}'],
     ['something else entirely', '[]'],
     ['a car without fuel', V1.replace('"fuel":31,', '')],
+    ['a car without marks', readFileSync('tests/fixtures/career-v3.json', 'utf8').replace('"left":0.25,', '')],
     ['a fine without an amount', V1.replace('"amount":4000,', '')],
   ])('sets aside %s instead of crashing or losing it', (_, text) => {
     const s = storage({ [KEY]: text }), { career, status } = loadCareer(s, []);

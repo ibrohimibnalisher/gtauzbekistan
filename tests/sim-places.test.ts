@@ -39,8 +39,13 @@ describe('places in the city', () => {
       for (const arc of map.arcs.filter((a) => a.edge === n.edge)) { const q = along(arc, arc.dir ? n.edge.len - n.s : n.s, laneOffset(arc, 0)); sim.car.place(q.x, q.z, q.h); run(sim, 0.2); expect(sim.near?.id, p.id).toBe(p.id); expect(run(sim, 0.2).some((e) => e.type === 'crash')).toBe(false); }
     }
   });
+  it('has workshops in every part of it', () => {
+    const shops = PLACES.filter((p) => p.kind === 'workshop'); expect(shops.length).toBeGreaterThanOrEqual(4);
+    for (const l of raw.places) expect(Math.min(...shops.map((p) => Math.hypot(p.x - l[3] / 10, p.z - l[4] / 10))), l[2]).toBeLessThan(1500);
+    for (const p of PLACES) for (const q of PLACES) if (p !== q) expect(Math.hypot(p.x - q.x, p.z - q.z), `${p.id} ${q.id}`).toBeGreaterThan(24);
+  });
   it('leaves room to drive in off the road and out again', () => {
-    for (const p of stations) {
+    for (const p of PLACES) {
       const sim = start(), a = spot(p, -LOT.length / 2, LOT.lane); sim.car.place(a.x, a.z, p.heading!);
       const ev: SimEvent[] = []; for (let i = 0; i < 300 && sim.car.x * Math.cos(p.heading!) + sim.car.z * Math.sin(p.heading!) < p.x * Math.cos(p.heading!) + p.z * Math.sin(p.heading!) + LOT.length / 2 - 2; i++) ev.push(...run(sim, 1 / 30, { throttle: 0.4 }));
       expect(ev.map((e) => e.type), p.id).not.toContain('crash');

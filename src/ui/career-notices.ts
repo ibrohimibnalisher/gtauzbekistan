@@ -16,6 +16,7 @@ const NOTICES: { [K in CareerEvent['type']]: (e: Extract<CareerEvent, { type: K 
   salary: (e) => ({ title: `+${sum(e.money)}`, text: t('salary'), tone: 'good', seconds: 5 }),
   levelUp: (e) => ({ title: `${t('levelUp')}: ${e.level}`, tone: 'good', seconds: 5 }),
   lowFuel: () => ({ title: t('lowFuel'), text: fill('lowFuelMore', { km: `${LOW_FUEL_KM} ${t('km')}` }), tone: 'bad', seconds: 9 }),
+  badlyDamaged: () => ({ title: t('badlyDamaged'), text: t('badlyDamagedMore'), tone: 'bad', seconds: 11 }),
   outOfFuel: () => ({ title: t('outOfFuel'), text: t('emptyMore'), tone: 'bad', seconds: 11 }),
 };
 export const isCareerEvent = (e: SimEvent): e is CareerEvent => e.type in NOTICES;

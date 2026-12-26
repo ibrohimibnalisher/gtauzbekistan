@@ -61,7 +61,7 @@ describe('career inside the game core', () => {
     expect(sim.career.car.fuel).toBeLessThan(full); expect(sim.career.car.damage).toBeGreaterThan(0);
   });
   it('pulls away slower in a wrecked car', () => {
-    const go = (damage: number) => { const sim = start({ career: saved({ cars: { mitti: { fuel: 30, fuelKind: 'petrol', damage } } }) }); run(sim, 4, { throttle: 1 }); return sim.car.kmh; };
+    const go = (damage: number) => { const sim = start({ career: saved({ cars: { mitti: { fuel: 30, fuelKind: 'petrol', damage, marks: { front: damage, rear: 0, left: 0, right: 0 } } } }) }); run(sim, 4, { throttle: 1 }); return sim.car.kmh; };
     expect(go(1)).toBeLessThan(go(0) * 0.8);
   });
   it('lets a game day pass in ten minutes of play and keeps counting from the saved day', () => {

@@ -138,6 +138,11 @@ export class CarBody {
     this.odometer += Math.abs(this.u) * dt;
   }
 
+  /** The side of the car that something pushing along (nx,nz) touches. */
+  sideHit(nx: number, nz: number): 'front' | 'rear' | 'left' | 'right' {
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), ahead = -(nx * c + nz * s), right = nx * s - nz * c;
+    return Math.abs(ahead) > Math.abs(right) ? (ahead > 0 ? 'front' : 'rear') : right > 0 ? 'right' : 'left';
+  }
   worldVelocity(): [number, number] {
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
     return [this.u * c - this.v * s, this.u * s + this.v * c];
