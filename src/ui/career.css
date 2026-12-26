@@ -15,3 +15,9 @@
 @media(max-width:900px){.menu .career{margin-top:14px}.notices{top:140px}.menu .setup{align-self:start;overflow:visible}.menu .go{position:sticky;bottom:0}}
 @media(prefers-reduced-motion:reduce){.notice{animation:none}}
 .go:disabled:hover{background:#2c4447}
+.notice span{white-space:pre-line}
+.flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 60% 45%,rgba(240,247,255,.5),rgba(240,247,255,.16) 70%);animation:flash .4s ease-out forwards}
+@keyframes flash{from{opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.flash{background:rgba(240,247,255,.12)}}
+.legend{position:absolute;left:12px;top:12px;display:flex;gap:14px;padding:7px 12px;font-size:13px;pointer-events:none}
+.legend span{display:flex;align-items:center;gap:7px}.legend i{width:10px;height:10px}.legend .radar{border-radius:50%}

@@ -13,6 +13,7 @@ try {
   await p.keyboard.press('KeyV'); await p.keyboard.press('KeyF'); const d = await st(); ok('cabin and high beam', d.view === 'cabin' && d.high);
   await p.keyboard.press('KeyM'); await p.fill('.mside input', 'oloy'); await p.click('.list button'); await p.click('.mside .go'); const e = await st(); ok('map sets a route', e.route && e.mode === 'drive');
   await p.keyboard.press('Escape'); ok('Esc pauses', (await st()).mode === 'pause'); await p.keyboard.press('Escape'); ok('Esc resumes', (await st()).mode === 'drive');
+  await p.evaluate(() => { const g = window.__game, c = g.career.checkpoints.find((q) => q.kind === 'radar'); g.settings.traffic = 0; g.change('traffic'); g.sim.car.place(c.x - Math.cos(c.heading) * 12, c.z - Math.sin(c.heading) * 12, c.heading); g.sim.car.u = 30; }); await p.waitForSelector('.notice.bad', { timeout: 40000 }); ok('a radar writes a fine and says why', /60/.test(await p.innerText('.notice.bad'))); await p.evaluate(() => { const s = window.__game.career.state; s.fines = []; s.penaltyPoints = 0; });
   const career = () => p.innerText('.career'), money = () => p.evaluate(() => window.__game.career.state.money), again = async () => { await p.reload(); await p.waitForFunction('window.__game', null, { timeout: 60000 }); };
   ok('money, level and penalty points while driving', /20\s000/.test(await career()) && /0 \/ 12/.test(await career()));
   await p.evaluate(() => { window.__game.career.state.money = 12345; }); await again(); ok('a reload keeps the money', (await money()) === 12345 && /12\s345/.test(await career()));

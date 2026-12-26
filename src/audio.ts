@@ -26,5 +26,11 @@ export class Audio {
   }
   private click(f: number, v: number, at = 0) { const c = this.c!; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.022); o.connect(g).connect(this.out); o.start(t); o.stop(t + 0.03); }
   chime() { if (!this.c) return; for (const [f, d] of [[660, 0], [880, 0.13], [1108, 0.26]]) { const c = this.c, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + d; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.13, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.connect(g).connect(this.out); o.start(t); o.stop(t + 0.52); } }
+  /** A camera: mirror up, a puff of the flash, mirror down. */
+  shutter() {
+    const c = this.c; if (!c) return; const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; s.buffer = this.noise; b.type = 'highpass'; b.frequency.value = 2400;
+    g.gain.setValueAtTime(0.0001, t); for (const [at, v] of [[0, 0.3], [0.14, 0.42]] as const) { g.gain.setValueAtTime(v, t + at); g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.07); }
+    s.connect(b).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + 0.3); this.click(1900, 0.14); this.click(980, 0.16, 0.14);
+  }
   crash(v: number) { const c = this.c; if (!c) return; const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime, a = Math.min(0.9, 0.12 + v * 0.05); s.buffer = this.noise; b.type = 'lowpass'; b.frequency.setValueAtTime(700 + v * 260, t); b.frequency.exponentialRampToValueAtTime(110, t + 0.35); g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2 + Math.min(0.5, v * 0.03)); s.connect(b).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + 0.8); if (v > 5) { this.click(240, 0.25); this.click(330, 0.16, 0.03); } }
 }

@@ -1,12 +1,14 @@
-import type { CareerEvent } from '../career/career';
+import type { CareerEvent, Fine } from '../career/career';
 import { POINTS_LIMIT } from '../career/rules';
 import { sum, t } from '../i18n';
 import type { SimEvent } from '../sim';
 import type { Notice } from './notices';
 
+const reason = (f: Fine) => f.offence === 'speeding' ? `${f.kmh} ${t('kmh')}, ${t('allowed')} ${f.limit}` : t('ranRed');
+
 /** What the player reads when something happens in the career: one entry for each event type. */
 const NOTICES: { [K in CareerEvent['type']]: (e: Extract<CareerEvent, { type: K }>) => Notice } = {
-  fined: ({ fine }) => ({ title: `${t('fined')}: ${sum(fine.amount)}`, text: `${t('penaltyPoints')}: +${fine.penaltyPoints}`, tone: 'bad', seconds: 6 }),
+  fined: ({ fine }) => ({ title: `${t(fine.offence)}: ${sum(fine.amount)}`, text: `${reason(fine)}\n${t('penaltyPoints')}: +${fine.penaltyPoints}`, tone: 'bad', seconds: 8 }),
   pointsWarning: (e) => ({ title: `${t('penaltyPoints')}: ${e.penaltyPoints} / ${POINTS_LIMIT}`, tone: 'bad', seconds: 6 }),
   licenceTaken: () => ({ title: t('licenceTaken'), tone: 'bad', seconds: 8 }),
   licenceReturned: () => ({ title: t('licenceReturned'), tone: 'good' }),

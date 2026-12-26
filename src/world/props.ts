@@ -95,7 +95,8 @@ export class Props {
   }
   update(time: number) {
     const n = city.night.value; this.headMat.emissiveIntensity = n * 7; const pm = this.glow.material as THREE.PointsMaterial; pm.opacity = n * 0.62; this.glow.visible = n > 0.02;
-    const key = String((time * 4) | 0); if (key === this.last) return; this.last = key; const on = [new THREE.Color(5, 0.16, 0.08), new THREE.Color(4.2, 2, 0.1), new THREE.Color(0.12, 3.4, 1.5)], off = [new THREE.Color(0.07, 0.01, 0.01), new THREE.Color(0.07, 0.045, 0.01), new THREE.Color(0.01, 0.06, 0.035)];
+    // The lamps change in the very frame in which the rules do: a late lamp would show amber to someone fined for red.
+    const key = this.heads.map((h) => signalColor(h.g, h.p, time)[0]).join(''); if (key === this.last) return; this.last = key; const on = [new THREE.Color(5, 0.16, 0.08), new THREE.Color(4.2, 2, 0.1), new THREE.Color(0.12, 3.4, 1.5)], off = [new THREE.Color(0.07, 0.01, 0.01), new THREE.Color(0.07, 0.045, 0.01), new THREE.Color(0.01, 0.06, 0.035)];
     this.heads.forEach((h, i) => { const c = signalColor(h.g, h.p, time), lit_ = h.i === (c === 'red' ? 0 : c === 'amber' ? 1 : 2); this.bulbs.setColorAt(i, (lit_ ? on : off)[h.i]); }); this.bulbs.instanceColor!.needsUpdate = true;
   }
 }
