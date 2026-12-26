@@ -3,9 +3,11 @@ import type { Checkpoint } from './checkpoints';
 import { CAR_COSTS, FUELS } from './rules';
 
 const KEY = 'toshkent-kochalari.career';
-const VERSION = 1;
+const VERSION = 2;
 /** Step n turns a version n save into version n + 1. Add one, and a fixture in tests, whenever CareerState changes. */
-const MIGRATIONS: Record<number, (state: any) => unknown> = {};
+const MIGRATIONS: Record<number, (state: any) => unknown> = {
+  1: (s) => ({ ...s, stop: null }),
+};
 
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
@@ -45,5 +47,6 @@ function isCareer(s: any): s is CareerState {
   return finite(s, ['money', 'xp', 'day', 'penaltyPoints', 'nextFine', 'cleanKm', 'salaryKm'])
     && typeof s.licence === 'boolean' && (s.settledOn === null || Number.isFinite(s.settledOn))
     && Object.entries<any>(s.cars).every(([id, c]) => id in CAR_COSTS && finite(c, ['fuel', 'damage']) && c.fuelKind in FUELS) && !!s.cars[s.current]
+    && (s.stop === null || (finite(s.stop, ['kmh', 'limit']) && Array.isArray(s.stop.street) && ['speeding', 'redLight'].includes(s.stop.offence)))
     && s.fines.every((f: any) => finite(f, ['id', 'day', 'amount', 'penaltyPoints', 'kmh', 'limit']) && Array.isArray(f.street) && typeof f.offence === 'string');
 }

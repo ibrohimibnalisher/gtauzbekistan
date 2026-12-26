@@ -14,6 +14,7 @@ import { CheckpointView } from './checkpoint-view';
 import { Effects } from './effects';
 import { li, setLang, t } from './i18n';
 import { Input, type Action } from './input';
+import { PatrolView } from './patrol-view';
 import { Sim, type SimEvent } from './sim';
 import { TrafficView } from './traffic-view';
 import { careerNotice, isCareerEvent } from './ui/career-notices';
@@ -35,7 +36,7 @@ const V = THREE.Vector3;
 export class Game implements Host {
   readonly sim: Sim; readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(58, 1, 0.1, 4000); readonly sky: Sky;
   mode: Mode = 'menu'; viewed: CarId; view: (typeof VIEWS)[number] = 'near'; private lastOutside: (typeof VIEWS)[number] = 'near';
-  private composer: EffectComposer; private bloom: UnrealBloomPass; private props!: Props; private trees!: Trees; private cars!: TrafficView; private fx!: Effects; private posts!: CheckpointView; private model!: CarModel; private models = new Map<string, CarModel>(); private beam = new THREE.SpotLight(0xffeccb, 0, 95, 0.62, 0.75, 1.6);
+  private composer: EffectComposer; private bloom: UnrealBloomPass; private props!: Props; private trees!: Trees; private cars!: TrafficView; private fx!: Effects; private posts!: CheckpointView; private patrols = new PatrolView(); private model!: CarModel; private models = new Map<string, CarModel>(); private beam = new THREE.SpotLight(0xffeccb, 0, 95, 0.62, 0.75, 1.6);
   private audio = new Audio(); private input = new Input(); private running = false; private ratio = 1; private frames = 0; private spent = 0; private ceiling = 9; private hold = 0; private last = 0; private clock = 0; private orbit = 0.72; private camYaw = 0; private look = { yaw: 0, pitch: 0, idle: 0, on: false }; private shake = 0; private spin = 0; private horn = false; private lens = 58; private hudWait = 0; private pull = 1;
   constructor(readonly map: CityMap, canvas: HTMLCanvasElement, private ui: UI, readonly settings: Settings, private save: () => void, career: Career, private autosave: Autosave) {
     this.sim = new Sim(map, Math.random, { career, at: settings.at }); this.viewed = career.state.current;
@@ -49,7 +50,7 @@ export class Game implements Host {
   async build(step: (v: number) => Promise<void>) {
     bakeLamps(this.map.raw); await step(0.45); this.scene.add(buildCity(this.map).group); await step(0.7);
     const q = QUALITY[this.settings.quality]; this.props = new Props(this.map); this.trees = new Trees(this.map, q.reach, q.near); this.scene.add(this.props.group, this.trees.group); await step(0.82);
-    this.cars = new TrafficView(Math.max(...TRAFFIC)); this.fx = new Effects(); this.posts = new CheckpointView(this.career.checkpoints); this.scene.add(this.cars.group, this.fx.group, this.posts.group); this.setCar(); await step(0.92);
+    this.cars = new TrafficView(Math.max(...TRAFFIC)); this.fx = new Effects(); this.posts = new CheckpointView(this.career.checkpoints); this.scene.add(this.cars.group, this.patrols.group, this.fx.group, this.posts.group); this.setCar(); await step(0.92);
     this.sim.command({ do: 'traffic', count: TRAFFIC[this.settings.traffic] }); this.quality(); this.sky.setTime(this.settings.time); this.audio.muted = !this.settings.sound; this.resize(); this.camYaw = this.sim.car.yaw;
     this.bind(); this.frame(0); await step(1);
   }
@@ -115,6 +116,7 @@ export class Game implements Host {
     for (const e of all) {
       if (isCareerEvent(e)) this.ui.notices.push(careerNotice(e));
       else if (e.type === 'crash') { this.audio.crash(e.speed); this.shake = Math.min(1, this.shake + e.speed * 0.05); this.fx.puff(c.x, 0.5, c.z, Math.min(10, e.speed)); }
+      else if (e.type === 'patrolDone') this.ui.toast(t('patrolDone'));
       else if (e.type === 'arrived') { this.audio.chime(); this.ui.toast(t('arrived')); }
       else if (e.type === 'rerouted') this.ui.toast(t('rerouted'));
       else if (e.type === 'backOnRoad') this.ui.toast(t('back'));
@@ -122,7 +124,7 @@ export class Game implements Host {
     }
     // Two fines at one checkpoint are still one picture.
     const seen = all.find((e) => e.type === 'fined' && e.checkpoint); if (seen?.type === 'fined') { this.posts.flash(seen.checkpoint!); this.audio.shutter(); this.ui.flash(); }
-    if (all.some(isCareerEvent)) this.keep();
+    if (all.some((e) => isCareerEvent(e) || e.type === 'patrolSignal')) this.keep();
     return all;
   }
   frame(dt: number) {
@@ -135,11 +137,13 @@ export class Game implements Host {
     this.drawCar(x, z, yaw, this.mode === 'drive' ? dt : 0); this.place(x, z, yaw, dt, lookX, back);
     const dir = this.camera.getWorldDirection(new V()), f = new V(x, 0, z).addScaledVector(new V(dir.x, 0, dir.z).normalize(), this.view === 'cabin' || this.view === 'hood' ? 45 : 32);
     this.sky.update(dt, this.mode === 'menu' ? new V(x, 0, z) : f); this.renderer.toneMappingExposure = 0.92 + this.sky.night * 0.35; this.bloom.strength = 0.1 + this.sky.night * 0.3;
-    this.props.update(sim.time); this.trees.update(this.camera.position, dir); this.cars.update(sim.traffic.cars); this.fx.update(dt, sim, this.mode === 'drive'); if (this.mode !== 'pause') this.posts.update(dt);
-    const blink = this.blink(), k = sim.controls, inside = this.view === 'cabin'; this.audio.frame({ rpm: c.rpm, throttle: c.gear < 0 ? k.brake : k.throttle, speed: Math.hypot(c.u, c.v), slip: c.slip, horn: this.horn, blink: blink.any, nitro: c.nitroOn, inside, idle: this.mode !== 'drive' });
-    if (this.mode !== 'menu' && (this.hudWait -= dt) <= 0) { this.hudWait = 1 / 40; this.ui.careerFrame(); const l = sim.lamps; this.ui.frame({ x, z, yaw, kmh: Math.hypot(c.u, c.v) * 3.6, rpm: c.rpm, redline: c.spec.redline, gear: this.gear(), nitro: c.nitro, limit: sim.limit, street: sim.street >= 0 ? this.map.raw.names[sim.street][li()] : '', route: sim.route, at: sim.at, turn: sim.turn, tells: { left: blink.left, right: blink.right, hazard: l.hazard && blink.phase, lights: l.on, high: l.high }, cruise: sim.cruise, cars: sim.traffic.cars }); }
+    this.props.update(sim.time); this.trees.update(this.camera.position, dir); this.cars.update(sim.traffic.cars); this.patrols.update(sim.traffic.cars, sim.time); this.fx.update(dt, sim, this.mode === 'drive'); if (this.mode !== 'pause') this.posts.update(dt);
+    const blink = this.blink(), k = sim.controls, inside = this.view === 'cabin'; this.audio.frame({ rpm: c.rpm, throttle: c.gear < 0 ? k.brake : k.throttle, speed: Math.hypot(c.u, c.v), slip: c.slip, horn: this.horn, blink: blink.any, nitro: c.nitroOn, inside, idle: this.mode !== 'drive', siren: this.siren() });
+    if (this.mode !== 'menu' && (this.hudWait -= dt) <= 0) { this.hudWait = 1 / 40; this.ui.careerFrame(); this.ui.patrolFrame(sim.patrol.stop); const l = sim.lamps; this.ui.frame({ x, z, yaw, kmh: Math.hypot(c.u, c.v) * 3.6, rpm: c.rpm, redline: c.spec.redline, gear: this.gear(), nitro: c.nitro, limit: sim.limit, street: sim.street >= 0 ? this.map.raw.names[sim.street][li()] : '', route: sim.route, at: sim.at, turn: sim.turn, tells: { left: blink.left, right: blink.right, hazard: l.hazard && blink.phase, lights: l.on, high: l.high }, cruise: sim.cruise, cars: sim.traffic.cars }); }
     this.composer.render(dt);
   }
+  /** Loudness of the siren of a patrol that is stopping the player. It falls silent once both stand. */
+  private siren() { const s = this.sim.patrol.stop; return s && s.phase !== 'writing' ? 1 / (1 + (Math.hypot(s.car.x - this.sim.car.x, s.car.z - this.sim.car.z) / 25) ** 2) : 0; }
   private gear() { const c = this.sim.car; return c.gear < 0 ? 'R' : c.kmh < 0.5 && !this.sim.controls.throttle ? 'N' : String(c.gear); }
   private blink() { const l = this.sim.lamps, phase = this.sim.time % 0.72 < 0.4; return { phase, left: phase && (l.left || l.hazard), right: phase && (l.right || l.hazard), any: this.mode === 'drive' && (l.left || l.right || l.hazard) }; }
   private drawCar(x: number, z: number, yaw: number, dt: number) {

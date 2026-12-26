@@ -3,7 +3,7 @@ import type { CarSpec } from '../car/specs';
 /** Tuning for money, fines and progress. Numbers here are ours and meant to be adjusted after play. */
 export const START_MONEY = 20_000;
 
-export type Offence = 'speeding' | 'redLight';
+export type Offence = 'speeding' | 'redLight' | 'ignoredStop';
 /** km/h over the limit that nobody is fined for. */
 export const SPEED_TOLERANCE = 5;
 /** Worst first: the first matching row applies. */
@@ -13,6 +13,8 @@ export const SPEEDING = [
   { over: SPEED_TOLERANCE, amount: 1000, penaltyPoints: 1 },
 ];
 export const RED_LIGHT = { amount: 4000, penaltyPoints: 3 };
+/** For driving on when a patrol signals to stop, on top of the fine it wanted to write. */
+export const IGNORED_STOP = { amount: 10_000, penaltyPoints: 4 };
 /** Share of the fine still owed up to and including this many game days; later it is owed in full. */
 export const DISCOUNTS = [{ days: 15, owed: 0.5 }, { days: 30, owed: 0.7 }];
 export const POINTS_WARNING = 8;
@@ -24,6 +26,26 @@ export const CHECKPOINT_PAUSE = 20;
 export const RED_LIGHT_SURE = 30;
 /** A slower car is fined for a red light only after rolling this many metres past the line. */
 export const RED_LIGHT_ROLL = 6;
+
+/** How patrols see, stop and give up. Distances in metres, times in seconds. */
+export const PATROL = {
+  /** One patrol for this many cars of the traffic setting, and at least one. */
+  carsPerPatrol: 16,
+  /** It sees this far, within this angle to either side of its nose, unless a building is in the way. */
+  sight: 80, angle: 1.3,
+  /** It leaves a player alone whom it could only reach by driving further than this, as across a divided avenue. */
+  detour: 220,
+  /** It must watch the player this long, and the player must be over the shown limit this long. */
+  watch: 0.6, speeding: 2,
+  /** Speeding counts as over once the player has kept to the limit this long. */
+  calm: 1.5,
+  /** Driving on for this long or this far after the signal counts as refusing to stop. */
+  patience: 30, chase: 600,
+  /** The fine is written once the player has stood this long with the patrol standing within `reach`; if it cannot get there, after `wait`. */
+  writing: 3, reach: 25, wait: 18,
+  /** No patrol signals again this soon after a stop. */
+  pause: 20,
+};
 
 export type CarId = CarSpec['id'];
 /** What a car costs to own. Its power and speed live in car/specs.ts. */

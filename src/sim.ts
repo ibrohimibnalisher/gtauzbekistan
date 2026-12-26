@@ -5,6 +5,7 @@ import { placeCheckpoints } from './career/checkpoints';
 import { isCareerCommand, runCareerCommand, type CareerCommand, type CareerView, type Refusal } from './career/commands';
 import { DAY_SECONDS } from './career/rules';
 import { placeNear, PLACES, type Place, type PlaceEvent } from './places';
+import { Patrol, type PatrolEvent } from './patrol';
 import { Traffic } from './traffic';
 import { along, laneOffset, SERVICE, shownLimit, Surf, type CityMap } from './world/data';
 import { signalColor } from './world/signals';
@@ -20,7 +21,7 @@ export type SimCommand =
   | { do: 'route'; x: number; z: number }
   | { do: 'traffic'; count: number }
   | { do: 'clearRoute' | 'left' | 'right' | 'hazard' | 'lights' | 'high' | 'cruise' | 'reset' };
-export type SimEvent = { type: 'crash'; speed: number } | { type: 'arrived' | 'rerouted' | 'noRoute' | 'backOnRoad' } | CareerEvent | PlaceEvent | Refusal;
+export type SimEvent = { type: 'crash'; speed: number } | { type: 'arrived' | 'rerouted' | 'noRoute' | 'backOnRoad' } | CareerEvent | PlaceEvent | PatrolEvent | Refusal;
 /** `at` is where the car stood when the player left. */
 export interface SimOptions { career?: Career; places?: Place[]; at?: { x: number; z: number } }
 export interface Lamps { on: boolean; high: boolean; left: boolean; right: boolean; hazard: boolean }
@@ -30,7 +31,7 @@ const HEIGHT: Record<Surf, number> = { [Surf.Yard]: 0.1, [Surf.Road]: 0, [Surf.W
 const EDGE = 1385;
 
 export class Sim {
-  car: CarBody; readonly traffic: Traffic; time = 0;
+  car: CarBody; readonly traffic: Traffic; readonly patrol: Patrol; time = 0;
   route: Route | null = null;
   /** Distance covered along the route, and the next turn. */
   at = 0; turn: { dist: number; angle: number } | null = null;
@@ -43,7 +44,9 @@ export class Sim {
   private events: SimEvent[] = []; private slow = 0; private off = 0; private turned = 0; private crashWait = 0;
   constructor(readonly map: CityMap, rnd: () => number = Math.random, { career, places = PLACES, at }: SimOptions = {}) {
     this.record = career ?? new Career(placeCheckpoints(map)); this.places = places;
-    this.car = new CarBody(carById(this.record.state.current)); this.traffic = new Traffic(map, rnd); this.place(0, 120);
+    this.car = new CarBody(carById(this.record.state.current)); this.traffic = new Traffic(map, rnd); this.patrol = new Patrol(map, this.traffic, this.record); this.place(0, 120);
+    // Closing the game during a stop ended it, but not the fine.
+    this.events.push(...this.record.settleStop(false));
     if (at && Math.abs(at.x) < EDGE && Math.abs(at.z) < EDGE) this.place(at.x, at.z);
   }
   /** Money, level, fines and garage. */
@@ -53,7 +56,7 @@ export class Sim {
     if (isCareerCommand(c)) return this.business(c);
     const l = this.lamps;
     switch (c.do) {
-      case 'place': this.place(c.x, c.z); this.route = null; this.traffic.reset(); break;
+      case 'place': this.events.push(...this.patrol.leave()); this.place(c.x, c.z); this.route = null; this.traffic.reset(); break;
       case 'route': { const r = findRoute(this.map, this.car.x, this.car.z, this.car.yaw, c.x, c.z); if (r) { this.route = r; this.off = 0; this.navigate(); } else this.events.push({ type: 'noRoute' }); break; }
       case 'traffic': this.traffic.target = c.count; this.traffic.enabled = c.count > 0; if (this.traffic.cars.length > c.count) this.traffic.cars.length = c.count; break;
       case 'clearRoute': this.route = null; this.turn = null; break;
@@ -80,7 +83,11 @@ export class Sim {
     const both = this.map.arcs.filter((a) => a.edge.id === n.edge.id), arc = both.sort((a, b) => Math.abs(wrap(along(a, 1).h - this.car.yaw)) - Math.abs(wrap(along(b, 1).h - this.car.yaw)))[0];
     const s = arc.dir ? n.edge.len - n.s : n.s, m = Math.min(6, n.edge.len / 2), p = along(arc, Math.max(m, Math.min(n.edge.len - m, s)), laneOffset(arc, 0));
     this.car.place(p.x, p.z, p.h); this.cruise = null;
-    for (let i = this.traffic.cars.length - 1; i >= 0; i--) if (Math.hypot(this.traffic.cars[i].x - p.x, this.traffic.cars[i].z - p.z) < 14) this.traffic.cars.splice(i, 1);
+    for (let i = this.traffic.cars.length - 1; i >= 0; i--) {
+      const o = this.traffic.cars[i]; if (Math.hypot(o.x - p.x, o.z - p.z) >= 14) continue;
+      // The patrol that stops the player stays, and moves back to make room.
+      if (o.chase) this.traffic.seat(o, arc, Math.max(0, s - 14)); else this.traffic.cars.splice(i, 1);
+    }
   }
 
   step(dt: number, input: Controls) {
@@ -99,7 +106,9 @@ export class Sim {
   /** Lets the career see this step, then looks for a place to do business. */
   private live(dt: number) {
     const c = this.car, kmh = Math.hypot(c.u, c.v) * 3.6, half = c.spec.length / 2, nose = { x: c.x + Math.cos(c.yaw) * half, z: c.z + Math.sin(c.yaw) * half };
-    this.events.push(...this.record.advance({ seconds: dt, days: dt / DAY_SECONDS }, { x: c.x, z: c.z, nose, kmh, impact: this.impact }, (group, phase) => signalColor(group, phase, this.time)));
+    const light = (group: number, phase: number) => signalColor(group, phase, this.time);
+    const booked = this.record.advance({ seconds: dt, days: dt / DAY_SECONDS }, { x: c.x, z: c.z, nose, kmh, impact: this.impact }, light, this.patrol.hasSpeeding);
+    this.events.push(...booked, ...this.patrol.update(dt, { x: c.x, z: c.z, yaw: c.yaw, nose, kmh, limit: this.limit, street: this.map.raw.names[this.street] ?? ['', '', ''] }, light, booked));
     const near = placeNear(this.places, this.near, c.x, c.z, kmh); if (near === this.near) return;
     if (this.near) this.events.push({ type: 'placeLeft', place: this.near });
     if (near) this.events.push({ type: 'placeEntered', place: near });

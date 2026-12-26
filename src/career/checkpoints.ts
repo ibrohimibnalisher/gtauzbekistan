@@ -1,3 +1,4 @@
+import { RED_LIGHT_ROLL, RED_LIGHT_SURE } from './rules';
 import { along, laneOffset, SERVICE, shownLimit, Surf, type Arc, type CityMap } from '../world/data';
 
 export type SignalColor = 'red' | 'amber' | 'green';
@@ -25,11 +26,41 @@ export type ReadSignal = (group: number, phase: number) => SignalColor;
 /** How far past the line a point is, in metres; below zero it is still in front. */
 export const past = (c: Pick<Checkpoint, 'x' | 'z' | 'heading'>, x: number, z: number) => (x - c.x) * Math.cos(c.heading) + (z - c.z) * Math.sin(c.heading);
 /** Did the move from (x0,z0) to (x1,z1) cross the line in the watched direction? */
-export function crosses(c: Omit<Checkpoint, 'post'>, x0: number, z0: number, x1: number, z1: number): boolean {
+export function crosses(c: Line, x0: number, z0: number, x1: number, z1: number): boolean {
   const cos = Math.cos(c.heading), sin = Math.sin(c.heading), before = past(c, x0, z0), after = past(c, x1, z1);
   if (before >= 0 || after < 0) return false;
   const t = before / (before - after), x = x0 + (x1 - x0) * t - c.x, z = z0 + (z1 - z0) * t - c.z;
   return Math.abs(-x * sin + z * cos) <= c.halfWidth;
+}
+
+/** Which lines a car passes, and which it runs on red. */
+export class LineWatch<T extends Line> {
+  private last: { x: number; z: number; nose: { x: number; z: number } } | null = null;
+  /** Stop lines the car is rolling over: where it was then and whether it set off on red. */
+  private entering = new Map<T, { x: number; z: number; onRed: boolean }>();
+  constructor(private lines: readonly T[]) {}
+  /** `skip` names lines that do not count now. */
+  step(seconds: number, m: { x: number; z: number; nose?: { x: number; z: number }; kmh: number }, signal: ReadSignal, skip: (line: T) => boolean = () => false): { line: T; did: 'passed' | 'ranRed' }[] {
+    const out: { line: T; did: 'passed' | 'ranRed' }[] = [], from = this.last, nose = m.nose ?? m, moved = from ? Math.hypot(m.x - from.x, m.z - from.z) : 0;
+    this.last = { x: m.x, z: m.z, nose };
+    // A jump longer than the car could drive means it was placed there, not driven.
+    if (!from || moved > (m.kmh / 3.6) * seconds * 2 + 1) { this.entering.clear(); return out; }
+    const isRed = (c: T) => !!c.signal && signal(c.signal.group, c.signal.phase) === 'red';
+    for (const [c, entry] of this.entering) {
+      // Whoever stops past the line sets off anew, on whatever the light shows then.
+      if (m.kmh < 1) entry.onRed = isRed(c);
+      const backedOut = past(c, nose.x, nose.z) < 0, rolledOn = Math.hypot(m.x - entry.x, m.z - entry.z) >= RED_LIGHT_ROLL;
+      if (backedOut || rolledOn) this.entering.delete(c);
+      if (entry.onRed && rolledOn && !backedOut) out.push({ line: c, did: 'ranRed' });
+    }
+    for (const c of this.lines) {
+      if (!crosses(c, from.nose.x, from.nose.z, nose.x, nose.z) || skip(c)) continue;
+      const onRed = isRed(c); out.push({ line: c, did: 'passed' });
+      if (onRed && m.kmh > RED_LIGHT_SURE) out.push({ line: c, did: 'ranRed' });
+      else if (c.signal) this.entering.set(c, { x: m.x, z: m.z, onRed });
+    }
+    return out;
+  }
 }
 
 /** Smallest distance between two checkpoints of one kind, in metres. */
@@ -45,28 +76,39 @@ const NOTICE = 30;
 export function placeCheckpoints(map: CityMap): Checkpoint[] {
   const out: Checkpoint[] = [];
   const put = (kind: Checkpoint['kind'], arc: Arc, s: number, gap: number) => {
-    const { edge } = arc;
-    // On a two-way street only the right half belongs to this direction.
-    const half = edge.oneway ? edge.width / 2 : edge.width / 4, at = along(arc, s, edge.oneway ? 0 : half);
+    const line = lineAcross(map, kind, arc, s), at = line;
     // Streets run on past the edge of the drawn city.
     if (Math.max(Math.abs(at.x), Math.abs(at.z)) > map.half - MARGIN) return;
     if (out.some((c) => c.kind === kind && Math.hypot(c.x - at.x, c.z - at.z) < gap)) return;
-    const line = {
-      id: `${kind}-${edge.id}-${arc.dir}`, kind, x: at.x, z: at.z, heading: at.h, halfWidth: half, limit: edge.speed,
-      street: map.raw.names[edge.name] ?? ['', '', ''],
-      ...(kind === 'camera' && { signal: { group: arc.signal!.group, phase: arc.signal!.phase } }),
-    };
     if (!limitWasShown(map, arc, s) || othersCross(map, arc, line)) return;
     const post = findPost(map, arc, s, line);
     if (post) out.push({ ...line, post });
   };
-  // Some stop lines sit on the very end of a street; step back so the line is crossed before the turn.
-  for (const a of map.arcs) if (a.signal && a.edge.cls <= BUSY) put('camera', a, Math.min(a.signal.s, a.edge.len - 1), CAMERA_GAP);
+  for (const a of map.arcs) if (a.signal && a.edge.cls <= BUSY) put('camera', a, stopAt(a), CAMERA_GAP);
   for (const a of map.arcs) if (!a.signal && !a.edge.link && a.edge.cls <= AVENUE && a.edge.len > 80) put('radar', a, a.edge.len / 2, RADAR_GAP);
   return out;
 }
 
-type Line = Omit<Checkpoint, 'post'>;
+export type Line = Omit<Checkpoint, 'post'>;
+/** Some stop lines sit on the very end of a street; step back so the line is crossed before the turn. */
+const stopAt = (a: Arc) => Math.min(a.signal!.s, a.edge.len - 1);
+function lineAcross(map: CityMap, kind: Checkpoint['kind'], arc: Arc, s: number): Line {
+  const { edge } = arc;
+  // On a two-way street only the right half belongs to this direction.
+  const half = edge.oneway ? edge.width / 2 : edge.width / 4, at = along(arc, s, edge.oneway ? 0 : half);
+  return {
+    id: `${kind}-${edge.id}-${arc.dir}`, kind, x: at.x, z: at.z, heading: at.h, halfWidth: half, limit: edge.speed,
+    street: map.raw.names[edge.name] ?? ['', '', ''],
+    ...(kind === 'camera' && { signal: { group: arc.signal!.group, phase: arc.signal!.phase } }),
+  };
+}
+const known = new WeakMap<CityMap, Line[]>();
+/** The line of every traffic light that only its own street drives over, with a camera or without. */
+export function stopLines(map: CityMap): Line[] {
+  let all = known.get(map);
+  if (!all) known.set(map, (all = map.arcs.filter((a) => a.signal && a.edge.cls !== SERVICE).map((arc) => ({ arc, line: lineAcross(map, 'camera', arc, stopAt(arc)) })).filter(({ arc, line }) => !othersCross(map, arc, line)).map(({ line }) => line)));
+  return all;
+}
 const lanes = (arc: Arc) => Array.from({ length: arc.lanes }, (_, lane) => laneOffset(arc, lane));
 /** Near a junction the screen may still show the limit of another street. */
 function limitWasShown(map: CityMap, arc: Arc, s: number): boolean {

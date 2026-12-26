@@ -49,3 +49,7 @@ _Avoid_: ball (yolg'iz o'zi)
 **O'yin kuni**:
 Maosh, jarima chegirmasi va guvohnoma muddati o'lchanadigan kun. Faqat haydash paytida o'tadi, osmondagi tong yoki tun sozlamasiga bog'liq emas.
 _Avoid_: kun (yolg'iz o'zi)
+
+**Patrul**:
+Tirbandlikda yuradigan, ko'rgan qoidabuzarini to'xtatib jarima yozadigan mashina. Rangi va belgisi o'zimizniki.
+_Avoid_: politsiya, YPX, GAI

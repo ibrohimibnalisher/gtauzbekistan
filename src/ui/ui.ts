@@ -1,4 +1,4 @@
-import '@fontsource-variable/onest'; import '@fontsource/russo-one'; import './style.css'; import './career.css'; import './fines.css';
+import '@fontsource-variable/onest'; import '@fontsource/russo-one'; import './style.css'; import './career.css'; import './fines.css'; import './patrol.css';
 import { CARS } from '../car/specs';
 import { getLang, LANGS, li, meters, t, type Key, type Lang } from '../i18n';
 import type { CareerCommand, CareerView, Refusal } from '../career/commands';
@@ -11,6 +11,8 @@ import { h } from './dom';
 import { FinesButton, finesDialog } from './fines';
 import { Notices } from './notices';
 import { PanelHost } from './panels';
+import { PatrolPrompt } from './patrol-prompt';
+import type { Stop } from '../patrol';
 import { checkpointLegend, drawCheckpoints } from './checkpoint-marks';
 import { drawMap, drawRoute, MAPC } from './mapdraw';
 
@@ -31,7 +33,7 @@ const ICON = {
 const osm = () => h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors');
 
 export class UI {
-  private root = document.getElementById('ui')!; private host!: Host; private load: HTMLElement; private bar: HTMLElement; private menuEl: HTMLElement | null = null; private hudEl: HTMLElement | null = null; private dlg: HTMLElement | null = null; readonly notices = new Notices(); private career = new CareerBar(); private fines: FinesButton | null = null; private business: PanelHost | null = null;
+  private root = document.getElementById('ui')!; private host!: Host; private load: HTMLElement; private bar: HTMLElement; private menuEl: HTMLElement | null = null; private hudEl: HTMLElement | null = null; private dlg: HTMLElement | null = null; readonly notices = new Notices(); private career = new CareerBar(); private fines: FinesButton | null = null; private business: PanelHost | null = null; private patrol: PatrolPrompt | null = null;
   private mini!: CanvasRenderingContext2D; private dash!: CanvasRenderingContext2D; private navEl!: HTMLElement; private street!: HTMLElement; private tells: Record<string, HTMLElement> = {}; private base: HTMLCanvasElement | null = null; private navKey = '';
   constructor() { this.bar = h('i'); this.load = h('div', { class: 'load' }, h('h1', {}, 'Toshkent Ko‘chalari'), h('div', { class: 'bar' }, this.bar), h('p', {}, t('loading'))); this.root.append(this.load); }
   progress(v: number) { this.bar.style.width = `${v * 100}%`; }
@@ -42,6 +44,8 @@ export class UI {
   toast(title: string) { this.notices.push({ title, seconds: 2.6 }); }
   /** Brings money, level and record on the screen up to date. */
   careerFrame() { this.career.update(this.host.career); this.fines?.update(this.host.career); }
+  /** What the patrol that is stopping the player wants. */
+  patrolFrame(stop: Stop | null) { this.patrol?.update(stop); }
   /** Opens the panel of a place, or closes it. */
   showPlace(p: Place | null) { this.business?.show(p); }
   private seg<T extends string | number | boolean>(key: keyof Settings, opts: [T, string][]) { const s = this.host.settings as unknown as Record<string, unknown>, box = h('div', { class: 'seg', role: 'group' }); for (const [v, label] of opts) box.append(h('button', { type: 'button', 'aria-pressed': String(s[key] === v), click: (e) => { s[key] = v; box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); this.host.change(key); } }, label)); return box; }
@@ -72,9 +76,9 @@ export class UI {
     const m = h('canvas', { width: '432', height: '432' }) as HTMLCanvasElement, d = h('canvas', { width: '472', height: '380' }) as HTMLCanvasElement; this.mini = m.getContext('2d')!; this.dash = d.getContext('2d')!; this.street = h('p'); this.navEl = h('div', { class: 'panel nav', hidden: true }); this.navKey = '';
     const snd = h('button', { class: 'icon', type: 'button', 'aria-label': t('sound'), html: this.host.settings.sound ? ICON.sound : ICON.mute, click: (e) => { const el = e.currentTarget as HTMLElement; this.host.settings.sound = !this.host.settings.sound; el.innerHTML = this.host.settings.sound ? ICON.sound : ICON.mute; el.blur(); this.host.change('sound'); } });
     this.hudEl = h('div', { class: 'hud' }, h('div', { class: 'tr' }, ic('map', ICON.map, 'map'), ic('camera', ICON.cam, 'kCam'), snd, ic('pause', ICON.pause, 'pause')), this.navEl, h('div', { class: 'mini' }, this.street, m), h('div', { class: 'attr' }, osm()), h('div', { class: 'tell' }, ...Object.values(this.tells)), h('div', { class: 'dash' }, d), this.career.el); this.careerFrame();
-    this.business = new PanelHost(this.host.career, (c) => this.host.command(c)); this.hudEl.append(this.business.el); this.business.show(this.host.nearPlace()); this.root.prepend(this.hudEl);
+    this.business = new PanelHost(this.host.career, (c) => this.host.command(c)); this.patrol = new PatrolPrompt(); this.hudEl.append(this.business.el, this.patrol.el); this.business.show(this.host.nearPlace()); this.root.prepend(this.hudEl);
   }
-  clear() { this.menuEl?.remove(); this.hudEl?.remove(); this.dlg?.remove(); this.menuEl = this.hudEl = this.dlg = null; this.business = null; }
+  clear() { this.menuEl?.remove(); this.hudEl?.remove(); this.dlg?.remove(); this.menuEl = this.hudEl = this.dlg = null; this.business = this.patrol = null; }
   get dialogOpen() { return !!this.dlg; }
   closeDialog() { this.dlg?.remove(); this.dlg = null; }
   pause() {
@@ -97,10 +101,10 @@ export class UI {
     const input = h('input', { type: 'search', placeholder: t('search'), 'aria-label': t('search'), input: (e) => fill((e.target as HTMLInputElement).value) }), tool = (icon: string, label: string, f: () => void) => h('button', { class: 'icon', type: 'button', html: icon, 'aria-label': label, click: f });
     this.dlg = h('div', { class: 'veil' }, h('div', { class: 'panel mapbox', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('map') }, h('div', { class: 'mside' }, h('h2', {}, driving ? t('where') : t('from')), input, list, h('div', { class: 'foot' }, info, go, off)), h('div', { class: 'mview' }, cv, checkpointLegend(), h('div', { class: 'attr' }, osm()), h('div', { class: 'tools' }, tool(ICON.close, t('resume'), close), tool(ICON.plus, '+', () => zoom(1.5)), tool(ICON.minus, '−', () => zoom(1 / 1.5)), tool(ICON.me, t('car'), () => { view.x = me.x; view.z = me.z; paint(); }))))); this.root.append(this.dlg); fill(''); paint(); void document.fonts?.ready.then(paint);
   }
-  frame(o: { x: number; z: number; yaw: number; kmh: number; rpm: number; redline: number; gear: string; nitro: number; limit: number; street: string; route: Route | null; at: number; turn: { dist: number; angle: number } | null; tells: Record<string, boolean>; cruise: number | null; cars: { x: number; z: number }[] }) {
+  frame(o: { x: number; z: number; yaw: number; kmh: number; rpm: number; redline: number; gear: string; nitro: number; limit: number; street: string; route: Route | null; at: number; turn: { dist: number; angle: number } | null; tells: Record<string, boolean>; cruise: number | null; cars: { x: number; z: number; patrol: boolean }[] }) {
     if (!this.hudEl) return; const g = this.mini, S = 432, k = 0.95 - Math.min(0.35, o.kmh / 300), b = 0.75; g.setTransform(1, 0, 0, 1, 0, 0); g.save(); g.beginPath(); g.arc(S / 2, S / 2, S / 2, 0, 7); g.clip(); g.fillStyle = MAPC.bg; g.fillRect(0, 0, S, S); g.translate(S / 2, S * 0.62); g.scale(k * 2, k * 2); g.rotate(-o.yaw - Math.PI / 2); g.translate(-o.x, -o.z);
     if (this.base) { const R = 260, sx = Math.max(0, (o.x - R + 1400) * b), sy = Math.max(0, (o.z - R + 1400) * b), ex = Math.min(2100, (o.x + R + 1400) * b), ey = Math.min(2100, (o.z + R + 1400) * b); if (ex > sx && ey > sy) g.drawImage(this.base, sx, sy, ex - sx, ey - sy, sx / b - 1400, sy / b - 1400, (ex - sx) / b, (ey - sy) / b); }
-    if (o.route) drawRoute(g, o.route, k * 1.5, o.at); drawCheckpoints(g, this.host.career.checkpoints, k * 1.5); g.fillStyle = '#e9f3ef'; for (const c of o.cars) { g.beginPath(); g.arc(c.x, c.z, 1.7, 0, 7); g.fill(); } arrow(g, o.x, o.z, o.yaw, 13 / k / 1.5); g.restore();
+    if (o.route) drawRoute(g, o.route, k * 1.5, o.at); drawCheckpoints(g, this.host.career.checkpoints, k * 1.5); for (const c of o.cars) { g.fillStyle = c.patrol ? '#4f8dff' : '#e9f3ef'; g.beginPath(); g.arc(c.x, c.z, c.patrol ? 3.2 : 1.7, 0, 7); g.fill(); } arrow(g, o.x, o.z, o.yaw, 13 / k / 1.5); g.restore();
     const d = this.dash, W = 472, H = 380, cx = 292, cy = 200, R = 158, a0 = Math.PI * 0.8, a1 = Math.PI * 2.2; d.clearRect(0, 0, W, H); d.fillStyle = 'rgba(12,34,38,.86)'; d.beginPath(); d.arc(cx, cy, R + 16, 0, 7); d.fill(); d.lineCap = 'butt'; const arc = (r: number, w: number, f0: number, f1: number, c: string) => { d.strokeStyle = c; d.lineWidth = w; d.beginPath(); d.arc(cx, cy, r, a0 + (a1 - a0) * f0, a0 + (a1 - a0) * f1); d.stroke(); }, rf = Math.min(1, o.rpm / (o.redline * 1.08)); arc(R - 4, 15, 0, 1, 'rgba(243,234,215,.13)'); arc(R - 4, 15, 0.9, 1, 'rgba(255,90,70,.55)'); arc(R - 4, 15, 0, rf, rf > 0.9 ? '#ff5a46' : '#f3ead7'); arc(R - 24, 8, 0, 1, 'rgba(53,184,196,.18)'); arc(R - 24, 8, 0, Math.max(0.001, o.nitro), '#35b8c4');
     d.fillStyle = '#f3ead7'; d.textAlign = 'center'; d.textBaseline = 'middle'; d.font = '400 96px "Russo One", sans-serif'; d.fillText(String(Math.round(o.kmh)), cx, cy - 8); d.font = '500 25px "Onest Variable", sans-serif'; d.fillStyle = '#a9bdb9'; d.fillText(t('kmh'), cx, cy + 54); d.fillStyle = '#ffb627'; d.font = '400 40px "Russo One", sans-serif'; d.fillText(o.gear, cx, cy + 108); if (o.cruise) { d.font = '600 23px "Onest Variable", sans-serif'; d.fillStyle = '#35b8c4'; d.fillText(`${t('cruise')} ${o.cruise}`, cx, cy - 82); }
     if (o.limit) { d.fillStyle = '#fff'; d.beginPath(); d.arc(62, 306, 47, 0, 7); d.fill(); d.strokeStyle = '#d9232e'; d.lineWidth = 12; d.beginPath(); d.arc(62, 306, 41, 0, 7); d.stroke(); d.fillStyle = o.kmh > o.limit + 5 ? '#d9232e' : '#15181a'; d.font = '700 42px "Onest Variable", sans-serif'; d.fillText(String(o.limit), 62, 309); }

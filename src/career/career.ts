@@ -1,7 +1,7 @@
-import { crosses, past, type Checkpoint, type LocalName, type ReadSignal } from './checkpoints';
+import { LineWatch, type Checkpoint, type LocalName, type ReadSignal } from './checkpoints';
 import {
-  CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, LICENCE_RETURN_DAYS, MAX_LEVEL, POINTS_LIMIT,
-  POINTS_WARNING, RED_LIGHT, RED_LIGHT_ROLL, RED_LIGHT_SURE, REPAIR_SHARE, SALARY, SOFT_HIT, SPEEDING, START_MONEY, xpForLevel, type CarId, type FuelKind, type Offence,
+  CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, IGNORED_STOP, LICENCE_RETURN_DAYS, MAX_LEVEL, POINTS_LIMIT,
+  POINTS_WARNING, RED_LIGHT, REPAIR_SHARE, SALARY, SOFT_HIT, SPEEDING, START_MONEY, xpForLevel, type CarId, type FuelKind, type Offence,
 } from './rules';
 
 /**
@@ -13,6 +13,8 @@ export interface Motion { x: number; z: number; nose?: { x: number; z: number };
 export interface Elapsed { seconds: number; days: number }
 
 export interface Fine { id: number; offence: Offence; kmh: number; limit: number; street: LocalName; day: number; amount: number; penaltyPoints: number }
+/** What a patrol wants to fine the player for once the car stands. */
+export interface PendingStop { offence: 'speeding' | 'redLight'; kmh: number; limit: number; street: LocalName }
 /** `fuel` is in litres of petrol equivalent, `damage` runs from 0 to 1. */
 export interface OwnedCar { fuel: number; fuelKind: FuelKind; damage: number }
 export interface CareerState {
@@ -24,6 +26,8 @@ export interface CareerState {
   /** Day the last open fine was paid while the licence was away. */
   settledOn: number | null;
   fines: Fine[]; nextFine: number;
+  /** A patrol has signalled and the player has not settled it yet. Saved, so that closing the game is no way out. */
+  stop: PendingStop | null;
   /** Kilometres since the last fine, crash or reward, and since the last salary. */
   cleanKm: number; salaryKm: number;
 }
@@ -40,18 +44,17 @@ export type CareerEvent =
 export type Result = { ok: true } | { ok: false; reason: 'unknown' | 'money' | 'level' | 'owned' | 'notOwned' | 'full' | 'intact' };
 
 const tankSize = (id: CarId, kind: FuelKind) => CAR_COSTS[id].tank * FUELS[kind].tank;
+const speedingRow = (over: number) => SPEEDING.find((s) => over > s.over);
 const newCar = (id: CarId): OwnedCar => ({ fuel: tankSize(id, 'petrol'), fuelKind: 'petrol', damage: 0 });
-const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, day: 0, penaltyPoints: 0, licence: true, settledOn: null, fines: [], nextFine: 1, cleanKm: 0, salaryKm: 0 });
+const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, day: 0, penaltyPoints: 0, licence: true, settledOn: null, fines: [], nextFine: 1, stop: null, cleanKm: 0, salaryKm: 0 });
 
 /** The player's money, record and garage. Knows nothing about graphics, sound or the browser. */
 export class Career {
   private data: CareerState;
   private clock = 0;
-  private last: { x: number; z: number; nose: { x: number; z: number } } | null = null;
   private noFineUntil = new Map<string, number>();
-  /** Cameras whose stop line the car is rolling over: where it was then and whether it set off on red. */
-  private entering = new Map<Checkpoint, { x: number; z: number; onRed: boolean }>();
-  constructor(readonly checkpoints: Checkpoint[], saved: CareerState = newCareer()) { this.data = saved; }
+  private watch: LineWatch<Checkpoint>;
+  constructor(readonly checkpoints: Checkpoint[], saved: CareerState = newCareer()) { this.data = saved; this.watch = new LineWatch(checkpoints); }
   get state(): Readonly<CareerState> { return this.data; }
   /** The car being driven now. */
   get car(): Readonly<OwnedCar> { return this.driven; }
@@ -63,15 +66,29 @@ export class Career {
     return (c.fuel > 0 ? FUELS[c.fuelKind].power : EMPTY_TANK_POWER) * (1 - DAMAGE_POWER_LOSS * c.damage);
   }
 
-  advance(elapsed: Elapsed, motion: Motion, signal: ReadSignal): CareerEvent[] {
+  /** `patrolHasIt`: a patrol deals with the speeding going on now, so no checkpoint fines it again. */
+  advance(elapsed: Elapsed, motion: Motion, signal: ReadSignal, patrolHasIt = false): CareerEvent[] {
     const events: CareerEvent[] = [];
     const km = (motion.kmh / 3600) * elapsed.seconds;
     this.clock += elapsed.seconds;
     this.wear(km, motion.impact, events);
-    this.passCheckpoints(elapsed, motion, signal, events);
+    this.passCheckpoints(elapsed, motion, signal, patrolHasIt, events);
     this.reward(km, motion.impact, events);
     this.passTime(elapsed.days, events);
-    this.last = { x: motion.x, z: motion.z, nose: motion.nose ?? motion };
+    return events;
+  }
+
+  /** A patrol signals to stop for this. */
+  signalStop(stop: PendingStop) { this.data.stop = stop; }
+  /** Writes the fine the patrol stopped the player for, and one more if the player drove on. */
+  settleStop(ignored: boolean): CareerEvent[] {
+    const { stop } = this.data, events: CareerEvent[] = [];
+    if (!stop) return events;
+    this.data.stop = null;
+    const price = stop.offence === 'redLight' ? RED_LIGHT : speedingRow(stop.kmh - stop.limit);
+    if (price) this.fine(stop.offence, price, stop, events);
+    if (ignored) this.fine('ignoredStop', IGNORED_STOP, stop, events);
+    this.checkLicence(events);
     return events;
   }
 
@@ -178,32 +195,23 @@ export class Career {
       d.licence = true; d.penaltyPoints = 0; d.settledOn = null; events.push({ type: 'licenceReturned' });
     }
   }
-  private passCheckpoints(elapsed: Elapsed, m: Motion, signal: ReadSignal, events: CareerEvent[]) {
-    const from = this.last, nose = m.nose ?? m, moved = from ? Math.hypot(m.x - from.x, m.z - from.z) : 0;
-    // A jump longer than the car could drive means it was placed there, not driven.
-    if (!from || moved > (m.kmh / 3.6) * elapsed.seconds * 2 + 1) return this.entering.clear();
-    const before = this.data.penaltyPoints, isRed = (c: Checkpoint) => !!c.signal && signal(c.signal.group, c.signal.phase) === 'red';
-    for (const [c, entry] of this.entering) {
-      // Whoever stops past the line sets off anew, on whatever the light shows then.
-      if (m.kmh < 1) entry.onRed = isRed(c);
-      const backedOut = past(c, nose.x, nose.z) < 0, rolledOn = Math.hypot(m.x - entry.x, m.z - entry.z) >= RED_LIGHT_ROLL;
-      if (backedOut || rolledOn) this.entering.delete(c);
-      if (entry.onRed && rolledOn && !backedOut) this.fine('redLight', RED_LIGHT, m, c, events);
-    }
-    for (const c of this.checkpoints) {
-      if (!crosses(c, from.nose.x, from.nose.z, nose.x, nose.z) || this.clock < (this.noFineUntil.get(c.id) ?? 0)) continue;
-      const over = m.kmh - c.limit, speeding = SPEEDING.find((s) => over > s.over), onRed = isRed(c);
-      if (speeding) this.fine('speeding', speeding, m, c, events);
-      if (onRed && m.kmh > RED_LIGHT_SURE) this.fine('redLight', RED_LIGHT, m, c, events);
-      else if (c.signal) this.entering.set(c, { x: m.x, z: m.z, onRed });
+  private passCheckpoints(elapsed: Elapsed, m: Motion, signal: ReadSignal, patrolHasIt: boolean, events: CareerEvent[]) {
+    const before = this.data.penaltyPoints;
+    for (const { line, did } of this.watch.step(elapsed.seconds, m, signal, (c) => this.clock < (this.noFineUntil.get(c.id) ?? 0))) {
+      const speeding = speedingRow(m.kmh - line.limit);
+      if (did === 'ranRed') this.fineAt(line, 'redLight', RED_LIGHT, m, events);
+      else if (speeding && !patrolHasIt) this.fineAt(line, 'speeding', speeding, m, events);
     }
     if (this.data.penaltyPoints > before) this.checkLicence(events);
   }
-  private fine(offence: Offence, { amount, penaltyPoints }: { amount: number; penaltyPoints: number }, m: Motion, c: Checkpoint, events: CareerEvent[]) {
-    const d = this.data;
-    const fine: Fine = { id: d.nextFine++, offence, kmh: Math.round(m.kmh), limit: c.limit, street: c.street, day: d.day, amount, penaltyPoints };
+  private fineAt(c: Checkpoint, offence: Offence, price: typeof RED_LIGHT, m: Motion, events: CareerEvent[]) {
     this.noFineUntil.set(c.id, this.clock + CHECKPOINT_PAUSE);
-    d.fines.push(fine); d.settledOn = null; events.push({ type: 'fined', fine, checkpoint: c.id });
+    this.fine(offence, price, { kmh: m.kmh, limit: c.limit, street: c.street }, events, c.id);
+  }
+  private fine(offence: Offence, { amount, penaltyPoints }: typeof RED_LIGHT, at: { kmh: number; limit: number; street: LocalName }, events: CareerEvent[], checkpoint?: string) {
+    const d = this.data;
+    const fine: Fine = { id: d.nextFine++, offence, kmh: Math.round(at.kmh), limit: at.limit, street: at.street, day: d.day, amount, penaltyPoints };
+    d.fines.push(fine); d.settledOn = null; d.cleanKm = 0; events.push({ type: 'fined', fine, ...(checkpoint !== undefined && { checkpoint }) });
     d.penaltyPoints = Math.min(POINTS_LIMIT, d.penaltyPoints + penaltyPoints);
   }
   private checkLicence(events: CareerEvent[]) {

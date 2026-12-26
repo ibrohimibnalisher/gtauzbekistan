@@ -4,7 +4,7 @@ import { DAY_SECONDS, LICENCE_RETURN_DAYS, POINTS_LIMIT, POINTS_WARNING, type Of
 import { days, fill, li, sum, t, type Key } from '../i18n';
 import { h } from './dom';
 
-const KINDS: Record<Offence, Key> = { speeding: 'kindSpeeding', redLight: 'kindRedLight' };
+const KINDS: Record<Offence, Key> = { speeding: 'kindSpeeding', redLight: 'kindRedLight', ignoredStop: 'kindIgnoredStop' };
 const DAY_MINUTES = DAY_SECONDS / 60;
 /** Whole game days, rounded down so that nobody waits too long; the last day is counted in minutes at the wheel. */
 const span = (d: number) => d >= 1 ? days(Math.floor(d)) : fill('driving', { n: Math.max(1, Math.ceil(d * DAY_MINUTES)) });

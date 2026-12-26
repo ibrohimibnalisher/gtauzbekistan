@@ -27,8 +27,13 @@ describe('saving', () => {
   it('opens a save written by version 1', () => {
     const { career, status } = loadCareer(storage({ [KEY]: V1 }), []);
     expect(status).toBe('loaded'); expect(career.level).toBe(4);
-    expect(career.state).toMatchObject({ money: 48250, current: 'naqsh', penaltyPoints: 5 });
+    expect(career.state).toMatchObject({ money: 48250, current: 'naqsh', penaltyPoints: 5, stop: null });
     expect(career.car.fuel).toBe(31); expect(career.fineDue(3)).toBe(2000);
+  });
+  it('opens a save written by version 2, in the middle of a patrol stop', () => {
+    const { career, status } = loadCareer(storage({ [KEY]: readFileSync('tests/fixtures/career-v2.json', 'utf8') }), []);
+    expect(status).toBe('loaded'); expect(career.state.stop).toMatchObject({ offence: 'speeding', kmh: 91 });
+    expect(career.settleStop(false)).toMatchObject([{ type: 'fined', fine: { offence: 'speeding', amount: 3000 } }]); expect(career.state.penaltyPoints).toBe(7);
   });
   it.each([
     ['cut-off text', '{"version":1,"sta'],
