@@ -20,5 +20,5 @@ export const isCareerCommand = (c: { do: string }): c is CareerCommand => c.do i
 export const runCareerCommand = (career: Career, c: CareerCommand): Result => (RUN[c.do] as (career: Career, c: CareerCommand) => Result)(career, c);
 
 /** The career as the view, the sound and the menus see it: they read it and change it only by commands. */
-export type CareerView = Pick<Career, 'state' | 'checkpoints' | 'car' | 'level' | 'levelProgress' | 'power' | 'grip' | 'owns' | 'lacks' | 'fuelPerKm' | 'fullRange' | 'fineDue' | 'fineDiscount' | 'finesDue' | 'licenceBackIn' | 'salary' | 'refuelCost' | 'fuelAfter' | 'tank' | 'range' | 'repairCost' | 'damageAfter' | 'paintCost'>;
+export type CareerView = Pick<Career, 'state' | 'checkpoints' | 'car' | 'level' | 'levelProgress' | 'power' | 'grip' | 'lost' | 'owns' | 'lacks' | 'fuelPerKm' | 'fullRange' | 'fineDue' | 'fineDiscount' | 'finesDue' | 'licenceBackIn' | 'salary' | 'refuelCost' | 'refuelRefusal' | 'fuelAfter' | 'tank' | 'range' | 'repairCost' | 'repairRefusal' | 'damageAfter' | 'paintCost'>;
 export type Refusal = { type: 'refused'; command: CareerCommand['do']; reason: Extract<Result, { ok: false }>['reason'] | 'place' };

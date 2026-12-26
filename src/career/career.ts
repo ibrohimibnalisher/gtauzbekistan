@@ -83,11 +83,13 @@ export class Career {
   /** Share of the engine's power that the car's fuel and condition leave. */
   get power(): number {
     const c = this.driven;
-    return (c.fuel > 0 ? FUELS[c.fuelKind].power : EMPTY_TANK_POWER) * (1 - DAMAGE_POWER_LOSS * c.damage);
+    return (c.fuel > 0 ? FUELS[c.fuelKind].power : EMPTY_TANK_POWER) * (1 - this.lost.power);
   }
 
   /** Share of the tyres' grip that the car's condition leaves. */
-  get grip(): number { return 1 - DAMAGE_GRIP_LOSS * this.driven.damage; }
+  get grip(): number { return 1 - this.lost.grip; }
+  /** The shares of power and grip that damage has taken. */
+  get lost(): { power: number; grip: number } { const { damage } = this.driven; return { power: DAMAGE_POWER_LOSS * damage, grip: DAMAGE_GRIP_LOSS * damage }; }
 
   advance(elapsed: Elapsed, motion: Motion, signal: ReadSignal): CareerEvent[] {
     const events: CareerEvent[] = [];
@@ -173,11 +175,15 @@ export class Career {
   fuelAfter(kind: FuelKind): number { return this.data.money >= this.refuelCost(kind) ? this.tank(kind) : (this.fuelWorth() + this.data.money) / FUELS[kind].price; }
   /** Price of a full tank less the worth of the fuel already in it. Below zero, the player gets money back. */
   refuelCost(kind: FuelKind): number { return Math.ceil(tankSize(this.data.current, kind) * FUELS[kind].price - this.fuelWorth()); }
+  /** Why `refuel` would refuse this fuel now, money and tank alone; null when it would not. */
+  refuelRefusal(kind: FuelKind): 'full' | 'money' | null {
+    const cost = this.refuelCost(kind);
+    return cost <= 0 ? (kind === this.driven.fuelKind ? 'full' : null) : this.data.money <= 0 ? 'money' : null;
+  }
   /** Fills the tank, or as much of it as the money buys. A new kind of fuel replaces the old one. */
   refuel(kind: FuelKind): Result {
-    const car = this.driven, d = this.data, cost = this.refuelCost(kind);
-    if (cost <= 0 && kind === car.fuelKind) return { ok: false, reason: 'full' };
-    if (cost > 0 && d.money <= 0) return { ok: false, reason: 'money' };
+    const car = this.driven, d = this.data, cost = this.refuelCost(kind), reason = this.refuelRefusal(kind);
+    if (reason) return { ok: false, reason };
     car.fuel = this.fuelAfter(kind); car.fuelKind = kind; d.money -= Math.min(cost, d.money);
     return { ok: true };
   }
@@ -186,11 +192,12 @@ export class Career {
   repairCost(): number { return Math.ceil(this.driven.damage * CAR_COSTS[this.data.current].price * REPAIR_SHARE); }
   /** The damage `repair` would leave with the money there is. */
   get damageAfter(): number { const cost = this.repairCost(), { money } = this.data; return money >= cost ? 0 : this.driven.damage * (1 - Math.max(0, money) / cost); }
+  /** Why `repair` would refuse now, money and damage alone; null when it would not. */
+  get repairRefusal(): 'intact' | 'money' | null { return !this.repairCost() ? 'intact' : this.data.money <= 0 ? 'money' : null; }
   /** Mends the car, or as much of it as the money buys. */
   repair(): Result {
-    const cost = this.repairCost(), car = this.driven, d = this.data, left = this.damageAfter;
-    if (!cost) return { ok: false, reason: 'intact' };
-    if (d.money <= 0) return { ok: false, reason: 'money' };
+    const cost = this.repairCost(), car = this.driven, d = this.data, left = this.damageAfter, reason = this.repairRefusal;
+    if (reason) return { ok: false, reason };
     for (const side of Object.keys(car.marks) as Side[]) car.marks[side] *= left / car.damage;
     car.damage = left; d.money -= Math.min(cost, d.money);
     return { ok: true };

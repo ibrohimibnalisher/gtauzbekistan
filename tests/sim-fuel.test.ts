@@ -29,6 +29,12 @@ describe('refuelling', () => {
     const shop = start({ career: owner(), places: [{ ...ahead(), kind: 'workshop' }] }); run(shop, 0.2); refused(shop);
     const rolls = start({ career: owner(), places: [ahead()] }); run(rolls, 0.2); rolls.car.u = 1; run(rolls, 0.05); expect(rolls.near).not.toBeNull(); refused(rolls);
   });
+  it('tells beforehand what it would refuse, for each kind of fuel', () => {
+    const no = (o: Parameters<typeof owner>[0]) => { const c = start({ career: owner(o) }).career; return [c.refuelRefusal('petrol'), c.refuelRefusal('methane')]; };
+    expect(no({ fuel: 5 })).toEqual([null, null]); expect(no({ fuel: 35 })).toEqual(['full', null]);
+    // Five litres of petrol are worth 300; a tank of methane costs 420.
+    expect(no({ fuel: 5, money: 0 })).toEqual(['money', 'money']); expect(no({ fuel: 10, money: 0 })).toEqual(['money', null]); expect(no({ fuel: 5, money: 1 })).toEqual([null, null]);
+  });
   it('refuses once the car was put somewhere else, before any time passes', () => {
     const sim = start({ career: owner(), places: [ahead()] }); run(sim, 0.2); sim.command({ do: 'place', x: -722, z: -427 }); sim.drain();
     sim.command({ do: 'refuel', kind: 'petrol' }); expect(sim.career.car.fuel).toBe(5);

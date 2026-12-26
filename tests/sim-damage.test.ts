@@ -101,6 +101,11 @@ describe('repair', () => {
     expect(sim.career.state.money).toBe(money - quote); expect(sim.career.car).toMatchObject({ damage: 0, marks: { front: 0, rear: 0, left: 0, right: 0 } }); expect(sim.career.power).toBe(1); expect(sim.career.grip).toBe(1);
     sim.command({ do: 'repair' }); expect(sim.drain()).toEqual([{ type: 'refused', command: 'repair', reason: 'intact' }]);
   });
+  it('tells beforehand what damage takes away and whether a repair would be refused', () => {
+    const c = (damage: number, money = 100) => start({ career: owner({ damage, money }) }).career;
+    expect(c(0.4).lost.power).toBeCloseTo(0.2); expect(c(0.4).lost.grip).toBeCloseTo(0.08); expect(c(0).lost).toEqual({ power: 0, grip: 0 });
+    expect([c(0), c(0.4), c(0.4, 0)].map((x) => x.repairRefusal)).toEqual(['intact', null, 'money']);
+  });
   it('is refused away from a workshop, at another kind of place, and while the car rolls', () => {
     const refused = (sim: Sim) => { const { money } = sim.career.state; sim.command({ do: 'repair' }); expect(sim.drain()).toEqual([{ type: 'refused', command: 'repair', reason: 'place' }]); expect(sim.career.car.damage).toBe(0.4); expect(sim.career.state.money).toBe(money); };
     refused(shop({ damage: 0.4 }, spot('workshop', 20))); refused(shop({ damage: 0.4 }, spot('station')));
