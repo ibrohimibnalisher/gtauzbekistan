@@ -5,7 +5,7 @@ import type { SimEvent } from '../sim';
 import { levelBrings } from './income';
 import type { Notice } from './notices';
 
-export const reason = (f: Pick<Fine, 'offence' | 'kmh' | 'limit'>) => f.offence === 'ignoredStop' ? t('droveOn') : f.offence === 'speeding' ? `${f.kmh} ${t('kmh')}, ${t('allowed')} ${f.limit}` : t('ranRed');
+export const reason = (f: Pick<Fine, 'offence' | 'kmh' | 'limit'>) => f.offence === 'ignoredStop' ? t('droveOn') : f.offence === 'speeding' ? `${Math.round(f.kmh)} ${t('kmh')}, ${t('allowed')} ${f.limit}` : t('ranRed');
 
 /** What the player reads when something happens in the career: one entry for each event type. Null: nothing. */
 const NOTICES: { [K in CareerEvent['type']]: (e: Extract<CareerEvent, { type: K }>) => Notice | null } = {

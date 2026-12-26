@@ -41,9 +41,9 @@ export class Patrol {
     if (this.stop) return this.carryOn(dt, me, this.stop);
     if (this.traffic.pass && (me.kmh > 5 || !this.traffic.cars.some((c) => c.patrol && Math.hypot(c.x - me.x, c.z - me.z) < 40))) this.traffic.pass = false;
     if (!seen.length || this.rest > 0) return [];
-    if (ranRed && this.redCited <= 0) return this.signal(seen, me, { offence: 'redLight', kmh: Math.round(me.kmh), limit: ranRed.limit, street: ranRed.street });
+    if (ranRed && this.redCited <= 0) return this.signal(seen, me, { offence: 'redLight', kmh: me.kmh, limit: ranRed.limit, street: ranRed.street });
     if (this.over < PATROL.speeding || this.cited || this.flagged) return [];
-    return this.signal(seen.filter((c) => this.watched.get(c)! >= PATROL.watch), me, { offence: 'speeding', kmh: Math.round(me.kmh), limit: me.limit, street: me.street });
+    return this.signal(seen.filter((c) => this.watched.get(c)! >= PATROL.watch), me, { offence: 'speeding', kmh: me.kmh, limit: me.limit, street: me.street });
   }
   /** The player is put somewhere else: the fine follows by itself, without the one for driving on. */
   leave(): CareerEvent[] { return this.stop ? this.end(false) : []; }

@@ -16,7 +16,7 @@ export type Side = 'front' | 'rear' | 'left' | 'right';
 export interface Elapsed { seconds: number; days: number }
 
 export interface Fine { id: number; offence: Offence; kmh: number; limit: number; street: LocalName; day: number; amount: number; penaltyPoints: number }
-/** What a patrol wants to fine the player for once the car stands. */
+/** What a patrol wants to fine the player for once the car stands. `kmh` is as driven, not rounded: the price depends on it. */
 export interface PendingStop { offence: 'speeding' | 'redLight'; kmh: number; limit: number; street: LocalName }
 /** `fuel` is in litres, or cubic metres of methane; `damage` runs from 0 to 1, and `marks` tell where it was done, each from 0 to 1. `color` is one of the car's `colors`. */
 export interface OwnedCar { color: number; fuel: number; fuelKind: FuelKind; damage: number; marks: Record<Side, number> }

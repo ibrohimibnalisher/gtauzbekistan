@@ -54,6 +54,10 @@ describe('patrol', () => {
     expect(fines(ev)).toEqual(['speeding', 'ignoredStop']); expect(sim.career.state.penaltyPoints).toBe(6); expect(sim.patrol.stop).toBeNull(); expect(patrol.chase).toBe(false);
     expect(types(ev).filter((t) => t === 'patrolSignal')).toHaveLength(1);
   });
+  it.each([[65.4, 1000], [80.4, 3000]])('prices %s km/h in a 60 zone by the speed driven, not by the rounded one on show', (kmh, amount) => {
+    const { sim, drive } = scene(); expect(types(drive(4, kmh))).toContain('patrolSignal'); drive(16, 0);
+    expect(sim.career.state.fines).toMatchObject([{ offence: 'speeding', kmh: Math.floor(kmh), amount }]);
+  });
   it('leaves a careful driver alone, and one who slows down at once', () => {
     expect(types(scene().drive(20, 62))).toEqual([]);
     const { drive } = scene(); expect(types([...drive(1.2, 90), ...drive(6, 58)])).toEqual([]);
