@@ -9,7 +9,7 @@ import { SHOWROOM_TEXTS } from './texts/showroom';
 
 export type Lang = 'uz' | 'ru' | 'en';
 /** Texts of the shell. Each feature keeps its own in src/texts/ and joins here. */
-const T = {
+export const T = {
   ...CAREER_TEXTS, ...FINE_TEXTS, ...FUEL_TEXTS, ...INCOME_TEXTS, ...PAINT_TEXTS, ...PATROL_TEXTS, ...REPAIR_TEXTS, ...SHOWROOM_TEXTS,
   tagline: ['Toshkent markazida erkin haydash', 'Свободная езда по центру Ташкента', 'Free driving in central Tashkent'],
   start: ['Haydash', 'Поехали', 'Drive'], resume: ['Davom etish', 'Продолжить', 'Resume'], menu: ['Bosh menyu', 'Главное меню', 'Main menu'], pause: ['Pauza', 'Пауза', 'Paused'],
@@ -35,7 +35,7 @@ export const t = (k: Key) => T[k][li()];
 export const meters = (m: number) => { const km = ['km', 'км', 'km'][li()], u = ['m', 'м', 'm'][li()]; return m >= 1000 ? `${(m / 1000).toFixed(1)} ${km}` : `${Math.max(0, Math.round(m / 10) * 10)} ${u}`; };
 /** A text with its {words} filled in. */
 export const fill = (k: Key, words: Record<string, string | number>) => t(k).replace(/\{(\w+)\}/g, (_, w) => String(words[w]));
-const DAYS = { uz: { other: 'kun' }, ru: { one: 'день', few: 'дня', other: 'дней' }, en: { one: 'day', other: 'days' } } as Record<Lang, Partial<Record<Intl.LDMLPluralRule, string>>>;
+const DAYS = { uz: { other: 'oʻyin kuni' }, ru: { one: 'день', few: 'дня', other: 'дней' }, en: { one: 'day', other: 'days' } } as Record<Lang, Partial<Record<Intl.LDMLPluralRule, string>>>;
 /** A whole number of days, in the form the language asks for. */
 export const days = (n: number) => `${n} ${DAYS[lang][new Intl.PluralRules(lang).select(n)] ?? DAYS[lang].other}`;
 /** An amount of money, digits grouped by thousands. */
