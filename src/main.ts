@@ -13,7 +13,8 @@ function load(): Settings {
 const settings = load(); setLang(settings.lang);
 const ui = new UI(), paint = () => new Promise<void>((r) => setTimeout(r, 16));
 (async () => {
-  ui.progress(0.05); const r = await fetch('tashkent-center.json'); if (!r.ok) throw new Error(`map: ${r.status}`); const raw = (await r.json()) as RawMap; ui.progress(0.25); await paint();
+  ui.progress(0.05); const inline = document.getElementById('map-data')?.textContent; let raw: RawMap; // the one-file build carries the map inside the page
+  if (inline) raw = JSON.parse(inline); else { const r = await fetch('tashkent-center.json'); if (!r.ok) throw new Error(`map: ${r.status}`); raw = await r.json(); } ui.progress(0.25); await paint();
   const map = new CityMap(raw); ui.progress(0.35); await paint(); await document.fonts?.ready;
   const game = new Game(map, document.getElementById('view') as HTMLCanvasElement, ui, settings, () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* fine without it */ } });
   await game.build(async (v) => { ui.progress(v); await paint(); }); ui.ready(game); ui.menu(false); (window as unknown as { __game: Game }).__game = game; if (!location.hash.includes('still')) game.run();

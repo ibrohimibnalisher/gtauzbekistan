@@ -11,10 +11,11 @@ npm install
 npm run dev      # http://localhost:5173
 npm test         # fizika, xarita, tirbandlik va o'yin yadrosi
 npm run build    # tayyor o'yin dist/ papkasida
+npm run single   # internet va serversiz ochiladigan bitta fayl: release/
 npm run smoke    # tayyor o'yinni brauzerda sinaydi (Playwright kerak)
 ```
 
-`dist/` ni istalgan oddiy veb-server beradi. Faylni ikki marta bosib ochish ishlamaydi, chunki brauzer xaritani fayldan o'qishga ruxsat bermaydi.
+`dist/` ni istalgan oddiy veb-server beradi. Ikki marta bosib ochiladigan nusxa kerak bo'lsa, `npm run single` ni ishlating.
 
 ## Tuzilishi
 
