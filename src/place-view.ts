@@ -3,7 +3,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildBody, buildWheel, type Part } from './car/body';
 import { carById } from './car/specs';
 import { FUELS, type FuelKind } from './career/rules';
-import { drawPlaceIcon } from './place-kinds';
+import { sign } from './i18n';
+import { drawPlaceIcon, PLACE_LOOKS } from './place-kinds';
 import { LOT, type Place, type PlaceKind } from './places';
 import { city, lit } from './world/light';
 import { canvas, tex } from './world/textures';
@@ -16,6 +17,8 @@ const paint = (g: THREE.BufferGeometry, hex: number) => {
   n.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n.attributes.position.count }, () => [c.r, c.g, c.b]).flat(), 3)); return n;
 };
 const box = (l: number, h: number, w: number, x: number, y: number, z: number, hex: number) => paint(new THREE.BoxGeometry(l, h, w).translate(x, y, z), hex);
+
+const brand = (kind: PlaceKind) => PLACE_LOOKS[kind].brand.toUpperCase();
 
 /** A model: painted parts, parts that glow after dark, flat signs, and the ground of the lot. x runs along the street, z away from it. */
 interface Model { body: THREE.BufferGeometry[]; glow: THREE.BufferGeometry[]; signs: { face: HTMLCanvasElement; at: THREE.BufferGeometry[] }[]; ground: THREE.BufferGeometry }
@@ -39,10 +42,10 @@ function station(): Model {
   // The price board beside the kerb, seen from both directions.
   body.push(box(0.34, 5.9, 1.4, 7, 3.05, 1.05, CREAM), box(0.4, 0.5, 1.46, 7, 0.35, 1.05, STEEL), box(0.4, 0.12, 1.46, 7, 6.04, 1.05, FLAME));
   const board = canvas(256, 1024, (g) => {
-    g.fillStyle = '#e2552b'; g.fillRect(0, 0, 256, 300); g.fillStyle = '#f3ecdc'; g.fillRect(0, 300, 256, 724); flame(g, 128, 118, 82, '#f3ecdc'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 50px "Russo One", sans-serif'; g.fillStyle = '#f3ecdc'; g.fillText('ALANGA', 128, 256, 236);
-    ([['BENZIN', 'petrol'], ['PROPAN', 'propane'], ['METAN', 'methane']] as const).forEach(([name, kind], i) => { const y = 330 + i * 226; g.fillStyle = '#161c1f'; g.fillRect(14, y, 228, 206); g.fillStyle = `#${HOSE[kind].toString(16).padStart(6, '0')}`; g.fillRect(14, y, 228, 62); g.fillStyle = '#161c1f'; g.font = '400 42px "Russo One", sans-serif'; g.fillText(name, 128, y + 34, 210); g.fillStyle = '#f7f1e2'; g.font = '400 112px "Russo One", sans-serif'; g.fillText(String(FUELS[kind].price), 128, y + 140, 210); });
+    g.fillStyle = '#e2552b'; g.fillRect(0, 0, 256, 300); g.fillStyle = '#f3ecdc'; g.fillRect(0, 300, 256, 724); flame(g, 128, 118, 82, '#f3ecdc'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 50px "Russo One", sans-serif'; g.fillStyle = '#f3ecdc'; g.fillText(brand('station'), 128, 256, 236);
+    (Object.keys(HOSE) as FuelKind[]).forEach((kind, i) => { const y = 330 + i * 226; g.fillStyle = '#161c1f'; g.fillRect(14, y, 228, 206); g.fillStyle = `#${HOSE[kind].toString(16).padStart(6, '0')}`; g.fillRect(14, y, 228, 62); g.fillStyle = '#161c1f'; g.font = '400 42px "Russo One", sans-serif'; g.fillText(sign(kind), 128, y + 34, 210); g.fillStyle = '#f7f1e2'; g.font = '400 112px "Russo One", sans-serif'; g.fillText(String(FUELS[kind].price), 128, y + 140, 210); });
   });
-  const name = canvas(1024, 96, (g) => { g.fillStyle = '#e2552b'; g.fillRect(0, 0, 1024, 96); g.fillStyle = '#f3ecdc'; g.font = '400 74px "Russo One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ALANGA', 540, 52); flame(g, 340, 48, 36, '#f3ecdc'); });
+  const name = canvas(1024, 96, (g) => { g.fillStyle = '#e2552b'; g.fillRect(0, 0, 1024, 96); g.fillStyle = '#f3ecdc'; g.font = '400 74px "Russo One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(brand('station'), 540, 52); flame(g, 340, 48, 36, '#f3ecdc'); });
   const plate = (w: number, h: number, turn: number, x: number, y: number, z: number) => new THREE.PlaneGeometry(w, h).rotateY(turn).translate(x, y, z);
   return {
     body, glow, ground: new THREE.BoxGeometry(LOT.length, 0.12, LOT.depth - 0.25).translate(0, 0.09, (LOT.depth + 0.25) / 2),
@@ -68,8 +71,8 @@ function workshop(): Model {
   // Old tyres in front of a wall between two bays.
   for (const [x, n] of [[-2.35, 4], [6.75, 3], [-6.75, 2]] as const) for (let i = 0; i < n; i++) body.push(paint(new THREE.TorusGeometry(0.23, 0.1, 8, 18).rotateX(Math.PI / 2).translate(x + (i % 2) * 0.04, 0.26 + i * 0.19, front - 0.32), DARK));
   body.push(box(0.3, 1.7, 3.3, -5.6, high + 1.35, mid - 0.2, TEAL), box(0.36, 0.1, 3.36, -5.6, high + 2.22, mid - 0.2, ORANGE), box(0.12, 0.4, 0.12, -5.6, high + 0.4, mid - 1.4, STEEL), box(0.12, 0.4, 0.12, -5.6, high + 0.4, mid + 1, STEEL));
-  const board = canvas(1024, 512, (g) => { g.fillStyle = '#1f6b72'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#ffa045'; g.fillRect(0, 376, 1024, 136); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f3ecdc'; g.font = '400 208px "Russo One", sans-serif'; g.fillText('SOZGAR', 512, 200, 960); g.fillStyle = '#161c1f'; g.font = '400 100px "Russo One", sans-serif'; g.fillText('USTAXONA', 512, 450, 900); });
-  const name = canvas(1024, 96, (g) => { g.fillStyle = '#1f6b72'; g.fillRect(0, 0, 1024, 96); g.fillStyle = '#f3ecdc'; g.font = '400 74px "Russo One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SOZGAR', 512, 52); });
+  const board = canvas(1024, 512, (g) => { g.fillStyle = '#1f6b72'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#ffa045'; g.fillRect(0, 376, 1024, 136); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f3ecdc'; g.font = '400 208px "Russo One", sans-serif'; g.fillText(brand('workshop'), 512, 200, 960); g.fillStyle = '#161c1f'; g.font = '400 100px "Russo One", sans-serif'; g.fillText(sign('workshop'), 512, 450, 900); });
+  const name = canvas(1024, 96, (g) => { g.fillStyle = '#1f6b72'; g.fillRect(0, 0, 1024, 96); g.fillStyle = '#f3ecdc'; g.font = '400 74px "Russo One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(brand('workshop'), 512, 52); });
   const plate = (w: number, h: number, turn: number, x: number, y: number, z: number) => new THREE.PlaneGeometry(w, h).rotateY(turn).translate(x, y, z);
   return {
     body, glow, ground: new THREE.BoxGeometry(LOT.length, 0.12, LOT.depth - 0.25).translate(0, 0.09, (LOT.depth + 0.25) / 2),
@@ -91,8 +94,8 @@ function showroom(): Model {
   for (const x of [-3.45, 3.45]) { body.push(box(5.6, 0.14, 2.5, x, 0.33, mid + 0.1, NAVY)); glow.push(box(5.62, 0.04, 2.52, x, 0.36, mid + 0.1, SKY), box(5, 0.05, 0.16, x, high + 0.03, mid - 0.7, LAMP), box(5, 0.05, 0.16, x, high + 0.03, mid + 0.7, LAMP)); }
   body.push(...parked('naqsh', -3.4, 0.4, mid + 0.1, 0xf4f4f1), ...parked('malibor', 3.55, 0.4, mid + 0.1, 0x7a1220));
   body.push(box(0.3, 1.7, 3.3, -5.6, high + 1.35, mid - 0.2, NAVY), box(0.36, 0.1, 3.36, -5.6, high + 2.22, mid - 0.2, SKY), box(0.12, 0.4, 0.12, -5.6, high + 0.4, mid - 1.4, STEEL), box(0.12, 0.4, 0.12, -5.6, high + 0.4, mid + 1, STEEL));
-  const board = canvas(1024, 512, (g) => { g.fillStyle = '#1c3557'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#7cc7ff'; g.fillRect(0, 376, 1024, 136); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f3ecdc'; g.font = '400 230px "Russo One", sans-serif'; g.fillText('JILOV', 512, 200, 960); g.fillStyle = '#161c1f'; g.font = '400 100px "Russo One", sans-serif'; g.fillText('AVTOSALON', 512, 450, 900); });
-  const name = canvas(1024, 96, (g) => { g.fillStyle = '#1c3557'; g.fillRect(0, 0, 1024, 96); g.fillStyle = '#f3ecdc'; g.font = '400 74px "Russo One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('JILOV', 512, 52); });
+  const board = canvas(1024, 512, (g) => { g.fillStyle = '#1c3557'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#7cc7ff'; g.fillRect(0, 376, 1024, 136); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f3ecdc'; g.font = '400 230px "Russo One", sans-serif'; g.fillText(brand('showroom'), 512, 200, 960); g.fillStyle = '#161c1f'; g.font = '400 100px "Russo One", sans-serif'; g.fillText(sign('showroom'), 512, 450, 900); });
+  const name = canvas(1024, 96, (g) => { g.fillStyle = '#1c3557'; g.fillRect(0, 0, 1024, 96); g.fillStyle = '#f3ecdc'; g.font = '400 74px "Russo One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(brand('showroom'), 512, 52); });
   const plate = (w: number, h: number, turn: number, x: number, y: number, z: number) => new THREE.PlaneGeometry(w, h).rotateY(turn).translate(x, y, z);
   return {
     body, glow, ground: new THREE.BoxGeometry(LOT.length, 0.12, LOT.depth - 0.25).translate(0, 0.09, (LOT.depth + 0.25) / 2),

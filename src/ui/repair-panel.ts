@@ -2,6 +2,7 @@ import type { Side } from '../career/career';
 import type { CareerView } from '../career/commands';
 import { BAD_DAMAGE, CLEAN_KM } from '../career/rules';
 import { fill, sum, t, type Key } from '../i18n';
+import { PLACE_LOOKS } from '../place-kinds';
 import { h } from './dom';
 import type { Business } from './panels';
 
@@ -18,7 +19,7 @@ export function repairPanel({ career, ask }: Business): HTMLElement {
   const loss = (share: number) => (whole ? '100%' : `−${Math.ceil(share * 100)}%`);
   const act = whole ? t('carIntact') : part ? fill('repairFor', { sum: sum(state.money) }) : t('repairAll'), bill = whole ? '' : part ? fill('repairedTo', { n: percent(career.damageAfter) }) : sum(cost);
   const buy = h('button', { type: 'button', class: 'buy', disabled: !!denied, click: (e) => { (e.currentTarget as HTMLElement).blur(); const no = ask({ do: 'repair' }); if (no) said.textContent = no === 'place' ? t('stopAtWorkshop') : no === 'intact' ? t('carIntact') : t('short'); } }, h('span', {}, act), ...(bill ? [h('b', {}, bill)] : []));
-  return h('div', { class: 'repair-panel' }, h('h2', {}, 'Sozgar'), h('p', {}, whole ? t('carIntact') : fill('carDamaged', { where })),
+  return h('div', { class: 'repair-panel' }, h('h2', {}, PLACE_LOOKS.workshop.brand), h('p', {}, whole ? t('carIntact') : fill('carDamaged', { where })),
     ...(denied === 'money' ? [h('p', { class: 'warn' }, fill('noMoneyRepair', { sum: sum(CLEAN_KM.money) }))] : []),
     h('ul', {}, h('li', {}, h('div', { class: 'meter', 'aria-hidden': 'true' }, h('i', { class: car.damage >= BAD_DAMAGE ? 'bad' : '', style: `width:${percent(car.damage)}%` })),
       h('dl', {}, fact(t('condition'), condition(career).value), fact(t('power'), loss(career.lost.power)), fact(t('grip'), loss(career.lost.grip))), buy)),

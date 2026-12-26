@@ -1,6 +1,7 @@
 import { carById } from '../car/specs';
 import { CLEAN_KM, FUELS, type FuelKind } from '../career/rules';
 import { fill, sum, t } from '../i18n';
+import { PLACE_LOOKS } from '../place-kinds';
 import { h } from './dom';
 import type { Business } from './panels';
 
@@ -20,6 +21,6 @@ export function fuelPanel({ career, ask }: Business): HTMLElement {
       h('dl', {}, fact(t('tank'), amount(career.tank(kind), kind)), fact(t('power'), `${Math.round(hp * power)} ${t('hp')}`), fact(t('range'), distance(career.range(kind)))), buy);
   };
   const kinds = Object.keys(FUELS) as FuelKind[];
-  return h('div', { class: 'fuel-panel' }, h('h2', {}, 'Alanga'), h('p', {}, fill('inTank', { kind: t(car.fuelKind).toLowerCase(), left: amount(car.fuel, car.fuelKind), km: distance(career.range()) })),
+  return h('div', { class: 'fuel-panel' }, h('h2', {}, PLACE_LOOKS.station.brand), h('p', {}, fill('inTank', { kind: t(car.fuelKind).toLowerCase(), left: amount(car.fuel, car.fuelKind), km: distance(career.range()) })),
     ...(kinds.some((kind) => career.refuelRefusal(kind) === 'money') ? [h('p', { class: 'warn' }, fill('noMoney', { sum: sum(CLEAN_KM.money) }))] : []), h('ul', {}, ...kinds.map(offer)), said, h('p', { class: 'note' }, t('swapMeaning')));
 }

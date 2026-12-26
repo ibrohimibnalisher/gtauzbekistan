@@ -32,6 +32,8 @@ export const setLang = (l: Lang) => { lang = l; document.documentElement.lang = 
 export const getLang = () => lang;
 export const li = () => LANGS.indexOf(lang);
 export const t = (k: Key) => T[k][li()];
+/** A word on a sign that stands in the city. Tashkent's signs are in Uzbek, so they stay so whatever language the player reads. */
+export const sign = (k: Key) => T[k][LANGS.indexOf('uz')].toUpperCase();
 export const meters = (m: number) => { const km = ['km', 'км', 'km'][li()], u = ['m', 'м', 'm'][li()]; return m >= 1000 ? `${(m / 1000).toFixed(1)} ${km}` : `${Math.max(0, Math.round(m / 10) * 10)} ${u}`; };
 /** A text with its {words} filled in. */
 export const fill = (k: Key, words: Record<string, string | number>) => t(k).replace(/\{(\w+)\}/g, (_, w) => String(words[w]));

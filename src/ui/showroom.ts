@@ -2,6 +2,7 @@ import { CARS, type CarSpec } from '../car/specs';
 import type { CareerCommand, CareerView, Refusal } from '../career/commands';
 import { CAR_COSTS, type CarId } from '../career/rules';
 import { fill, sum, t } from '../i18n';
+import { PLACE_LOOKS } from '../place-kinds';
 import { h } from './dom';
 import { distance } from './fuel-panel';
 import type { Business } from './panels';
@@ -52,7 +53,7 @@ export function showroomDialog(host: ShowroomHost, at: CarId, close: () => void)
 /** Beside the road: what the player could buy now, or what the next car asks for. */
 export function showroomPanel({ career, browse }: Business): HTMLElement {
   const wanted = FOR_SALE.filter((c) => !career.owns(c.id)), now = wanted.filter((c) => !whyNot(career, c.id).length), next = wanted[0];
-  return h('div', { class: 'showroom-panel' }, h('h2', {}, 'Jilov'),
+  return h('div', { class: 'showroom-panel' }, h('h2', {}, PLACE_LOOKS.showroom.brand),
     ...(!next ? [h('p', {}, t('ownAll'))] : now.length ? [h('p', {}, fill('affordable', { cars: now.map((c) => c.name).join(', ') }))] : [h('p', {}, fill('wantedCar', { car: next.name })), ...whyNot(career, next.id).map((line) => h('p', { class: 'warn' }, line))]),
     h('button', { type: 'button', class: 'go', click: () => browse() }, t('compareCars')));
 }
