@@ -84,7 +84,7 @@ export class Game implements Host {
   }
 
   // ── what the menus may ask for ──
-  start() { if (!this.career.owns(this.viewed)) return; this.tryColor(null); this.mode = 'drive'; this.audio.start(this.sim.car.spec); this.audio.mute(!this.settings.sound); if (this.sky.night > 0.25) this.sim.lamps.on = true; this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); }
+  start() { if (!this.career.owns(this.viewed)) return; this.tryColor(null); this.mode = 'drive'; this.engine(); if (this.sky.night > 0.25) this.sim.lamps.on = true; this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); }
   resume() { this.ui.closeDialog(); this.mode = 'drive'; this.input.clear(); this.last = performance.now(); }
   mapClosed() { if (this.mode === 'pause') this.resume(); }
   toMenu() { this.mode = 'menu'; const c = this.sim.car; c.u = c.v = c.r = 0; this.keep(); this.ui.menu(true); }
@@ -99,11 +99,13 @@ export class Game implements Host {
   nearPlace() { return this.sim.near; }
   /** Shows a car in the menu, and moves the player into it when it is theirs. */
   viewCar(id: CarId) { if (this.career.owns(id)) this.command({ do: 'take', id }); this.show(id); }
-  command(c: CareerCommand) { const car = this.career.state.current; this.sim.command(c); const no = this.happen().find((e) => e.type === 'refused'); if (this.career.state.current !== car) this.show(this.career.state.current); if (c.do === 'paint' && !no) this.tryColor(null); this.keep(); this.ui.careerFrame(); return no?.reason ?? null; }
+  command(c: CareerCommand) { const car = this.career.state.current; this.sim.command(c); const no = this.happen().find((e) => e.type === 'refused'); if (this.career.state.current !== car) { this.show(this.career.state.current); if (this.mode !== 'menu') this.engine(); } if (c.do === 'paint' && !no) this.tryColor(null); this.keep(); this.ui.careerFrame(); return no?.reason ?? null; }
+  /** Sounds like the car the player sits in. */
+  private engine() { this.audio.start(this.sim.car.spec); this.audio.mute(!this.settings.sound); }
   private show(id: CarId) { if (id === this.viewed) return; this.viewed = id; this.setCar(); }
   picture(id: CarId) { return this.pictures.of(id, this.color(id)); }
   browse() { if (this.mode !== 'drive') return; this.mode = 'pause'; this.keep(); this.ui.showroom(); }
-  drive(id: CarId) { this.command({ do: 'take', id }); this.show(id); if (this.mode === 'menu') this.start(); else { this.audio.start(this.sim.car.spec); this.audio.mute(!this.settings.sound); this.resume(); } }
+  drive(id: CarId) { this.command({ do: 'take', id }); this.show(id); if (this.mode === 'menu') this.start(); else this.resume(); }
   /** Stores the career, and where the car stands. */
   private keep() { this.settings.at = { x: this.sim.car.x, z: this.sim.car.z }; this.autosave.now(); this.save(); }
   startPlace() { const c = this.sim.car, n = this.map.nearest(c.x, c.z, 80, (e) => e.name >= 0 && e.cls < 6); return n ? this.map.raw.names[n.edge.name][li()] : t('point'); }
