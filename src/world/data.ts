@@ -63,6 +63,8 @@ export class CityMap {
   }
   private addWall(r: number[]) { for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; this.wall(r[i] / 10, r[i + 1] / 10, r[j] / 10, r[j + 1] / 10); this.wall(r[i] / 10, r[i + 1] / 10, r[j] / 10, r[j + 1] / 10, this.tall); } }
   wall(x0: number, z0: number, x1: number, z1: number, into = this.walls) { this.cells(x0, z0, x1, z1, 0, (k) => { let a = into.get(k); if (!a) into.set(k, (a = [])); a.push(x0, z0, x1, z1); }); }
+  /** Something that ends a sight line but, by itself, stops no car. */
+  screen(x0: number, z0: number, x1: number, z1: number) { this.wall(x0, z0, x1, z1, this.tall); }
   post(x: number, z: number, r: number) { const k = this.key(x, z); let a = this.posts.get(k); if (!a) this.posts.set(k, (a = [])); a.push(x, z, r); }
   /** How far a sight line gets before a building stops it, 0..1. Keeps the camera out of walls. */
   sight(x0: number, z0: number, x1: number, z1: number): number {

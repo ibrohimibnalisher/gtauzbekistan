@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Controls } from '../src/car/physics';
 import { placeCheckpoints } from '../src/career/checkpoints';
-import { LOT, PLACES, type Place } from '../src/places';
+import { ceiling, LOT, PLACES, type Place } from '../src/places';
 import { Sim, type SimEvent } from '../src/sim';
 import { along, CityMap, laneOffset, SERVICE, Surf } from '../src/world/data';
 import { findRoute } from '../src/world/route';
@@ -50,6 +50,19 @@ describe('places in the city', () => {
       const ev: SimEvent[] = []; for (let i = 0; i < 300 && sim.car.x * Math.cos(p.heading!) + sim.car.z * Math.sin(p.heading!) < p.x * Math.cos(p.heading!) + p.z * Math.sin(p.heading!) + LOT.length / 2 - 2; i++) ev.push(...run(sim, 1 / 30, { throttle: 0.4 }));
       expect(ev.map((e) => e.type), p.id).not.toContain('crash');
     }
+  });
+  it('has buildings that nobody, a turned camera neither, looks through', () => {
+    start();
+    for (const p of PLACES) {
+      const a = spot(p, 0, LOT.lane), see = (u: number, o: number) => { const b = spot(p, u, o); return map.sight(a.x, a.z, b.x, b.z); };
+      // Behind the car, across the lot, is the front of the building; along the street the view is as free as before.
+      const wall = LOT.lane + (LOT.depth + 1 - LOT.lane) * see(0, LOT.depth + 1); expect(wall, p.id).toBeGreaterThan(4.5); expect(wall, p.id).toBeLessThan(7.5);
+      const b = spot(p, -7, LOT.lane); expect(see(-7, LOT.lane), p.id).toBe(bare.sight(a.x, a.z, b.x, b.z));
+    }
+  });
+  it('has a roof over the pumps that the camera stays under', () => {
+    const over = (u: number, o: number) => { const q = spot(stations[0], u, o); return ceiling(PLACES, q.x, q.z); };
+    expect(over(0, LOT.island)).toBeGreaterThan(3.9); expect(over(5.9, LOT.lane)).toBeLessThan(4.4); expect(over(0, -2)).toBe(Infinity); expect(over(8, LOT.island)).toBe(Infinity);
   });
   it('has pumps that a car cannot drive through', () => {
     const p = stations[0], sim = start(), a = spot(p, -LOT.length / 2 - 4, LOT.island); sim.car.place(a.x, a.z, p.heading!); sim.car.u = 8;

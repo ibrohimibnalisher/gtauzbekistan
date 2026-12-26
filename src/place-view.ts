@@ -5,7 +5,7 @@ import { carById } from './car/specs';
 import { FUELS, type FuelKind } from './career/rules';
 import { sign } from './i18n';
 import { drawPlaceIcon, PLACE_LOOKS } from './place-kinds';
-import { LOT, type Place, type PlaceKind } from './places';
+import { CANOPY, LOT, type Place, type PlaceKind } from './places';
 import { city, lit } from './world/light';
 import { box, paint } from './world/painted';
 import { canvas, tex } from './world/textures';
@@ -21,7 +21,7 @@ interface Model { body: THREE.BufferGeometry[]; glow: THREE.BufferGeometry[]; si
 
 /** Alanga ("flame"), a fuel brand that exists only in this game. */
 function station(): Model {
-  const body: THREE.BufferGeometry[] = [], glow: THREE.BufferGeometry[] = [], mid = LOT.island, roof = { l: 12, w: 6.4, y: 4.75 };
+  const body: THREE.BufferGeometry[] = [], glow: THREE.BufferGeometry[] = [], mid = LOT.island, roof = { l: CANOPY.length, w: CANOPY.width, y: CANOPY.height };
   body.push(box(roof.l, 0.5, roof.w, 0, roof.y, mid, CREAM), box(roof.l + 0.12, 0.16, roof.w + 0.12, 0, roof.y - 0.3, mid, FLAME), box(9.8, 0.16, 1.3, 0, 0.2, mid, CREAM));
   for (const x of [-4.6, 4.6]) body.push(box(0.36, 4.5, 0.36, x, 2.3, mid, CREAM), box(0.42, 0.9, 0.42, x, 0.6, mid, FLAME));
   for (const x of [-3, 0, 3]) for (const z of [-1.7, 1.7]) glow.push(box(1.7, 0.05, 0.5, x, roof.y - 0.4, mid + z, LAMP));

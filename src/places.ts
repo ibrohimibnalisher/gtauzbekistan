@@ -39,16 +39,30 @@ const SOLID: Partial<Record<PlaceKind, [x: number, y: number, radius: number][]>
   workshop: HALL,
   showroom: HALL,
 };
+/** The outline of the building in each lot, which nobody can look through: x to either side of the middle, y from front to back. */
+const OUTLINE: Record<PlaceKind, { x: number; y: [number, number] }> = { station: { x: 3.4, y: [7.25, 9.15] }, workshop: { x: 7.2, y: [4.8, 9] }, showroom: { x: 7.3, y: [4.75, 9.05] } };
+/** The roof over a station's pumps: along the kerb, away from it, and the height of its middle. */
+export const CANOPY = { length: 12, width: 6.4, height: 4.75 };
+/** How high a camera may be here without getting into the roof of a station. */
+export function ceiling(places: readonly Place[], x: number, z: number): number {
+  const room = 0.3, under = places.some((p) => {
+    if (p.kind !== 'station' || p.heading === undefined) return false; const c = Math.cos(p.heading), s = Math.sin(p.heading), dx = x - p.x, dz = z - p.z;
+    return Math.abs(dx * c + dz * s) < CANOPY.length / 2 + room && Math.abs(dz * c - dx * s - LOT.island) < CANOPY.width / 2 + room;
+  });
+  return under ? CANOPY.height - 0.4 - room : Infinity;
+}
 /** Pools of light over the lots after dark. */
 export const lotLights = (places: readonly Place[]) => places.flatMap((p) => p.heading === undefined ? [] : [{ x: p.x - Math.sin(p.heading) * LOT.island, z: p.z + Math.cos(p.heading) * LOT.island, r: 15 }]);
 const built = new WeakMap<CityMap, Set<Place>>();
-/** Makes the buildings of these places solid, once on each map. */
+/** Makes the buildings of these places solid and opaque, once on each map. */
 export function buildPlaces(map: CityMap, places: readonly Place[]) {
   const done = built.get(map) ?? new Set(); built.set(map, done);
   for (const p of places) {
     if (p.heading === undefined || done.has(p)) continue; done.add(p);
-    const c = Math.cos(p.heading), s = Math.sin(p.heading);
-    for (const [x, y, r] of SOLID[p.kind] ?? []) map.post(p.x + c * x - s * y, p.z + s * x + c * y, r);
+    const c = Math.cos(p.heading), s = Math.sin(p.heading), at = (x: number, y: number): [number, number] => [p.x + c * x - s * y, p.z + s * x + c * y];
+    for (const [x, y, r] of SOLID[p.kind] ?? []) map.post(...at(x, y), r);
+    const { x, y: [front, back] } = OUTLINE[p.kind], corners = [at(-x, front), at(x, front), at(x, back), at(-x, back)];
+    corners.forEach((q, i) => map.screen(...q, ...corners[(i + 1) % 4]));
   }
 }
 

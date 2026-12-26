@@ -25,7 +25,7 @@ import type { CityMap } from './world/data';
 import { bakeLamps } from './world/light';
 import { isPlaceKind } from './place-kinds';
 import { PlaceView } from './place-view';
-import { lotLights, type PlaceKind } from './places';
+import { ceiling, lotLights, type PlaceKind } from './places';
 import { Props, Trees } from './world/props';
 import { wrap } from './world/route';
 import { Sky } from './world/sky';
@@ -183,7 +183,7 @@ export class Game implements Host {
     // The chase camera follows the direction of travel, a little late.
     const sp = Math.hypot(c.u, c.v), heading = sp > 3 && c.u > 0 ? yaw + THREE.MathUtils.clamp(Math.atan2(c.v, Math.max(2, c.u)), -0.6, 0.6) * 0.6 : yaw; this.camYaw = wrap(this.camYaw + wrap(heading - this.camYaw) * (1 - Math.exp(-dt * (sp > 1 ? 5.2 : 3))));
     const far = this.view === 'far', d = (far ? 9.2 : 5.9) + (s.length - 4) * 0.55 + sp * 0.018 + (c.nitroOn ? 0.5 : 0), h = (far ? 3.3 : 1.85) + s.height * 0.12, a = this.camYaw + turn, pt = THREE.MathUtils.clamp(0.02 + L.pitch, -0.25, 0.8), dx = -Math.cos(a) * d * Math.cos(pt), dz = -Math.sin(a) * d * Math.cos(pt), see = this.map.sight(x, z, x + dx * 1.06, z + dz * 1.06), want = see < 1 ? Math.max(0.25, see * 0.93) : 1; this.pull = want < this.pull ? want : this.pull + (want - this.pull) * Math.min(1, dt * 3);
-    cam.position.set(x + dx * this.pull + jx, Math.max(0.5, up + h + Math.sin(pt) * d), z + dz * this.pull + jy); cam.lookAt(x + Math.cos(a) * 2.2, up + s.height * 0.72 + jy, z + Math.sin(a) * 2.2); lens = 57 + Math.min(16, sp * 0.24) + (c.nitroOn ? 6 : 0); this.zoom(lens, dt);
+    const px = x + dx * this.pull, pz = z + dz * this.pull; cam.position.set(px + jx, Math.max(0.5, Math.min(ceiling(this.sim.places, px, pz), up + h + Math.sin(pt) * d)), pz + jy); cam.lookAt(x + Math.cos(a) * 2.2, up + s.height * 0.72 + jy, z + Math.sin(a) * 2.2); lens = 57 + Math.min(16, sp * 0.24) + (c.nitroOn ? 6 : 0); this.zoom(lens, dt);
   }
   private zoom(v: number, dt: number) { this.lens += (v - this.lens) * (dt ? Math.min(1, dt * 4) : 1); if (Math.abs(this.camera.fov - this.lens) > 0.01) { this.camera.fov = this.lens; this.camera.updateProjectionMatrix(); } }
   spec(): CarSpec { return this.sim.car.spec; }
