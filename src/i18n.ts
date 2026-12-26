@@ -2,6 +2,7 @@ import { CAREER_TEXTS } from './texts/career';
 import { FINE_TEXTS } from './texts/fines';
 import { FUEL_TEXTS } from './texts/fuel';
 import { INCOME_TEXTS } from './texts/income';
+import { PAINT_TEXTS } from './texts/paint';
 import { PATROL_TEXTS } from './texts/patrol';
 import { REPAIR_TEXTS } from './texts/repair';
 import { SHOWROOM_TEXTS } from './texts/showroom';
@@ -9,7 +10,7 @@ import { SHOWROOM_TEXTS } from './texts/showroom';
 export type Lang = 'uz' | 'ru' | 'en';
 /** Texts of the shell. Each feature keeps its own in src/texts/ and joins here. */
 const T = {
-  ...CAREER_TEXTS, ...FINE_TEXTS, ...FUEL_TEXTS, ...INCOME_TEXTS, ...PATROL_TEXTS, ...REPAIR_TEXTS, ...SHOWROOM_TEXTS,
+  ...CAREER_TEXTS, ...FINE_TEXTS, ...FUEL_TEXTS, ...INCOME_TEXTS, ...PAINT_TEXTS, ...PATROL_TEXTS, ...REPAIR_TEXTS, ...SHOWROOM_TEXTS,
   tagline: ['Toshkent markazida erkin haydash', 'Свободная езда по центру Ташкента', 'Free driving in central Tashkent'],
   start: ['Haydash', 'Поехали', 'Drive'], resume: ['Davom etish', 'Продолжить', 'Resume'], menu: ['Bosh menyu', 'Главное меню', 'Main menu'], pause: ['Pauza', 'Пауза', 'Paused'],
   car: ['Mashina', 'Машина', 'Car'], color: ['Rang', 'Цвет', 'Paint'], from: ['Qayerdan', 'Откуда', 'Start at'], time: ['Vaqt', 'Время', 'Time of day'], traffic: ['Tirbandlik', 'Движение', 'Traffic'],

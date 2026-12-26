@@ -8,7 +8,7 @@ import { CityMap, type RawMap } from './world/data';
 
 const KEY = 'toshkent-kochalari';
 function load(): Settings {
-  const nav = navigator.language.slice(0, 2), d: Settings = { lang: nav === 'ru' ? 'ru' : 'uz', colors: {}, time: 'now', traffic: 2, quality: 'auto', sound: true };
+  const nav = navigator.language.slice(0, 2), d: Settings = { lang: nav === 'ru' ? 'ru' : 'uz', time: 'now', traffic: 2, quality: 'auto', sound: true };
   try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'); Object.assign(d, s); } catch { /* storage may be closed */ }
   if (!LANGS.includes(d.lang)) d.lang = 'uz'; return d;
 }

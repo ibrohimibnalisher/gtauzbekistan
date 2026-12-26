@@ -1,4 +1,4 @@
-import '@fontsource-variable/onest'; import '@fontsource/russo-one'; import './style.css'; import './career.css'; import './fines.css'; import './patrol.css'; import './places.css'; import './income.css'; import './showroom.css';
+import '@fontsource-variable/onest'; import '@fontsource/russo-one'; import './style.css'; import './career.css'; import './fines.css'; import './patrol.css'; import './places.css'; import './income.css'; import './showroom.css'; import './paint.css';
 import { CARS } from '../car/specs';
 import { fill, getLang, LANGS, li, meters, sum, t, type Key, type Lang } from '../i18n';
 import { CAR_COSTS, type CarId } from '../career/rules';
@@ -11,6 +11,7 @@ import { FinesButton, finesDialog } from './fines';
 import { incomeDialog } from './income';
 import { drawPlaces, nearestButtons, placeIcon, placeLegend } from './place-marks';
 import { Notices } from './notices';
+import { PaintRow, type PaintHost } from './paint-row';
 import { PanelHost } from './panels';
 import { PatrolPrompt } from './patrol-prompt';
 import { showroomDialog, whyNot, type ShowroomHost } from './showroom';
@@ -18,8 +19,8 @@ import type { Stop } from '../patrol';
 import { checkpointLegend, drawCheckpoints } from './checkpoint-marks';
 import { drawMap, drawRoute, MAPC } from './mapdraw';
 
-export interface Settings { lang: Lang; colors: Record<string, number>; time: 'now' | 'morning' | 'day' | 'evening' | 'night'; traffic: 0 | 1 | 2 | 3; quality: 'eco' | 'auto' | 'ultra'; sound: boolean; /** Where the car stood last. */ at?: { x: number; z: number } }
-export interface Host extends ShowroomHost {
+export interface Settings { lang: Lang; time: 'now' | 'morning' | 'day' | 'evening' | 'night'; traffic: 0 | 1 | 2 | 3; quality: 'eco' | 'auto' | 'ultra'; sound: boolean; /** Where the car stood last. */ at?: { x: number; z: number } }
+export interface Host extends ShowroomHost, PaintHost {
   settings: Settings; map: CityMap; change(k: keyof Settings): void; start(): void; resume(): void; toMenu(): void; act(a: 'left' | 'right' | 'hazard' | 'lights' | 'high' | 'cabin' | 'camera' | 'map' | 'pause' | 'reset' | 'station' | 'workshop' | 'showroom'): void;
   route(x: number, z: number): boolean; clearRoute(): void; teleport(x: number, z: number): void; me(): { x: number; z: number; yaw: number }; currentRoute(): Route | null; startPlace(): string; mapClosed(): void;
   nearPlace(): Place | null; readonly places: readonly Place[]; /** Leads to the nearest place of a kind; false when there is no way. */ routeTo(kind: PlaceKind): boolean;
@@ -37,7 +38,7 @@ const ICON = {
 const osm = () => h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors');
 
 export class UI {
-  private root = document.getElementById('ui')!; private host!: Host; private load: HTMLElement; private bar: HTMLElement; private menuEl: HTMLElement | null = null; private hudEl: HTMLElement | null = null; private dlg: HTMLElement | null = null; readonly notices = new Notices(); private career = new CareerBar(); private fines: FinesButton | null = null; private income: HTMLElement | null = null; private cars: HTMLElement | null = null; private running = false; private leave: (() => void) | null = null; private business: PanelHost | null = null; private patrol: PatrolPrompt | null = null;
+  private root = document.getElementById('ui')!; private host!: Host; private load: HTMLElement; private bar: HTMLElement; private menuEl: HTMLElement | null = null; private hudEl: HTMLElement | null = null; private dlg: HTMLElement | null = null; readonly notices = new Notices(); private career = new CareerBar(); private fines: FinesButton | null = null; private income: HTMLElement | null = null; private cars: HTMLElement | null = null; private running = false; private leave: (() => void) | null = null; private business: PanelHost | null = null; private patrol: PatrolPrompt | null = null; private paint: PaintRow | null = null;
   private mini!: CanvasRenderingContext2D; private dash!: CanvasRenderingContext2D; private navEl!: HTMLElement; private street!: HTMLElement; private tells: Record<string, HTMLElement> = {}; private base: HTMLCanvasElement | null = null; private navKey = '';
   constructor() { this.bar = h('i'); this.load = h('div', { class: 'load' }, h('h1', {}, 'Toshkent Ko‘chalari'), h('div', { class: 'bar' }, this.bar), h('p', {}, t('loading'))); this.root.append(this.load); }
   progress(v: number) { this.bar.style.width = `${v * 100}%`; }
@@ -47,7 +48,7 @@ export class UI {
   flash() { const e = h('div', { class: 'flash', 'aria-hidden': 'true', animationend: () => e.remove() }); this.root.prepend(e); }
   toast(title: string) { this.notices.push({ title, seconds: 2.6 }); }
   /** Brings money, level and record on the screen up to date. */
-  careerFrame() { this.career.update(this.host.career); this.fines?.update(this.host.career); this.business?.update(); }
+  careerFrame() { this.career.update(this.host.career); this.fines?.update(this.host.career); this.business?.update(); this.paint?.update(); }
   /** Money that comes in too often for a message of its own. */
   careerGain(money: number) { this.career.gain(money); }
   /** What the patrol that is stopping the player wants. */
@@ -58,12 +59,12 @@ export class UI {
   private row(label: Key, el: HTMLElement) { return h('div', { class: 'row' }, h('span', {}, t(label)), el); }
   menu(running: boolean) {
     this.clear(); this.running = running; const s = this.host.settings, spec = CARS.find((c) => c.id === this.host.viewed)!, owned = this.host.career.owns(spec.id), why = whyNot(this.host.career, spec.id), step = (d: number) => { this.host.viewCar(CARS[(CARS.indexOf(spec) + d + CARS.length) % CARS.length].id); this.menu(running); };
-    const sw = h('div', { class: 'swatches', role: 'group' }); spec.colors.forEach((c, i) => sw.append(h('button', { type: 'button', style: `background:#${c.toString(16).padStart(6, '0')}`, 'aria-label': `${t('color')} ${i + 1}`, 'aria-pressed': String(s.colors[spec.id] === c), click: () => { s.colors[spec.id] = c; this.host.change('colors'); this.menu(running); } })));
+    this.paint = owned ? new PaintRow(this.host) : null;
     this.menuEl = h('div', { class: 'menu' },
       h('div', { class: 'brand' }, h('h1', {}, 'Toshkent Ko‘chalari'), h('p', {}, t(matchMedia('(hover: none) and (pointer: coarse)').matches ? 'phone' : 'tagline'))),
       h('div', { class: 'showcar' }, h('div', {}, h('small', {}, spec.maker), h('h2', {}, spec.name), ...(owned ? [] : [h('p', { class: 'locked' }, h('span', { html: ICON.lock, style: 'display:flex' }), h('span', {}, [fill('priceIs', { sum: sum(CAR_COSTS[spec.id].price) }), ...(why.length ? why : [t('canBuy')])].join('.\n')))]), h('div', { class: 'pick', style: 'margin-top:14px' }, h('button', { class: 'arrow', type: 'button', 'aria-label': '‹', html: ICON.prev, click: () => step(-1) }), h('span', {}, `${CARS.indexOf(spec) + 1} / ${CARS.length}`), h('button', { class: 'arrow', type: 'button', 'aria-label': '›', html: ICON.next, click: () => step(1) }))),
         h('div', { class: 'stats' }, ...([['power', `${spec.powerHp} ${t('hp')}`], ['accel', `${spec.zeroTo100} ${t('sec')}`], ['top', `${spec.topSpeed} ${t('kmh')}`]] as [Key, string][]).map(([k, v]) => h('div', {}, h('b', {}, v), h('i', {}, t(k)))))),
-      h('div', { class: 'panel setup' }, ...(owned ? [this.row('color', sw)] : []), this.row('from', h('button', { class: 'place', type: 'button', click: () => this.map() }, h('span', {}, this.host.startPlace()), h('em', {}, t('map')))),
+      h('div', { class: 'panel setup' }, ...(this.paint ? [this.paint.el] : []), this.row('from', h('button', { class: 'place', type: 'button', click: () => this.map() }, h('span', {}, this.host.startPlace()), h('em', {}, t('map')))),
         this.row('time', this.seg('time', [['now', t('now')], ['morning', t('morning')], ['day', t('day')], ['evening', t('evening')], ['night', t('night')]])), this.row('traffic', this.seg('traffic', [[0, t('none')], [1, t('light')], [2, t('normal')], [3, t('heavy')]])),
         this.row('quality', this.seg('quality', [['eco', t('eco')], ['auto', t('auto')], ['ultra', t('ultra')]])), this.row('sound', this.seg('sound', [[true, t('on')], [false, t('off')]])), h('div', { class: 'seg', role: 'group' }, ...LANGS.map((l) => h('button', { type: 'button', lang: l, 'aria-pressed': String(getLang() === l), click: () => { s.lang = l; this.host.change('lang'); this.menu(running); } }, { uz: 'O‘zbekcha', ru: 'Русский', en: 'English' }[l]))),
         h('button', { class: 'go', type: 'button', id: 'go', click: () => owned ? this.host.start() : this.showroom() }, !owned ? t('toShowroom') : running ? t('resume') : t('start'))),
@@ -95,7 +96,7 @@ export class UI {
     this.hudEl = h('div', { class: 'hud' }, h('div', { class: 'tr' }, ic('map', ICON.map, 'map'), ic('station', placeIcon('station'), 'nearestStation'), ic('workshop', placeIcon('workshop'), 'nearestWorkshop'), ic('showroom', placeIcon('showroom'), 'nearestShowroom'), ic('camera', ICON.cam, 'kCam'), snd, ic('pause', ICON.pause, 'pause')), this.navEl, h('div', { class: 'mini' }, this.street, m), h('div', { class: 'attr' }, osm()), h('div', { class: 'tell' }, ...Object.values(this.tells)), h('div', { class: 'dash' }, d), this.career.el); this.careerFrame();
     this.business = new PanelHost(this.host.career, (c) => this.host.command(c), () => this.host.browse()); this.patrol = new PatrolPrompt(); this.hudEl.append(this.business.el, this.patrol.el); this.business.show(this.host.nearPlace()); this.root.prepend(this.hudEl);
   }
-  clear() { this.menuEl?.remove(); this.hudEl?.remove(); this.dlg?.remove(); this.menuEl = this.hudEl = this.dlg = this.leave = null; this.business = this.patrol = null; }
+  clear() { this.menuEl?.remove(); this.hudEl?.remove(); this.dlg?.remove(); this.menuEl = this.hudEl = this.dlg = this.leave = null; this.business = this.patrol = this.paint = null; }
   get dialogOpen() { return !!this.dlg; }
   closeDialog() { this.dlg?.remove(); this.dlg = this.leave = null; }
   pause() {

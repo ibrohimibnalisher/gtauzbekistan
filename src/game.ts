@@ -38,7 +38,7 @@ const V = THREE.Vector3;
 /** Draws the core, plays its sounds and passes the player's wishes to it. */
 export class Game implements Host {
   readonly sim: Sim; readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(58, 1, 0.1, 4000); readonly sky: Sky;
-  mode: Mode = 'menu'; viewed: CarId; view: (typeof VIEWS)[number] = 'near'; private lastOutside: (typeof VIEWS)[number] = 'near';
+  mode: Mode = 'menu'; viewed: CarId; tried: number | null = null; view: (typeof VIEWS)[number] = 'near'; private lastOutside: (typeof VIEWS)[number] = 'near';
   private composer: EffectComposer; private bloom: UnrealBloomPass; private props!: Props; private trees!: Trees; private cars!: TrafficView; private fx!: Effects; private posts!: CheckpointView; private lots!: PlaceView; private patrols = new PatrolView(); private model!: CarModel; private models = new Map<string, CarModel>(); private pictures: CarPictures; private beam = new THREE.SpotLight(0xffeccb, 0, 95, 0.62, 0.75, 1.6);
   private audio = new Audio(); private input = new Input(); private running = false; private ratio = 1; private frames = 0; private spent = 0; private ceiling = 9; private hold = 0; private last = 0; private clock = 0; private orbit = 0.72; private camYaw = 0; private look = { yaw: 0, pitch: 0, idle: 0, on: false }; private shake = 0; private spin = 0; private horn = false; private lens = 58; private hudWait = 0; private pull = 1;
   constructor(readonly map: CityMap, canvas: HTMLCanvasElement, private ui: UI, readonly settings: Settings, private save: () => void, career: Career, private autosave: Autosave) {
@@ -62,12 +62,15 @@ export class Game implements Host {
 
   // ── settings ──
   change(k: keyof Settings) {
-    const s = this.settings; if (k === 'colors') this.model.setColor(this.color()); if (k === 'lang') setLang(s.lang); if (k === 'time') this.sky.setTime(s.time); if (k === 'traffic') this.sim.command({ do: 'traffic', count: TRAFFIC[s.traffic] }); if (k === 'quality') this.quality(); if (k === 'sound') { if (s.sound && this.mode === 'drive') this.audio.start(this.sim.car.spec); this.audio.mute(!s.sound); } this.save();
+    const s = this.settings; if (k === 'lang') setLang(s.lang); if (k === 'time') this.sky.setTime(s.time); if (k === 'traffic') this.sim.command({ do: 'traffic', count: TRAFFIC[s.traffic] }); if (k === 'quality') this.quality(); if (k === 'sound') { if (s.sound && this.mode === 'drive') this.audio.start(this.sim.car.spec); this.audio.mute(!s.sound); } this.save();
   }
-  private color(id = this.viewed) { const spec = carById(id); return this.settings.colors[spec.id] ?? spec.colors[0]; }
+  /** The paint a car really has; one the player does not own comes in its factory colour. */
+  private color(id: CarId) { return this.career.state.cars[id]?.color ?? carById(id).colors[0]; }
+  /** Shows a colour on the car in the menu before it is paid for. Lost on driving off or on looking at another car. */
+  tryColor(color: number | null) { this.tried = color; this.model.setColor(color ?? this.color(this.viewed)); }
   private setCar() {
-    const spec = carById(this.viewed); if (this.model) this.scene.remove(this.model.group); let m = this.models.get(spec.id); if (!m) { this.settings.colors[spec.id] ??= spec.colors[0]; m = new CarModel(spec, this.color()); m.group.rotation.order = 'YZX'; this.models.set(spec.id, m); }
-    m.setColor(this.color()); this.model = m; this.scene.add(m.group);
+    const spec = carById(this.viewed); if (this.model) this.scene.remove(this.model.group); let m = this.models.get(spec.id); if (!m) { m = new CarModel(spec, this.color(spec.id)); m.group.rotation.order = 'YZX'; this.models.set(spec.id, m); }
+    this.model = m; this.scene.add(m.group); this.tryColor(null);
   }
   private quality() {
     const q = QUALITY[this.settings.quality], s = this.sky.sun.shadow; this.ratio = Math.min(devicePixelRatio, q.max); this.ceiling = 9; if (s.mapSize.x !== q.shadow) { s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; }
@@ -81,7 +84,7 @@ export class Game implements Host {
   }
 
   // ── what the menus may ask for ──
-  start() { if (!this.career.owns(this.viewed)) return; this.mode = 'drive'; this.audio.start(this.sim.car.spec); this.audio.mute(!this.settings.sound); if (this.sky.night > 0.25) this.sim.lamps.on = true; this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); }
+  start() { if (!this.career.owns(this.viewed)) return; this.tryColor(null); this.mode = 'drive'; this.audio.start(this.sim.car.spec); this.audio.mute(!this.settings.sound); if (this.sky.night > 0.25) this.sim.lamps.on = true; this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); }
   resume() { this.ui.closeDialog(); this.mode = 'drive'; this.input.clear(); this.last = performance.now(); }
   mapClosed() { if (this.mode === 'pause') this.resume(); }
   toMenu() { this.mode = 'menu'; const c = this.sim.car; c.u = c.v = c.r = 0; this.keep(); this.ui.menu(true); }
@@ -96,7 +99,7 @@ export class Game implements Host {
   nearPlace() { return this.sim.near; }
   /** Shows a car in the menu, and moves the player into it when it is theirs. */
   viewCar(id: CarId) { if (this.career.owns(id)) this.command({ do: 'take', id }); this.show(id); }
-  command(c: CareerCommand) { const car = this.career.state.current; this.sim.command(c); const no = this.happen().find((e) => e.type === 'refused'); if (this.career.state.current !== car) this.show(this.career.state.current); this.keep(); this.ui.careerFrame(); return no?.reason ?? null; }
+  command(c: CareerCommand) { const car = this.career.state.current; this.sim.command(c); const no = this.happen().find((e) => e.type === 'refused'); if (this.career.state.current !== car) this.show(this.career.state.current); if (c.do === 'paint' && !no) this.tryColor(null); this.keep(); this.ui.careerFrame(); return no?.reason ?? null; }
   private show(id: CarId) { if (id === this.viewed) return; this.viewed = id; this.setCar(); }
   picture(id: CarId) { return this.pictures.of(id, this.color(id)); }
   browse() { if (this.mode !== 'drive') return; this.mode = 'pause'; this.keep(); this.ui.showroom(); }
