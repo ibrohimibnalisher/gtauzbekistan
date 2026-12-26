@@ -1,7 +1,13 @@
 import { CarBody, type Controls } from './car/physics';
-import { carById, type CarSpec } from './car/specs';
+import { carById } from './car/specs';
+import { Career, type CareerEvent } from './career/career';
+import { placeCheckpoints } from './career/checkpoints';
+import { isCareerCommand, runCareerCommand, type CareerCommand, type CareerView, type Refusal } from './career/commands';
+import { DAY_SECONDS } from './career/rules';
+import { placeNear, PLACES, type Place, type PlaceEvent } from './places';
 import { Traffic } from './traffic';
 import { along, laneOffset, SERVICE, Surf, type CityMap } from './world/data';
+import { signalColor } from './world/signals';
 import { findRoute, progress, wrap, type Route } from './world/route';
 
 /**
@@ -9,12 +15,14 @@ import { findRoute, progress, wrap, type Route } from './world/route';
  * state and events come out. Graphics, sound and menus only read it.
  */
 export type SimCommand =
-  | { do: 'car'; id: CarSpec['id'] }
+  | CareerCommand
   | { do: 'place'; x: number; z: number }
   | { do: 'route'; x: number; z: number }
   | { do: 'traffic'; count: number }
   | { do: 'clearRoute' | 'left' | 'right' | 'hazard' | 'lights' | 'high' | 'cruise' | 'reset' };
-export type SimEvent = { type: 'crash'; speed: number } | { type: 'arrived' | 'rerouted' | 'noRoute' | 'backOnRoad' };
+export type SimEvent = { type: 'crash'; speed: number } | { type: 'arrived' | 'rerouted' | 'noRoute' | 'backOnRoad' } | CareerEvent | PlaceEvent | Refusal;
+/** `at` is where the car stood when the player left. */
+export interface SimOptions { career?: Career; places?: Place[]; at?: { x: number; z: number } }
 export interface Lamps { on: boolean; high: boolean; left: boolean; right: boolean; hazard: boolean }
 
 const GRIP: Record<Surf, number> = { [Surf.Yard]: 0.8, [Surf.Road]: 1, [Surf.Walk]: 0.95, [Surf.Park]: 0.62, [Surf.Water]: 0.45, [Surf.Pitch]: 0.8 };
@@ -30,13 +38,21 @@ export class Sim {
   cruise: number | null = null; street = -1; limit = 0; controls: Controls = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false };
   /** Ground height under each wheel: front left, front right, rear left, rear right. */
   readonly ground = [0, 0, 0, 0];
+  /** The roadside place the car has stopped at. */
+  near: Place | null = null; private readonly places: Place[]; private readonly record: Career; private impact = 0;
   private events: SimEvent[] = []; private slow = 0; private off = 0; private turned = 0; private crashWait = 0;
-  constructor(readonly map: CityMap, rnd: () => number = Math.random, car: CarSpec['id'] = 'naqsh') { this.car = new CarBody(carById(car)); this.traffic = new Traffic(map, rnd); this.place(0, 120); }
+  constructor(readonly map: CityMap, rnd: () => number = Math.random, { career, places = PLACES, at }: SimOptions = {}) {
+    this.record = career ?? new Career(placeCheckpoints(map)); this.places = places;
+    this.car = new CarBody(carById(this.record.state.current)); this.traffic = new Traffic(map, rnd); this.place(0, 120);
+    if (at && Math.abs(at.x) < EDGE && Math.abs(at.z) < EDGE) this.place(at.x, at.z);
+  }
+  /** Money, level, fines and garage. */
+  get career(): CareerView { return this.record; }
 
   command(c: SimCommand) {
+    if (isCareerCommand(c)) return this.business(c);
     const l = this.lamps;
     switch (c.do) {
-      case 'car': { const o = this.car; this.car = new CarBody(carById(c.id)); this.car.place(o.x, o.z, o.yaw); this.cruise = null; break; }
       case 'place': this.place(c.x, c.z); this.route = null; this.traffic.reset(); break;
       case 'route': { const r = findRoute(this.map, this.car.x, this.car.z, this.car.yaw, c.x, c.z); if (r) { this.route = r; this.off = 0; this.navigate(); } else this.events.push({ type: 'noRoute' }); break; }
       case 'traffic': this.traffic.target = c.count; this.traffic.enabled = c.count > 0; if (this.traffic.cars.length > c.count) this.traffic.cars.length = c.count; break;
@@ -49,6 +65,11 @@ export class Sim {
       case 'cruise': this.cruise = this.cruise === null && this.car.gear > 0 && this.car.kmh > 15 ? Math.round(this.car.kmh) : null; break;
       case 'reset': this.place(this.car.x, this.car.z); this.events.push({ type: 'backOnRoad' }); break;
     }
+  }
+  private business(c: CareerCommand) {
+    const r = runCareerCommand(this.record, c), o = this.car, id = this.record.state.current;
+    if (!r.ok) this.events.push({ type: 'refused', command: c.do, reason: r.reason });
+    if (id !== o.spec.id) { this.car = new CarBody(carById(id)); this.car.place(o.x, o.z, o.yaw); this.cruise = null; }
   }
   /** Everything that happened since the last call. */
   drain(): SimEvent[] { const e = this.events; this.events = []; return e; }
@@ -67,15 +88,24 @@ export class Sim {
     if (this.cruise !== null) { if (k.brake > 0 || k.handbrake || c.gear < 0) this.cruise = null; else if (!k.throttle) k.throttle = Math.max(0, Math.min(1, (this.cruise + 1.5 - c.kmh) * 0.25)); }
     this.controls = k;
     // Short steps, so that a fast car cannot pass through a wall between two checks.
-    const n = Math.max(1, Math.ceil(dt * 90)), h = dt / n;
-    for (let i = 0; i < n; i++) { c.update(h, k, GRIP[this.map.surface(c.x, c.z)]); this.walls(); }
+    const n = Math.max(1, Math.ceil(dt * 90)), h = dt / n, power = this.record.power; this.impact = 0;
+    for (let i = 0; i < n; i++) { c.update(h, k, GRIP[this.map.surface(c.x, c.z)], power); this.walls(); }
     this.traffic.update(dt, this.time, c); this.crash(this.traffic.collide(c)); this.crashWait -= dt;
-    this.wheels(dt);
+    this.live(dt); this.wheels(dt);
     // Indicators cancel themselves once the turn is over.
     const l = this.lamps; if (l.left || l.right) { const w = l.right ? c.r : -c.r; if (w > 0.12) this.turned += w * dt; else if (this.turned > 0.5 && Math.abs(c.steer) < 0.05) { l.left = l.right = false; this.turned = 0; } }
     if ((this.slow -= dt) <= 0) { this.slow = 0.2; const e = this.map.nearest(c.x, c.z, 30, (q) => q.cls !== SERVICE); this.street = e && e.edge.name >= 0 ? e.edge.name : this.street; this.limit = e && e.d < e.edge.width / 2 + 3 ? e.edge.speed : 0; this.navigate(); }
   }
-  private crash(speed: number) { if (speed > 1 && this.crashWait <= 0) { this.events.push({ type: 'crash', speed }); this.crashWait = 0.25; if (speed > 3) this.cruise = null; } }
+  /** Lets the career see this step, then looks for a place to do business. */
+  private live(dt: number) {
+    const c = this.car, kmh = Math.hypot(c.u, c.v) * 3.6;
+    this.events.push(...this.record.advance({ seconds: dt, days: dt / DAY_SECONDS }, { x: c.x, z: c.z, kmh, impact: this.impact }, (group, phase) => signalColor(group, phase, this.time)));
+    const near = placeNear(this.places, this.near, c.x, c.z, kmh); if (near === this.near) return;
+    if (this.near) this.events.push({ type: 'placeLeft', place: this.near });
+    if (near) this.events.push({ type: 'placeEntered', place: near });
+    this.near = near;
+  }
+  private crash(speed: number) { this.impact = Math.max(this.impact, speed); if (speed > 1 && this.crashWait <= 0) { this.events.push({ type: 'crash', speed }); this.crashWait = 0.25; if (speed > 3) this.cruise = null; } }
   private walls() {
     const c = this.car, R = c.spec.width * 0.46, half = c.spec.length / 2 - R; let hard = 0;
     for (const q of [half, 0, -half]) {

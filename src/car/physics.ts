@@ -42,12 +42,13 @@ export class CarBody {
   }
   private ratio(g = this.gear) { return (g < 0 ? this.spec.gears[0] * 0.95 : this.spec.gears[g - 1]) * this.spec.final; }
 
-  update(dt: number, c: Controls, roadGrip = 1) {
+  /** `power` is the share of the engine's force that is left, 0..1. */
+  update(dt: number, c: Controls, roadGrip = 1, power = 1) {
     this.acc = Math.min(this.acc + dt, 0.1);
-    while (this.acc >= STEP) { this.acc -= STEP; this.step(STEP, c, roadGrip); }
+    while (this.acc >= STEP) { this.acc -= STEP; this.step(STEP, c, roadGrip, power); }
   }
 
-  private step(dt: number, c: Controls, roadGrip: number) {
+  private step(dt: number, c: Controls, roadGrip: number, power: number) {
     const s = this.spec, L = s.wheelbase, speed = Math.abs(this.u);
     // Brake pedal doubles as reverse once the car has stopped.
     let throttle = c.throttle, brake = c.brake;
@@ -80,6 +81,7 @@ export class CarBody {
     let drive = this.shiftTimer > 0 ? 0 : (throttle * this.torque(Math.max(this.rpm, 900)) * this.ratio() * 0.88) / s.wheelRadius;
     if (locked > s.redline || this.u * 3.6 > s.topSpeed * 1.02) drive = 0;   // rev and speed limiters
     if (this.nitroOn) drive += s.mass * 3.2;
+    drive *= power;
     const engineBrake = throttle < 0.02 && this.shiftTimer <= 0 ? Math.min(speed, 1) * s.mass * 0.35 : 0;
     if (this.gear < 0) drive = speed > 9 ? 0 : -drive;
 
