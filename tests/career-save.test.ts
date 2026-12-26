@@ -10,7 +10,8 @@ const storage = (start: Record<string, string> = {}) => {
   return { data, getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, String(v)) };
 };
 const V1 = readFileSync('tests/fixtures/career-v1.json', 'utf8');
-const KEY = 'toshkent-kochalari.career';
+const KEY = 'toshkent-kochalari.career', SETTINGS = 'toshkent-kochalari';
+const fixture = (version: number) => readFileSync(`tests/fixtures/career-v${version}.json`, 'utf8');
 
 describe('saving', () => {
   it('starts a new career when nothing was saved', () => {
@@ -41,7 +42,21 @@ describe('saving', () => {
   });
   it('opens a save written by version 3', () => {
     const { career, status } = loadCareer(storage({ [KEY]: readFileSync('tests/fixtures/career-v3.json', 'utf8') }), []);
-    expect(status).toBe('loaded'); expect(career.car).toEqual({ fuel: 31, fuelKind: 'petrol', damage: 0.35, marks: { front: 0.1, rear: 0, left: 0.25, right: 0 } });
+    expect(status).toBe('loaded'); expect(career.car).toMatchObject({ fuel: 31, fuelKind: 'petrol', damage: 0.35, marks: { front: 0.1, rear: 0, left: 0.25, right: 0 } });
+  });
+  it('opens a save written by version 4, each car in its own paint', () => {
+    const { career, status } = loadCareer(storage({ [KEY]: fixture(4), [SETTINGS]: '{"colors":{"naqsh":7020324}}' }), []);
+    expect(status).toBe('loaded'); expect(career.state.cars.naqsh!.color).toBe(0x27485f); expect(career.state.cars.mitti!.color).toBe(0xe0a11b);
+  });
+  it('carries colours over that were still free settings, but only ones the car can have', () => {
+    const colors = (text?: string) => { const { cars } = loadCareer(storage({ [KEY]: fixture(3), ...(text && { [SETTINGS]: text }) }), []).career.state; return [cars.mitti!.color, cars.naqsh!.color]; };
+    expect(colors('{"lang":"ru","colors":{"mitti":3116934,"naqsh":7020324}}')).toEqual([0x2f8f86, 0x6b1f24]);
+    expect(colors('{"colors":{"mitti":1,"naqsh":"red"}}')).toEqual([0xf2efe6, 0xf4f4f1]);
+    for (const text of [undefined, '{"lang":"ru"}', '{broken', 'null']) expect(colors(text)).toEqual([0xf2efe6, 0xf4f4f1]);
+  });
+  it('gives the colour of stage 1 to a player who had no career yet', () => {
+    const { career, status } = loadCareer(storage({ [SETTINGS]: '{"colors":{"mitti":3116934}}' }), []);
+    expect(status).toBe('new'); expect(career.car.color).toBe(0x2f8f86);
   });
   it.each([
     ['cut-off text', '{"version":1,"sta'],
@@ -51,6 +66,7 @@ describe('saving', () => {
     ['something else entirely', '[]'],
     ['a car without fuel', V1.replace('"fuel":31,', '')],
     ['a car without marks', readFileSync('tests/fixtures/career-v3.json', 'utf8').replace('"left":0.25,', '')],
+    ['a car without a colour', fixture(4).replace('"color":2574431,', '')],
     ['a fine without an amount', V1.replace('"amount":4000,', '')],
   ])('sets aside %s instead of crashing or losing it', (_, text) => {
     const s = storage({ [KEY]: text }), { career, status } = loadCareer(s, []);

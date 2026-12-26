@@ -1,6 +1,7 @@
+import { carById } from '../car/specs';
 import { LineWatch, type Checkpoint, type LocalName, type ReadSignal } from './checkpoints';
 import {
-  BAD_DAMAGE, CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_GRIP_LOSS, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, DRIVING_STYLE, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, HIT_PAUSE, IGNORED_STOP, LICENCE_RETURN_DAYS, LOW_FUEL_KM, MAX_LEVEL, PARKED_KM, POINTS_LIMIT,
+  BAD_DAMAGE, CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_GRIP_LOSS, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, DRIVING_STYLE, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, HIT_PAUSE, IGNORED_STOP, LICENCE_RETURN_DAYS, LOW_FUEL_KM, MAX_LEVEL, PAINT_SHARE, PARKED_KM, POINTS_LIMIT,
   POINTS_WARNING, RED_LIGHT, REPAIR_SHARE, SALARY, SOFT_HIT, SPEEDING, START_MONEY, xpForLevel, type CarId, type FuelKind, type Offence,
 } from './rules';
 
@@ -17,8 +18,8 @@ export interface Elapsed { seconds: number; days: number }
 export interface Fine { id: number; offence: Offence; kmh: number; limit: number; street: LocalName; day: number; amount: number; penaltyPoints: number }
 /** What a patrol wants to fine the player for once the car stands. */
 export interface PendingStop { offence: 'speeding' | 'redLight'; kmh: number; limit: number; street: LocalName }
-/** `fuel` is in litres, or cubic metres of methane; `damage` runs from 0 to 1, and `marks` tell where it was done, each from 0 to 1. */
-export interface OwnedCar { fuel: number; fuelKind: FuelKind; damage: number; marks: Record<Side, number> }
+/** `fuel` is in litres, or cubic metres of methane; `damage` runs from 0 to 1, and `marks` tell where it was done, each from 0 to 1. `color` is one of the car's `colors`. */
+export interface OwnedCar { color: number; fuel: number; fuelKind: FuelKind; damage: number; marks: Record<Side, number> }
 export interface CareerState {
   money: number; xp: number;
   current: CarId; cars: Partial<Record<CarId, OwnedCar>>;
@@ -49,7 +50,7 @@ export type CareerEvent =
   | { type: 'lowFuel' }
   | { type: 'outOfFuel' }
   | { type: 'badlyDamaged' };
-export type Result = { ok: true } | { ok: false; reason: 'unknown' | 'money' | 'level' | 'owned' | 'notOwned' | 'full' | 'intact' };
+export type Result = { ok: true } | { ok: false; reason: 'unknown' | 'money' | 'level' | 'owned' | 'notOwned' | 'full' | 'intact' | 'sameColor' };
 
 const tankSize = (id: CarId, kind: FuelKind) => CAR_COSTS[id].tank * FUELS[kind].tank;
 /** Units of fuel for a kilometre of usual driving. */
@@ -58,7 +59,7 @@ const speedingRow = (over: number) => SPEEDING.find((s) => over > s.over);
 const unmarked = (): OwnedCar['marks'] => ({ front: 0, rear: 0, left: 0, right: 0 });
 const harm = (impact: number) => (impact > SOFT_HIT ? DAMAGE_RATE * (impact - SOFT_HIT) ** 2 : 0);
 const carsAt = (level: number) => (Object.keys(CAR_COSTS) as CarId[]).filter((id) => CAR_COSTS[id].level === level);
-const newCar = (id: CarId): OwnedCar => ({ fuel: tankSize(id, 'petrol'), fuelKind: 'petrol', damage: 0, marks: unmarked() });
+const newCar = (id: CarId): OwnedCar => ({ color: carById(id).colors[0], fuel: tankSize(id, 'petrol'), fuelKind: 'petrol', damage: 0, marks: unmarked() });
 const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, day: 0, penaltyPoints: 0, licence: true, settledOn: null, fines: [], nextFine: 1, stop: null, cleanKm: 0, salaryKm: 0 });
 
 /** The player's money, record and garage. Knows nothing about graphics, sound or the browser. */
@@ -189,6 +190,18 @@ export class Career {
     if (d.money <= 0) return { ok: false, reason: 'money' };
     for (const side of Object.keys(car.marks) as Side[]) car.marks[side] *= left / car.damage;
     car.damage = left; d.money -= Math.min(cost, d.money);
+    return { ok: true };
+  }
+
+  paintCost(id: CarId): number { return Math.round(CAR_COSTS[id].price * PAINT_SHARE); }
+  /** Paints a car the player owns in one of the colours made for it. */
+  paint(id: CarId, color: number): Result {
+    const car = this.data.cars[id], cost = this.paintCost(id);
+    if (!car) return { ok: false, reason: 'notOwned' };
+    if (!carById(id).colors.includes(color)) return { ok: false, reason: 'unknown' };
+    if (car.color === color) return { ok: false, reason: 'sameColor' };
+    if (this.data.money < cost) return { ok: false, reason: 'money' };
+    this.data.money -= cost; car.color = color;
     return { ok: true };
   }
 

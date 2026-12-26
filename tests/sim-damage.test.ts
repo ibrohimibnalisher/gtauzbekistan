@@ -13,7 +13,7 @@ const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', '
 const none: Controls = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false };
 const start = (o: SimOptions = {}) => { const sim = new Sim(map, rng(7), { places: [], ...o }); sim.command({ do: 'traffic', count: 0 }); return sim; };
 const run = (sim: Sim, s: number, c: Partial<Controls> = {}, dt = 1 / 30) => { const ev: SimEvent[] = []; for (let i = 0; i < s / dt; i++) { sim.step(dt, { ...none, ...c }); ev.push(...sim.drain()); } return ev; };
-const owner = ({ damage = 0, id = 'mitti' as CarId, fuel = 30, ...rest }: Partial<CareerState> & { damage?: number; id?: CarId; fuel?: number } = {}) => new Career([], { ...structuredClone(new Career([]).state), current: id, cars: { [id]: { fuel, fuelKind: 'petrol', damage, marks: { front: damage, rear: 0, left: 0, right: 0 } } }, ...rest } as CareerState);
+const owner = ({ damage = 0, id = 'mitti' as CarId, fuel = 30, ...rest }: Partial<CareerState> & { damage?: number; id?: CarId; fuel?: number } = {}) => new Career([], { ...structuredClone(new Career([]).state), current: id, cars: { [id]: { color: 0xf2efe6, fuel, fuelKind: 'petrol', damage, marks: { front: damage, rear: 0, left: 0, right: 0 } } }, ...rest } as CareerState);
 const spot = (kind: Place['kind'], d = 6): Place => { const c = start().car; return { id: 'p', kind, x: c.x + Math.cos(c.yaw) * d, z: c.z + Math.sin(c.yaw) * d }; };
 const types = (ev: SimEvent[]) => ev.map((e) => e.type);
 

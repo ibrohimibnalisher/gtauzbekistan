@@ -87,6 +87,8 @@ export const DAMAGE_GRIP_LOSS = 0.2;
 export const BAD_DAMAGE = 0.6;
 /** Share of the car's price that a complete repair costs. */
 export const REPAIR_SHARE = 0.15;
+/** Share of the car's price that a coat of paint costs. */
+export const PAINT_SHARE = 0.03;
 
 /** Experience needed to reach a level: 0, 100, 300, 600, 1000... */
 export const xpForLevel = (level: number) => 50 * level * (level - 1);
