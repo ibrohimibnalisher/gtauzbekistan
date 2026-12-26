@@ -41,6 +41,8 @@ export const PATROL = {
   calm: 1.5,
   /** Driving on for this long or this far after the signal counts as refusing to stop. */
   patience: 30, chase: 600,
+  /** From this share of that on, a stop broken off by a jump, a reload or an empty road counts as refused, too. */
+  refusing: 0.5,
   /** The fine is written once the player has stood this long with the patrol standing within `reach`; if it cannot get there, after `wait`. */
   writing: 3, reach: 25, wait: 18,
   /** No patrol signals again this soon after a stop. */

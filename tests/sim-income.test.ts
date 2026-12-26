@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { Career, type CareerState, type PendingStop } from '../src/career/career';
+import { Career, type CareerState, type StopReason } from '../src/career/career';
 import type { Controls } from '../src/car/physics';
 import { Sim, type SimEvent } from '../src/sim';
 import { CityMap } from '../src/world/data';
@@ -8,7 +8,7 @@ import { rng } from './rng';
 
 const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', 'utf8')));
 const none: Controls = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false };
-const stop: PendingStop = { offence: 'speeding', kmh: 90, limit: 60, street: ['', '', ''] };
+const stop: StopReason = { offence: 'speeding', kmh: 90, limit: 60, street: ['', '', ''] };
 /** A game that continues a career in which these things are so. */
 function game(change: Partial<CareerState> = {}) {
   const career = new Career([], { ...structuredClone(new Career([]).state), ...change } as CareerState), sim = new Sim(map, rng(7), { career, places: [] });
@@ -47,7 +47,7 @@ describe('the salary', () => {
 describe('a salary that comes at a bad moment', () => {
   it('is paid once in the middle of a stop, and the fine still follows', () => {
     const { sim, career } = game({ day: 1.999, salaryKm: 2 }), before = money(sim); career.signalStop(stop);
-    expect(types(run(sim, 2))).toEqual(['salary']); expect(money(sim)).toBe(before + 5000); expect(sim.career.state.stop).toEqual(stop);
+    expect(types(run(sim, 2))).toEqual(['salary']); expect(money(sim)).toBe(before + 5000); expect(sim.career.state.stop).toMatchObject(stop);
     // The player closes the game here and comes back.
     const again = game(structuredClone(sim.career.state)).sim;
     expect(money(again)).toBe(before + 5000); expect(again.career.state.fines).toMatchObject([{ offence: 'speeding', amount: 3000 }]); expect(again.career.salary.km).toBeLessThan(0.01); expect(run(again, 2)).toEqual([]);

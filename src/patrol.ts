@@ -1,4 +1,4 @@
-import type { Career, CareerEvent, PendingStop } from './career/career';
+import type { Career, CareerEvent, StopReason } from './career/career';
 import { LineWatch, stopLines, type LocalName, type ReadSignal } from './career/checkpoints';
 import { PATROL, SPEED_TOLERANCE } from './career/rules';
 import type { Traffic, TrafficCar } from './traffic';
@@ -7,7 +7,7 @@ import { wayTo } from './pursuit';
 import { wrap } from './world/route';
 
 /** A patrol is stopping the player. */
-export interface Stop extends PendingStop {
+export interface Stop extends StopReason {
   car: TrafficCar;
   /** The player still drives, stands until the patrol is there, or stands while the fine is being written. */
   phase: 'signal' | 'waiting' | 'writing';
@@ -15,7 +15,7 @@ export interface Stop extends PendingStop {
   left: number;
 }
 /** `patrolDone`: the player stopped and may go on. After a refusal the fines speak for themselves. */
-export type PatrolEvent = ({ type: 'patrolSignal' } & Pick<PendingStop, 'offence' | 'kmh' | 'limit'>) | { type: 'patrolDone' };
+export type PatrolEvent = ({ type: 'patrolSignal' } & Pick<StopReason, 'offence' | 'kmh' | 'limit'>) | { type: 'patrolDone' };
 export interface Driver { x: number; z: number; yaw: number; nose: { x: number; z: number }; kmh: number; /** The limit on the screen; 0 for none. */ limit: number; street: LocalName }
 
 /** The rules of being stopped: what patrols see, how they signal, and how a stop ends. Traffic moves their cars. */
@@ -43,8 +43,8 @@ export class Patrol {
     if (this.over < PATROL.speeding || this.cited || this.flagged) return [];
     return this.signal(seen.filter((c) => this.watched.get(c)! >= PATROL.watch), me, { offence: 'speeding', kmh: me.kmh, limit: me.limit, street: me.street });
   }
-  /** The player is put somewhere else: the fine follows by itself, without the one for driving on. */
-  leave(): CareerEvent[] { return this.stop ? this.end(false) : []; }
+  /** The player is put somewhere else: the fines follow by themselves. */
+  leave(): CareerEvent[] { return this.stop ? this.end() : []; }
 
   private followSpeed(dt: number, me: Driver) {
     // A new limit gives the driver time to slow down to it.
@@ -66,7 +66,7 @@ export class Patrol {
     const far = (c: TrafficCar) => Math.hypot(c.x - me.x, c.z - me.z);
     return [...watched.keys()].sort((a, b) => far(a) - far(b));
   }
-  private signal(seen: TrafficCar[], me: Driver, stop: PendingStop): PatrolEvent[] {
+  private signal(seen: TrafficCar[], me: Driver, stop: StopReason): PatrolEvent[] {
     const car = seen.find((c) => wayTo(this.map, c.arcs[0], c.s, me, PATROL.detour)); if (!car) return [];
     if (stop.offence === 'speeding') this.flagged = true;
     this.career.signalStop(stop); this.stop = { ...stop, car, phase: 'signal', left: 1 }; car.chase = true;
@@ -75,21 +75,23 @@ export class Patrol {
   }
   private carryOn(dt: number, me: Driver, stop: Stop): (PatrolEvent | CareerEvent)[] {
     // The traffic was turned off or thinned out.
-    if (!this.traffic.cars.includes(stop.car)) return this.end(false);
+    if (!this.traffic.cars.includes(stop.car)) return this.end();
     if (me.kmh < 1) {
+      this.career.refuseStop(false);
       const near = stop.car.v < 1 && Math.hypot(stop.car.x - me.x, stop.car.z - me.z) < PATROL.reach;
       this.traffic.pass = true; this.still += dt; this.written = near ? this.written + dt : 0; stop.phase = near ? 'writing' : 'waiting';
-      return this.written >= PATROL.writing || this.still >= PATROL.wait ? [...this.end(false), { type: 'patrolDone' }] : [];
+      return this.written >= PATROL.writing || this.still >= PATROL.wait ? [...this.end(), { type: 'patrolDone' }] : [];
     }
     this.traffic.pass = false; this.still = this.written = 0; stop.phase = 'signal';
     const d = this.driven; d.seconds += dt; d.metres += (me.kmh / 3.6) * dt;
     stop.left = Math.max(0, 1 - Math.max(d.seconds / PATROL.patience, d.metres / PATROL.chase));
-    return stop.left > 0 ? [] : this.end(true);
+    this.career.refuseStop(1 - stop.left >= PATROL.refusing);
+    return stop.left > 0 ? [] : this.end();
   }
-  private end(ignored: boolean): CareerEvent[] {
+  private end(): CareerEvent[] {
     const { car, offence } = this.stop!; car.chase = false; this.stop = null; this.rest = PATROL.pause;
     // No patrol stops the player again for speeding that goes on after the stop for it.
     this.flagged = offence === 'speeding' && this.over > 0;
-    return this.career.settleStop(ignored);
+    return this.career.settleStop();
   }
 }

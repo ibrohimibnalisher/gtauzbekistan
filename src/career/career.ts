@@ -17,7 +17,9 @@ export interface Elapsed { seconds: number; days: number }
 
 export interface Fine { id: number; offence: Offence; kmh: number; limit: number; street: LocalName; day: number; amount: number; penaltyPoints: number }
 /** What a patrol wants to fine the player for once the car stands. `kmh` is as driven, not rounded: the price depends on it. */
-export interface PendingStop { offence: 'speeding' | 'redLight'; kmh: number; limit: number; street: LocalName }
+export interface StopReason { offence: 'speeding' | 'redLight'; kmh: number; limit: number; street: LocalName }
+/** `refusing`: the player drives on and has used up so much of the chance to stop that breaking the stop off now counts as not stopping. */
+export interface PendingStop extends StopReason { refusing: boolean }
 /** `fuel` is in litres, or cubic metres of methane; `damage` runs from 0 to 1, and `marks` tell where it was done, each from 0 to 1. `color` is one of the car's `colors`. */
 export interface OwnedCar { color: number; fuel: number; fuelKind: FuelKind; damage: number; marks: Record<Side, number> }
 export interface CareerState {
@@ -99,15 +101,17 @@ export class Career {
   }
 
   /** A patrol signals to stop for this. */
-  signalStop(stop: PendingStop) { this.data.stop = stop; }
-  /** Writes the fine the patrol stopped the player for, and one more if the player drove on. */
-  settleStop(ignored: boolean): CareerEvent[] {
+  signalStop(reason: StopReason) { this.data.stop = { ...reason, refusing: false }; }
+  /** Notes whether the player is refusing to stop now. Saved with the stop, so that closing the game is no way out. */
+  refuseStop(refusing: boolean) { if (this.data.stop) this.data.stop.refusing = refusing; }
+  /** Writes the fine the patrol stopped the player for, and one more if the player was refusing to stop. */
+  settleStop(): CareerEvent[] {
     const { stop } = this.data, events: CareerEvent[] = [];
     if (!stop) return events;
     this.data.stop = null;
     const price = stop.offence === 'redLight' ? RED_LIGHT : speedingRow(stop.kmh - stop.limit);
     if (price) this.fine(stop.offence, price, stop, events);
-    if (ignored) this.fine('ignoredStop', IGNORED_STOP, stop, events);
+    if (stop.refusing) this.fine('ignoredStop', IGNORED_STOP, stop, events);
     this.checkLicence(events);
     return events;
   }

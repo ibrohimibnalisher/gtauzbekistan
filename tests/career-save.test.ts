@@ -34,7 +34,7 @@ describe('saving', () => {
   it('opens a save written by version 2, in the middle of a patrol stop', () => {
     const { career, status } = loadCareer(storage({ [KEY]: readFileSync('tests/fixtures/career-v2.json', 'utf8') }), []);
     expect(status).toBe('loaded'); expect(career.state.stop).toMatchObject({ offence: 'speeding', kmh: 91 });
-    expect(career.settleStop(false)).toMatchObject([{ type: 'fined', fine: { offence: 'speeding', amount: 3000 } }]); expect(career.state.penaltyPoints).toBe(7);
+    expect(career.settleStop()).toMatchObject([{ type: 'fined', fine: { offence: 'speeding', amount: 3000 } }]); expect(career.state.penaltyPoints).toBe(7);
   });
   it('opens a save written by version 2 with a damaged car, and takes the damage to be in front', () => {
     const { career } = loadCareer(storage({ [KEY]: readFileSync('tests/fixtures/career-v2.json', 'utf8') }), []);
@@ -47,6 +47,10 @@ describe('saving', () => {
   it('opens a save written by version 4, each car in its own paint', () => {
     const { career, status } = loadCareer(storage({ [KEY]: fixture(4), [SETTINGS]: '{"colors":{"naqsh":7020324}}' }), []);
     expect(status).toBe('loaded'); expect(career.state.cars.naqsh!.color).toBe(0x27485f); expect(career.state.cars.mitti!.color).toBe(0xe0a11b);
+  });
+  it('opens a save written by version 5, by a player who was refusing to stop for a patrol', () => {
+    const { career, status } = loadCareer(storage({ [KEY]: fixture(5) }), []);
+    expect(status).toBe('loaded'); expect(career.settleStop()).toMatchObject([{ fine: { offence: 'speeding', amount: 3000 } }, { fine: { offence: 'ignoredStop', amount: 10_000 } }, { type: 'pointsWarning' }]);
   });
   it('carries colours over that were still free settings, but only ones the car can have', () => {
     const colors = (text?: string) => { const { cars } = loadCareer(storage({ [KEY]: fixture(3), ...(text && { [SETTINGS]: text }) }), []).career.state; return [cars.mitti!.color, cars.naqsh!.color]; };
@@ -67,6 +71,7 @@ describe('saving', () => {
     ['a car without fuel', V1.replace('"fuel":31,', '')],
     ['a car without marks', readFileSync('tests/fixtures/career-v3.json', 'utf8').replace('"left":0.25,', '')],
     ['a car without a colour', fixture(4).replace('"color":2574431,', '')],
+    ['a patrol stop without its state', fixture(5).replace(',"refusing":true', '')],
     ['a fine without an amount', V1.replace('"amount":4000,', '')],
   ])('sets aside %s instead of crashing or losing it', (_, text) => {
     const s = storage({ [KEY]: text }), { career, status } = loadCareer(s, []);

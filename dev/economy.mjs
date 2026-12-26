@@ -19,7 +19,7 @@ function play(d, seed) {
   for (; t < 30 * 3600 && next.length; t += STEP) {
     const km = (d.kmh / 3600) * STEP, step = (impact) => c.advance({ seconds: STEP, days: STEP / DAY_SECONDS }, { x: 9000, z: 9000, kmh: d.kmh, impact, side: 'front', effort: { throttle: d.throttle, nitro: false } }, () => 'green');
     out.km += km; note(step(rnd() < km / d.hit ? d.impact * (0.6 + 0.8 * rnd()) : 0)); if (!c.state.licence) out.noLicence += STEP;
-    if (rnd() < km / d.offence) { const red = rnd() < d.red; c.signalStop({ offence: red ? 'redLight' : 'speeding', kmh: 60 + d.over * (0.6 + 0.8 * rnd()), limit: 60, street: ['', '', ''] }); note(c.settleStop(false)); }
+    if (rnd() < km / d.offence) { const red = rnd() < d.red; c.signalStop({ offence: red ? 'redLight' : 'speeding', kmh: 60 + d.over * (0.6 + 0.8 * rnd()), limit: 60, street: ['', '', ''] }); note(c.settleStop()); }
     if (c.range() < 3) spend('fuel', () => c.refuel('petrol')); if (c.car.damage > 0.3) spend('repair', () => c.repair());
     if (c.state.fines.length && (d.prompt || !c.state.licence)) spend('fines', () => c.payFines());
     // A careful buyer keeps enough for a tank and a repair.

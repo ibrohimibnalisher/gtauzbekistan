@@ -106,6 +106,16 @@ describe('patrol', () => {
     const { sim, drive } = scene({ career }); drive(4, 90); sim.command({ do: 'take', id: 'naqsh' }); expect(sim.patrol.stop).not.toBeNull(); expect(fines(drive(16, 0))).toEqual(['speeding']);
   });
   it('ends with the fine when the traffic is turned off', () => { const { sim, drive } = scene(); drive(4, 90); sim.command({ do: 'traffic', count: 0 }); expect(fines(drive(0.2, 50))).toEqual(['speeding']); expect(sim.patrol.stop).toBeNull(); });
+  describe('breaking off a stop late, after driving on for most of the chance to stop', () => {
+    const late = () => { const g = scene(); g.drive(18, 90); expect(g.sim.patrol.stop).not.toBeNull(); g.sim.drain(); return g; }, both = ['speeding', 'ignoredStop'];
+    it('by a jump across the map counts as not stopping', () => { const { sim } = late(); sim.command({ do: 'place', x: -722, z: -427 }); expect(fines(sim.drain())).toEqual(both); });
+    it('by turning the traffic off, too', () => { const { sim, drive } = late(); sim.command({ do: 'traffic', count: 0 }); expect(fines(drive(0.2, 90))).toEqual(both); });
+    it('by closing the game, too', () => {
+      const { sim } = late(), store = new Map<string, string>(), storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) }; saveCareer(storage, sim.career);
+      expect(fines(new Sim(map, rng(7), { career: loadCareer(storage, []).career }).drain())).toEqual(both);
+    });
+    it('but not once the player has stopped', () => { const { sim, drive } = late(); drive(1, 0); sim.command({ do: 'place', x: -722, z: -427 }); expect(fines(sim.drain())).toEqual(['speeding']); });
+  });
   it('does not forget the fine when the game is closed during a stop', () => {
     const { sim, drive } = scene(); drive(4, 90); const store = new Map<string, string>(), storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
     saveCareer(storage, sim.career); const { career, status } = loadCareer(storage, []); expect(status).toBe('loaded');

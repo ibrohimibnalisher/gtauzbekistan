@@ -46,8 +46,8 @@ export class Sim {
   constructor(readonly map: CityMap, rnd: () => number = Math.random, { career, places = PLACES, at }: SimOptions = {}) {
     this.record = career ?? new Career(placeCheckpoints(map)); this.places = places; buildPlaces(map, places);
     this.car = new CarBody(carById(this.record.state.current)); this.traffic = new Traffic(map, rnd); this.patrol = new Patrol(map, this.traffic, this.record); this.place(0, 120);
-    // Closing the game during a stop ended it, but not the fine.
-    this.events.push(...this.record.settleStop(false));
+    // Closing the game during a stop ended it, but not the fines.
+    this.events.push(...this.record.settleStop());
     if (at && Math.abs(at.x) < EDGE && Math.abs(at.z) < EDGE) this.place(at.x, at.z);
   }
   /** Money, level, fines and garage. */

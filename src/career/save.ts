@@ -6,13 +6,14 @@ import { CAR_COSTS, FUELS } from './rules';
 const KEY = 'toshkent-kochalari.career';
 /** The settings. Up to version 3 they held the colours, `{ colors: { mitti: 0xf2efe6 } }`, free to change. They are only read here, never removed: a career is not stored again until something changes. */
 const SETTINGS = 'toshkent-kochalari';
-const VERSION = 4;
+const VERSION = 5;
 /** Step n turns a version n save into version n + 1. Add one, and a fixture in tests, whenever CareerState changes. */
 const MIGRATIONS: Record<number, (state: any, oldColor: OldColor) => unknown> = {
   1: (s) => ({ ...s, stop: null }),
   // Where a car was hit was not kept: most hits are frontal.
   2: (s) => ({ ...s, cars: Object.fromEntries(Object.entries<any>(s.cars).map(([id, c]) => [id, { ...c, marks: { front: c.damage, rear: 0, left: 0, right: 0 } }])) }),
   3: (s, oldColor) => ({ ...s, cars: Object.fromEntries(Object.entries<any>(s.cars).map(([id, c]) => [id, { ...c, color: oldColor(id) }])) }),
+  4: (s) => ({ ...s, stop: s.stop && { ...s.stop, refusing: false } }),
 };
 
 type OldColor = (id: string) => number;
@@ -60,6 +61,6 @@ function isCareer(s: any): s is CareerState {
   return finite(s, ['money', 'xp', 'day', 'penaltyPoints', 'nextFine', 'cleanKm', 'salaryKm'])
     && typeof s.licence === 'boolean' && (s.settledOn === null || Number.isFinite(s.settledOn))
     && Object.entries<any>(s.cars).every(([id, c]) => id in CAR_COSTS && finite(c, ['color', 'fuel', 'damage']) && finite(c.marks, ['front', 'rear', 'left', 'right']) && c.fuelKind in FUELS) && !!s.cars[s.current]
-    && (s.stop === null || (finite(s.stop, ['kmh', 'limit']) && Array.isArray(s.stop.street) && ['speeding', 'redLight'].includes(s.stop.offence)))
+    && (s.stop === null || (finite(s.stop, ['kmh', 'limit']) && Array.isArray(s.stop.street) && typeof s.stop.refusing === 'boolean' && ['speeding', 'redLight'].includes(s.stop.offence)))
     && s.fines.every((f: any) => finite(f, ['id', 'day', 'amount', 'penaltyPoints', 'kmh', 'limit']) && Array.isArray(f.street) && typeof f.offence === 'string');
 }
