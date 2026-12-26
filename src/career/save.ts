@@ -13,7 +13,7 @@ type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
  * Returns false when nothing was stored. A save this game cannot read is copied aside before it is
  * replaced, and left untouched when the copy does not fit.
  */
-export function saveCareer(storage: Storage, career: Career): boolean {
+export function saveCareer(storage: Storage, career: Pick<Career, 'state'>): boolean {
   try {
     const old = storage.getItem(KEY);
     if (old !== null && !read(old)) storage.setItem(freeKey(storage), old);
