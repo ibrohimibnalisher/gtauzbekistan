@@ -1,0 +1,141 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { Audio } from './audio';
+import { CarModel, type LightState } from './car/model';
+import { carById, type CarSpec } from './car/specs';
+import { Effects } from './effects';
+import { li, setLang, t } from './i18n';
+import { Input, type Action } from './input';
+import { Sim } from './sim';
+import { TrafficView } from './traffic-view';
+import type { Host, Settings, UI } from './ui/ui';
+import { buildCity } from './world/city';
+import type { CityMap } from './world/data';
+import { bakeLamps } from './world/light';
+import { Props, Trees } from './world/props';
+import { wrap } from './world/route';
+import { Sky } from './world/sky';
+
+type Mode = 'menu' | 'drive' | 'pause';
+const VIEWS = ['near', 'far', 'hood', 'cabin'] as const;
+const QUALITY = { eco: { shadow: 1024, max: 1, reach: 300, near: 38, bloom: false }, auto: { shadow: 2048, max: 1.5, reach: 520, near: 60, bloom: true }, ultra: { shadow: 4096, max: 2, reach: 900, near: 95, bloom: true } };
+const TRAFFIC = [0, 16, 34, 60];
+const V = THREE.Vector3;
+
+/** Draws the core, plays its sounds and passes the player's wishes to it. */
+export class Game implements Host {
+  readonly sim: Sim; readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(58, 1, 0.1, 4000); readonly sky: Sky;
+  mode: Mode = 'menu'; view: (typeof VIEWS)[number] = 'near'; private lastOutside: (typeof VIEWS)[number] = 'near';
+  private composer: EffectComposer; private bloom: UnrealBloomPass; private props!: Props; private trees!: Trees; private cars!: TrafficView; private fx!: Effects; private model!: CarModel; private models = new Map<string, CarModel>(); private beam = new THREE.SpotLight(0xffeccb, 0, 95, 0.62, 0.75, 1.6);
+  private audio = new Audio(); private input = new Input(); private running = false; private ratio = 1; private frames = 0; private spent = 0; private ceiling = 9; private hold = 0; private last = 0; private clock = 0; private orbit = 0.72; private camYaw = 0; private look = { yaw: 0, pitch: 0, idle: 0, on: false }; private shake = 0; private spin = 0; private horn = false; private lens = 58; private hudWait = 0; private pull = 1;
+  constructor(readonly map: CityMap, canvas: HTMLCanvasElement, private ui: UI, readonly settings: Settings, private save: () => void) {
+    this.sim = new Sim(map, Math.random, settings.car);
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }));
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+    this.sky = new Sky(r, this.scene, QUALITY[settings.quality].shadow); this.scene.add(this.beam, this.beam.target);
+    this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.3, 0.55, 1); this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
+  }
+  /** Builds the scene in steps, so that the progress bar can move. */
+  async build(step: (v: number) => Promise<void>) {
+    bakeLamps(this.map.raw); await step(0.45); this.scene.add(buildCity(this.map).group); await step(0.7);
+    const q = QUALITY[this.settings.quality]; this.props = new Props(this.map); this.trees = new Trees(this.map, q.reach, q.near); this.scene.add(this.props.group, this.trees.group); await step(0.82);
+    this.cars = new TrafficView(Math.max(...TRAFFIC)); this.fx = new Effects(); this.scene.add(this.cars.group, this.fx.group); this.setCar(); await step(0.92);
+    this.sim.command({ do: 'traffic', count: TRAFFIC[this.settings.traffic] }); this.quality(); this.sky.setTime(this.settings.time); this.audio.muted = !this.settings.sound; this.resize(); this.camYaw = this.sim.car.yaw;
+    this.bind(); this.frame(0); await step(1);
+  }
+  run() { this.running = true; this.last = performance.now(); const tick = (now: number) => { if (!this.running) return; requestAnimationFrame(tick); const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.frame(dt); this.adapt(dt); }; requestAnimationFrame(tick); }
+  stop() { this.running = false; }
+
+  // ── settings ──
+  change(k: keyof Settings) {
+    const s = this.settings; if (k === 'car') { this.sim.command({ do: 'car', id: s.car }); this.setCar(); } if (k === 'colors') this.model.setColor(this.color()); if (k === 'lang') setLang(s.lang); if (k === 'time') this.sky.setTime(s.time); if (k === 'traffic') this.sim.command({ do: 'traffic', count: TRAFFIC[s.traffic] }); if (k === 'quality') this.quality(); if (k === 'sound') { if (s.sound && this.mode === 'drive') this.audio.start(this.sim.car.spec); this.audio.mute(!s.sound); } this.save();
+  }
+  private color() { const spec = carById(this.settings.car); return this.settings.colors[spec.id] ?? spec.colors[0]; }
+  private setCar() {
+    const spec = carById(this.settings.car); if (this.model) this.scene.remove(this.model.group); let m = this.models.get(spec.id); if (!m) { this.settings.colors[spec.id] ??= spec.colors[0]; m = new CarModel(spec, this.color()); m.group.rotation.order = 'YZX'; this.models.set(spec.id, m); }
+    m.setColor(this.color()); this.model = m; this.scene.add(m.group);
+  }
+  private quality() {
+    const q = QUALITY[this.settings.quality], s = this.sky.sun.shadow; this.ratio = Math.min(devicePixelRatio, q.max); this.ceiling = 9; if (s.mapSize.x !== q.shadow) { s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; }
+    this.trees.reach = q.reach; this.trees.nearR = q.near; this.trees.refresh(); this.bloom.enabled = q.bloom; this.resize();
+  }
+  private resize() { const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(this.ratio); this.composer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  /** In "auto", trades sharpness for a steady frame rate. */
+  private adapt(dt: number) {
+    if (this.settings.quality !== 'auto' || document.hidden) return; this.frames++; this.spent += dt; this.hold -= dt; if (this.spent < 1.2) return; const ms = (this.spent / this.frames) * 1000; this.frames = this.spent = 0;
+    const max = Math.min(devicePixelRatio, QUALITY.auto.max); if (ms > 21 && this.ratio > 0.55) { this.ceiling = this.ratio; this.ratio = Math.max(0.55, this.ratio * 0.84); this.hold = 25; this.resize(); } else if (ms < 17.6 && this.ratio < max && (this.hold <= 0 || this.ratio * 1.12 < this.ceiling)) { this.ratio = Math.min(max, this.ratio * 1.12); this.resize(); }
+  }
+
+  // ── what the menus may ask for ──
+  start() { this.mode = 'drive'; this.audio.start(this.sim.car.spec); this.audio.mute(!this.settings.sound); if (this.sky.night > 0.25) this.sim.lamps.on = true; this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); }
+  resume() { this.ui.closeDialog(); this.mode = 'drive'; this.input.clear(); this.last = performance.now(); }
+  mapClosed() { if (this.mode === 'pause') this.resume(); }
+  toMenu() { this.mode = 'menu'; const c = this.sim.car; c.u = c.v = c.r = 0; this.ui.menu(true); }
+  route(x: number, z: number) { this.sim.command({ do: 'route', x, z }); return !this.sim.drain().some((e) => e.type === 'noRoute'); }
+  clearRoute() { this.sim.command({ do: 'clearRoute' }); }
+  teleport(x: number, z: number) { this.sim.command({ do: 'place', x, z }); this.camYaw = this.sim.car.yaw; this.trees.refresh(); }
+  me() { return this.sim.car; }
+  currentRoute() { return this.sim.route; }
+  startPlace() { const c = this.sim.car, n = this.map.nearest(c.x, c.z, 80, (e) => e.name >= 0 && e.cls < 6); return n ? this.map.raw.names[n.edge.name][li()] : t('point'); }
+  act(a: Action) {
+    if (a === 'pause') { if (this.ui.dialogOpen) { if (this.mode === 'menu') this.ui.closeDialog(); else this.resume(); } else if (this.mode === 'drive') { this.mode = 'pause'; this.ui.pause(); } return; }
+    if (a === 'map' && this.ui.dialogOpen && this.mode === 'pause') { this.resume(); return; }
+    if (this.mode !== 'drive') return;
+    if (a === 'map') { this.mode = 'pause'; this.ui.map(); } else if (a === 'camera') { this.view = VIEWS[(VIEWS.indexOf(this.view) + 1) % VIEWS.length]; } else if (a === 'cabin') { if (this.view === 'cabin') this.view = this.lastOutside; else { this.lastOutside = this.view; this.view = 'cabin'; } }
+    else { this.sim.command({ do: a }); if (a === 'reset') this.camYaw = this.sim.car.yaw; }
+  }
+  private bind() {
+    this.input.on = (a) => this.act(a); addEventListener('resize', () => this.resize()); document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'drive') this.act('pause'); });
+    const cv = this.renderer.domElement; let id = -1; cv.addEventListener('pointerdown', (e) => { id = e.pointerId; cv.setPointerCapture(id); this.look.on = true; }); const up = () => { id = -1; this.look.on = false; this.look.idle = 0; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; if (this.mode === 'menu') { this.orbit -= e.movementX * 0.006; this.look.idle = -4; } else { this.look.yaw = wrap(this.look.yaw - e.movementX * 0.005 * (this.view === 'cabin' ? -1 : 1)); this.look.pitch = THREE.MathUtils.clamp(this.look.pitch + e.movementY * 0.003, -0.5, 0.7); } });
+  }
+
+  // ── one frame ──
+  frame(dt: number) {
+    const sim = this.sim; this.clock += dt; let lookX = 0, back = false;
+    if (this.mode === 'drive') {
+      const i = this.input.read(); this.horn = i.horn; lookX = i.lookX; back = i.back; sim.step(dt, i);
+      for (const e of sim.drain()) { if (e.type === 'crash') { this.audio.crash(e.speed); this.shake = Math.min(1, this.shake + e.speed * 0.05); this.fx.puff(sim.car.x, 0.5, sim.car.z, Math.min(10, e.speed)); } else if (e.type === 'arrived') { this.audio.chime(); this.ui.toast(t('arrived')); } else if (e.type === 'rerouted') this.ui.toast(t('rerouted')); else if (e.type === 'backOnRoad') this.ui.toast(t('back')); }
+    } else { this.input.read(); this.horn = false; if (this.mode === 'menu') sim.time += dt; }
+    const c = sim.car, [vx, vz] = c.worldVelocity(), x = c.x + vx * c.pending, z = c.z + vz * c.pending, yaw = c.yaw + c.r * c.pending;
+    this.drawCar(x, z, yaw, this.mode === 'drive' ? dt : 0); this.place(x, z, yaw, dt, lookX, back);
+    const dir = this.camera.getWorldDirection(new V()), f = new V(x, 0, z).addScaledVector(new V(dir.x, 0, dir.z).normalize(), this.view === 'cabin' || this.view === 'hood' ? 45 : 32);
+    this.sky.update(dt, this.mode === 'menu' ? new V(x, 0, z) : f); this.renderer.toneMappingExposure = 0.92 + this.sky.night * 0.35; this.bloom.strength = 0.1 + this.sky.night * 0.3;
+    this.props.update(sim.time); this.trees.update(this.camera.position, dir); this.cars.update(sim.traffic.cars); this.fx.update(dt, sim, this.mode === 'drive');
+    const blink = this.blink(), k = sim.controls, inside = this.view === 'cabin'; this.audio.frame({ rpm: c.rpm, throttle: c.gear < 0 ? k.brake : k.throttle, speed: Math.hypot(c.u, c.v), slip: c.slip, horn: this.horn, blink: blink.any, nitro: c.nitroOn, inside, idle: this.mode !== 'drive' });
+    if (this.mode !== 'menu' && (this.hudWait -= dt) <= 0) { this.hudWait = 1 / 40; const l = sim.lamps; this.ui.frame({ x, z, yaw, kmh: Math.hypot(c.u, c.v) * 3.6, rpm: c.rpm, redline: c.spec.redline, gear: this.gear(), nitro: c.nitro, limit: sim.limit, street: sim.street >= 0 ? this.map.raw.names[sim.street][li()] : '', route: sim.route, at: sim.at, turn: sim.turn, tells: { left: blink.left, right: blink.right, hazard: l.hazard && blink.phase, lights: l.on, high: l.high }, cruise: sim.cruise, cars: sim.traffic.cars }); }
+    this.composer.render(dt);
+  }
+  private gear() { const c = this.sim.car; return c.gear < 0 ? 'R' : c.kmh < 0.5 && !this.sim.controls.throttle ? 'N' : String(c.gear); }
+  private blink() { const l = this.sim.lamps, phase = this.sim.time % 0.72 < 0.4; return { phase, left: phase && (l.left || l.hazard), right: phase && (l.right || l.hazard), any: this.mode === 'drive' && (l.left || l.right || l.hazard) }; }
+  private drawCar(x: number, z: number, yaw: number, dt: number) {
+    const m = this.model, c = this.sim.car, s = c.spec, g = this.sim.ground, n = this.sky.night, b = this.blink(), k = this.sim.controls, l = this.sim.lamps, menu = this.mode === 'menu', on = l.on || (menu && n > 0.25);
+    m.group.position.set(x, (g[0] + g[1] + g[2] + g[3]) / 4, z); m.group.rotation.set(-(g[1] + g[3] - g[0] - g[2]) / 2 / s.track, -yaw, (g[0] + g[1] - g[2] - g[3]) / 2 / s.wheelbase);
+    const soft = s.id === 'malibor' ? 0.8 : 1; m.body.rotation.set(-c.ay * 0.0095 * soft, 0, c.ax * 0.006 * soft); m.body.position.y = Math.sin(this.clock * 42) * 0.0006;
+    this.spin -= (c.u * dt) / s.wheelRadius; m.spinners.forEach((o) => (o.rotation.z = this.spin)); m.wheels[0].rotation.y = m.wheels[1].rotation.y = menu ? -0.42 : -c.steer; m.steering.rotation.z = -c.steer * 7;
+    const st: LightState = { low: on, high: l.high, brake: c.gear < 0 ? k.throttle > 0 : k.brake > 0 && !menu, reverse: c.gear < 0, left: b.left, right: b.right }; m.lights(st, n); m.gauges(c.kmh, menu ? 0 : c.rpm, this.gear(), 0.8, st, n > 0.3 || l.on); const inside = this.view === 'cabin' && !menu; m.cabinView(inside);
+    const cs = Math.cos(yaw), sn = Math.sin(yaw), nose = s.length / 2 - 0.1; this.beam.position.set(x + cs * nose, 0.75, z + sn * nose); this.beam.target.position.set(x + cs * (nose + 20), l.high ? 0.1 : -0.9, z + sn * (nose + 20)); this.beam.intensity = on ? (l.high ? 1300 : 480) * (0.1 + n * 0.9) * (menu ? 0.45 : 1) : 0;
+  }
+  private place(x: number, z: number, yaw: number, dt: number, lookX: number, back: boolean) {
+    const cam = this.camera, c = this.sim.car, s = c.spec, m = this.model, up = this.sim.ground.reduce((a, b) => a + b) / 4; let lens = 58;
+    if (this.mode === 'menu') {
+      if (this.look.idle < 0) this.look.idle += dt; else this.orbit += dt * 0.05; const w = innerWidth, a = yaw + this.orbit, wide = w > 900, d = wide ? 6.4 : 8.2; cam.position.set(x + Math.cos(a) * d, 1.55, z + Math.sin(a) * d); const f = this.map.sight(x, z, cam.position.x, cam.position.z); if (f < 1) cam.position.set(x + Math.cos(a) * d * f * 0.92, 1.55, z + Math.sin(a) * d * f * 0.92); cam.lookAt(x, 0.75, z);
+      cam.setViewOffset(w, innerHeight, wide ? 190 : 0, wide ? 10 : 130, w, innerHeight); lens = 42; this.zoom(lens, 0); return;
+    }
+    const L = this.look; if (!L.on) { L.idle += dt; if (L.idle > 0.9 && (c.kmh > 6 || this.view === 'cabin')) { const k = Math.exp(-dt * 3.5); L.yaw *= k; L.pitch *= k; } } const turn = back ? Math.PI : L.yaw + lookX * 1.9 * (this.view === 'cabin' ? 1 : -1);
+    this.shake = Math.max(0, this.shake - dt * 2.6); const j = this.shake ** 2 * 0.22, jx = Math.sin(this.clock * 71) * j, jy = Math.sin(this.clock * 93 + 1) * j;
+    if (this.view === 'cabin' || this.view === 'hood') {
+      m.group.updateMatrixWorld(true); const inside = this.view === 'cabin', p = inside ? m.eye.clone() : new V(s.wheelbase * 0.2, s.height * 0.86, 0); if (inside) p.y += 0.035; const eye = p.clone(); if (back && inside) eye.z += 0.12; m.body.localToWorld(eye); const a = turn + (inside && !back ? THREE.MathUtils.clamp(c.steer * 0.5, -0.16, 0.16) : 0), pitch = -L.pitch - (inside ? -0.02 : 0.05), t3 = p.clone().add(new V(Math.cos(a) * Math.cos(pitch), Math.sin(pitch), Math.sin(a) * Math.cos(pitch)).multiplyScalar(10)); m.body.localToWorld(t3); cam.position.copy(eye).add(new V(jx, jy, 0)); cam.lookAt(t3); this.zoom(inside ? 66 : 62, dt); this.camYaw = yaw; return;
+    }
+    // The chase camera follows the direction of travel, a little late.
+    const sp = Math.hypot(c.u, c.v), heading = sp > 3 && c.u > 0 ? yaw + THREE.MathUtils.clamp(Math.atan2(c.v, Math.max(2, c.u)), -0.6, 0.6) * 0.6 : yaw; this.camYaw = wrap(this.camYaw + wrap(heading - this.camYaw) * (1 - Math.exp(-dt * (sp > 1 ? 5.2 : 3))));
+    const far = this.view === 'far', d = (far ? 9.2 : 5.9) + (s.length - 4) * 0.55 + sp * 0.018 + (c.nitroOn ? 0.5 : 0), h = (far ? 3.3 : 1.85) + s.height * 0.12, a = this.camYaw + turn, pt = THREE.MathUtils.clamp(0.02 + L.pitch, -0.25, 0.8), dx = -Math.cos(a) * d * Math.cos(pt), dz = -Math.sin(a) * d * Math.cos(pt), see = this.map.sight(x, z, x + dx * 1.06, z + dz * 1.06), want = see < 1 ? Math.max(0.25, see * 0.93) : 1; this.pull = want < this.pull ? want : this.pull + (want - this.pull) * Math.min(1, dt * 3);
+    cam.position.set(x + dx * this.pull + jx, Math.max(0.5, up + h + Math.sin(pt) * d), z + dz * this.pull + jy); cam.lookAt(x + Math.cos(a) * 2.2, up + s.height * 0.72 + jy, z + Math.sin(a) * 2.2); lens = 57 + Math.min(16, sp * 0.24) + (c.nitroOn ? 6 : 0); this.zoom(lens, dt);
+  }
+  private zoom(v: number, dt: number) { this.lens += (v - this.lens) * (dt ? Math.min(1, dt * 4) : 1); if (Math.abs(this.camera.fov - this.lens) > 0.01) { this.camera.fov = this.lens; this.camera.updateProjectionMatrix(); } }
+  spec(): CarSpec { return this.sim.car.spec; }
+}

@@ -1,0 +1,99 @@
+import { CarBody, type Controls } from './car/physics';
+import { carById, type CarSpec } from './car/specs';
+import { Traffic } from './traffic';
+import { along, laneOffset, SERVICE, Surf, type CityMap } from './world/data';
+import { findRoute, progress, wrap, type Route } from './world/route';
+
+/**
+ * The game core. It runs without a screen: controls, commands and elapsed time go in,
+ * state and events come out. Graphics, sound and menus only read it.
+ */
+export type SimCommand =
+  | { do: 'car'; id: CarSpec['id'] }
+  | { do: 'place'; x: number; z: number }
+  | { do: 'route'; x: number; z: number }
+  | { do: 'traffic'; count: number }
+  | { do: 'clearRoute' | 'left' | 'right' | 'hazard' | 'lights' | 'high' | 'cruise' | 'reset' };
+export type SimEvent = { type: 'crash'; speed: number } | { type: 'arrived' | 'rerouted' | 'noRoute' | 'backOnRoad' };
+export interface Lamps { on: boolean; high: boolean; left: boolean; right: boolean; hazard: boolean }
+
+const GRIP: Record<Surf, number> = { [Surf.Yard]: 0.8, [Surf.Road]: 1, [Surf.Walk]: 0.95, [Surf.Park]: 0.62, [Surf.Water]: 0.45, [Surf.Pitch]: 0.8 };
+const HEIGHT: Record<Surf, number> = { [Surf.Yard]: 0.1, [Surf.Road]: 0, [Surf.Walk]: 0.14, [Surf.Park]: 0.11, [Surf.Water]: -0.02, [Surf.Pitch]: 0.12 };
+const EDGE = 1385;
+
+export class Sim {
+  car: CarBody; readonly traffic: Traffic; time = 0;
+  route: Route | null = null;
+  /** Distance covered along the route, and the next turn. */
+  at = 0; turn: { dist: number; angle: number } | null = null;
+  readonly lamps: Lamps = { on: false, high: false, left: false, right: false, hazard: false };
+  cruise: number | null = null; street = -1; limit = 0; controls: Controls = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false };
+  /** Ground height under each wheel: front left, front right, rear left, rear right. */
+  readonly ground = [0, 0, 0, 0];
+  private events: SimEvent[] = []; private slow = 0; private off = 0; private turned = 0; private crashWait = 0;
+  constructor(readonly map: CityMap, rnd: () => number = Math.random, car: CarSpec['id'] = 'naqsh') { this.car = new CarBody(carById(car)); this.traffic = new Traffic(map, rnd); this.place(0, 120); }
+
+  command(c: SimCommand) {
+    const l = this.lamps;
+    switch (c.do) {
+      case 'car': { const o = this.car; this.car = new CarBody(carById(c.id)); this.car.place(o.x, o.z, o.yaw); this.cruise = null; break; }
+      case 'place': this.place(c.x, c.z); this.route = null; this.traffic.reset(); break;
+      case 'route': { const r = findRoute(this.map, this.car.x, this.car.z, this.car.yaw, c.x, c.z); if (r) { this.route = r; this.off = 0; this.navigate(); } else this.events.push({ type: 'noRoute' }); break; }
+      case 'traffic': this.traffic.target = c.count; this.traffic.enabled = c.count > 0; if (this.traffic.cars.length > c.count) this.traffic.cars.length = c.count; break;
+      case 'clearRoute': this.route = null; this.turn = null; break;
+      case 'left': l.left = !l.left; l.right = false; this.turned = 0; break;
+      case 'right': l.right = !l.right; l.left = false; this.turned = 0; break;
+      case 'hazard': l.hazard = !l.hazard; break;
+      case 'lights': l.on = !l.on; if (!l.on) l.high = false; break;
+      case 'high': l.high = !l.high; if (l.high) l.on = true; break;
+      case 'cruise': this.cruise = this.cruise === null && this.car.gear > 0 && this.car.kmh > 15 ? Math.round(this.car.kmh) : null; break;
+      case 'reset': this.place(this.car.x, this.car.z); this.events.push({ type: 'backOnRoad' }); break;
+    }
+  }
+  /** Everything that happened since the last call. */
+  drain(): SimEvent[] { const e = this.events; this.events = []; return e; }
+
+  /** Puts the car on the nearest street, in the right-hand lane, facing along it. */
+  private place(x: number, z: number) {
+    const n = this.map.nearest(x, z, 250, (e) => e.cls < 6 && e.len > 14) ?? this.map.nearest(x, z, 900, (e) => e.cls !== SERVICE); if (!n) return;
+    const both = this.map.arcs.filter((a) => a.edge.id === n.edge.id), arc = both.sort((a, b) => Math.abs(wrap(along(a, 1).h - this.car.yaw)) - Math.abs(wrap(along(b, 1).h - this.car.yaw)))[0];
+    const s = arc.dir ? n.edge.len - n.s : n.s, m = Math.min(6, n.edge.len / 2), p = along(arc, Math.max(m, Math.min(n.edge.len - m, s)), laneOffset(arc, 0));
+    this.car.place(p.x, p.z, p.h); this.cruise = null;
+    for (let i = this.traffic.cars.length - 1; i >= 0; i--) if (Math.hypot(this.traffic.cars[i].x - p.x, this.traffic.cars[i].z - p.z) < 14) this.traffic.cars.splice(i, 1);
+  }
+
+  step(dt: number, input: Controls) {
+    dt = Math.min(dt, 0.1); this.time += dt; const c = this.car, k = { ...input };
+    if (this.cruise !== null) { if (k.brake > 0 || k.handbrake || c.gear < 0) this.cruise = null; else if (!k.throttle) k.throttle = Math.max(0, Math.min(1, (this.cruise + 1.5 - c.kmh) * 0.25)); }
+    this.controls = k;
+    // Short steps, so that a fast car cannot pass through a wall between two checks.
+    const n = Math.max(1, Math.ceil(dt * 90)), h = dt / n;
+    for (let i = 0; i < n; i++) { c.update(h, k, GRIP[this.map.surface(c.x, c.z)]); this.walls(); }
+    this.traffic.update(dt, this.time, c); this.crash(this.traffic.collide(c)); this.crashWait -= dt;
+    this.wheels(dt);
+    // Indicators cancel themselves once the turn is over.
+    const l = this.lamps; if (l.left || l.right) { const w = l.right ? c.r : -c.r; if (w > 0.12) this.turned += w * dt; else if (this.turned > 0.5 && Math.abs(c.steer) < 0.05) { l.left = l.right = false; this.turned = 0; } }
+    if ((this.slow -= dt) <= 0) { this.slow = 0.2; const e = this.map.nearest(c.x, c.z, 30, (q) => q.cls !== SERVICE); this.street = e && e.edge.name >= 0 ? e.edge.name : this.street; this.limit = e && e.d < e.edge.width / 2 + 3 ? e.edge.speed : 0; this.navigate(); }
+  }
+  private crash(speed: number) { if (speed > 1 && this.crashWait <= 0) { this.events.push({ type: 'crash', speed }); this.crashWait = 0.25; if (speed > 3) this.cruise = null; } }
+  private walls() {
+    const c = this.car, R = c.spec.width * 0.46, half = c.spec.length / 2 - R; let hard = 0;
+    for (const q of [half, 0, -half]) {
+      const x = c.x + Math.cos(c.yaw) * q, z = c.z + Math.sin(c.yaw) * q;
+      for (const w of this.map.contacts(x, z, R)) hard = Math.max(hard, c.collide(w.x, w.z, w.nx, w.nz, w.depth));
+      if (Math.abs(x) > EDGE) hard = Math.max(hard, c.collide(x, z, -Math.sign(x), 0, Math.abs(x) - EDGE));
+      if (Math.abs(z) > EDGE) hard = Math.max(hard, c.collide(x, z, 0, -Math.sign(z), Math.abs(z) - EDGE));
+    }
+    this.crash(hard);
+  }
+  private wheels(dt: number) {
+    const c = this.car, s = c.spec, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), k = Math.min(1, dt * (6 + Math.abs(c.u) * 2)); let i = 0;
+    for (const f of [1, -1]) for (const r of [-1, 1]) { const x = (f * s.wheelbase) / 2, y = (r * s.track) / 2, g = HEIGHT[this.map.surface(c.x + cs * x - sn * y, c.z + sn * x + cs * y)]; this.ground[i] += (g - this.ground[i]) * k; i++; }
+  }
+  private navigate() {
+    const r = this.route, c = this.car; if (!r) return; const p = progress(r, c.x, c.z); this.at = p.s; this.turn = p.turn;
+    if (r.len - p.s < 14 && p.d < 25) { this.route = null; this.turn = null; this.events.push({ type: 'arrived' }); return; }
+    this.off = p.d > 24 ? this.off + 0.2 : 0;
+    if (this.off > 1.5) { this.off = 0; const n = findRoute(this.map, c.x, c.z, c.yaw, r.tx, r.tz); if (n) { this.route = n; this.events.push({ type: 'rerouted' }); } }
+  }
+}
