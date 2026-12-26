@@ -75,6 +75,23 @@ describe('patrol', () => {
     const p = along(avenue, 200), radar: Checkpoint = { id: 'r', kind: 'radar', x: p.x, z: p.z, heading: p.h, halfWidth: 6, limit: 60, street: ['A', 'B', 'C'], post: p };
     const { drive } = scene({ career: new Career([radar]) }), ev = drive(8, 90); expect(types(ev)).toContain('patrolSignal'); expect([...fines(ev), ...fines(drive(16, 0))]).toEqual(['speeding']);
   });
+  describe('and radars on the way', () => {
+    const radars = (...at: number[]) => new Career(at.map((s): Checkpoint => { const p = along(avenue, s); return { id: `r${s}`, kind: 'radar', x: p.x, z: p.z, heading: p.h, halfWidth: 8, limit: 60, street: ['A', 'B', 'C'], post: p }; }));
+    const amounts = (ev: SimEvent[]) => ev.flatMap((e) => (e.type === 'fined' && e.fine.offence === 'speeding' ? [e.fine.amount] : []));
+    it('a signal for a little speeding does not pay for a lot of it', () => {
+      const { sim, drive } = scene({ career: radars(250, 350) }), ev = drive(4, 67); expect(types(ev)).toContain('patrolSignal');
+      expect(amounts(drive(6, 140))).toEqual([8000, 8000]); expect(sim.patrol.stop).not.toBeNull(); expect(amounts(drive(18, 0))).toEqual([1000]);
+    });
+    it('once the stop is over, a radar fines whoever still speeds', () => {
+      const { sim, drive } = scene({ career: radars(780) }); drive(4, 90); drive(24, 90); expect(sim.patrol.stop).toBeNull();
+      expect(sim.career.state.fines.map((f) => f.offence)).toEqual(['speeding', 'ignoredStop']); expect(amounts(drive(8, 90))).toEqual([3000]);
+    });
+    it('a stop for a red light does not forgive speeding, during it or after', () => {
+      const career = radars(200, 780), { sim, patrol, drive } = scene({ career }); drive(0.1, 50);
+      career.signalStop({ offence: 'redLight', kmh: 50, limit: 60, street: ['A', 'B', 'C'] }); sim.patrol.stop = { ...career.state.stop!, car: patrol, phase: 'signal', left: 1 }; patrol.chase = true;
+      expect(amounts(drive(31, 90))).toEqual([3000, 3000]); expect(sim.patrol.stop).toBeNull();
+    });
+  });
   it('writes the fine at once, without the extra one, when the player jumps elsewhere on the map', () => {
     const { sim, drive } = scene(); drive(4, 90); sim.command({ do: 'place', x: -722, z: -427 });
     expect(fines(sim.drain())).toEqual(['speeding']); expect(sim.patrol.stop).toBeNull(); expect(sim.career.state.stop).toBeNull();

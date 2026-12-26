@@ -28,8 +28,6 @@ export class Patrol {
   private redCited = 0; private rest = 0;
   private driven = { seconds: 0, metres: 0 }; private still = 0; private written = 0;
   constructor(private map: CityMap, private traffic: Traffic, private career: Career) { this.lines = new LineWatch(stopLines(map)); }
-  /** A patrol already deals with the speeding going on now. */
-  get hasSpeeding() { return this.flagged; }
 
   /** `booked` is what the cameras and radars reported in the same step. */
   update(dt: number, me: Driver, signal: ReadSignal, booked: readonly CareerEvent[]): (PatrolEvent | CareerEvent)[] {
@@ -89,9 +87,9 @@ export class Patrol {
     return stop.left > 0 ? [] : this.end(true);
   }
   private end(ignored: boolean): CareerEvent[] {
-    this.stop!.car.chase = false; this.stop = null; this.rest = PATROL.pause;
-    // Whoever is still speeding as the chase ends has paid for this speeding.
-    this.flagged = this.over > 0;
+    const { car, offence } = this.stop!; car.chase = false; this.stop = null; this.rest = PATROL.pause;
+    // No patrol stops the player again for speeding that goes on after the stop for it.
+    this.flagged = offence === 'speeding' && this.over > 0;
     return this.career.settleStop(ignored);
   }
 }

@@ -87,13 +87,12 @@ export class Career {
   /** Share of the tyres' grip that the car's condition leaves. */
   get grip(): number { return 1 - DAMAGE_GRIP_LOSS * this.driven.damage; }
 
-  /** `patrolHasIt`: a patrol deals with the speeding going on now, so no checkpoint fines it again. */
-  advance(elapsed: Elapsed, motion: Motion, signal: ReadSignal, patrolHasIt = false): CareerEvent[] {
+  advance(elapsed: Elapsed, motion: Motion, signal: ReadSignal): CareerEvent[] {
     const events: CareerEvent[] = [];
     const km = (motion.kmh / 3600) * elapsed.seconds;
     this.clock += elapsed.seconds;
     this.wear(km, motion, events);
-    this.passCheckpoints(elapsed, motion, signal, patrolHasIt, events);
+    this.passCheckpoints(elapsed, motion, signal, events);
     this.reward(km, motion.impact, events);
     this.passTime(elapsed.days, events);
     return events;
@@ -265,12 +264,14 @@ export class Career {
       d.licence = true; d.penaltyPoints = 0; d.settledOn = null; events.push({ type: 'licenceReturned' });
     }
   }
-  private passCheckpoints(elapsed: Elapsed, m: Motion, signal: ReadSignal, patrolHasIt: boolean, events: CareerEvent[]) {
-    const before = this.data.penaltyPoints;
+  private passCheckpoints(elapsed: Elapsed, m: Motion, signal: ReadSignal, events: CareerEvent[]) {
+    const before = this.data.penaltyPoints, { stop } = this.data;
+    // While a patrol stops the player for speeding, no checkpoint fines the same again; faster driving is a new offence.
+    const cited = stop?.offence === 'speeding' ? stop.kmh - stop.limit : 0, covered = speedingRow(cited)?.over ?? 0;
     for (const { line, did } of this.watch.step(elapsed.seconds, m, signal, (c) => this.clock < (this.noFineUntil.get(c.id) ?? 0))) {
       const speeding = speedingRow(m.kmh - line.limit);
       if (did === 'ranRed') this.fineAt(line, 'redLight', RED_LIGHT, m, events);
-      else if (speeding && !patrolHasIt) this.fineAt(line, 'speeding', speeding, m, events);
+      else if (speeding && speeding.over > covered) this.fineAt(line, 'speeding', speeding, m, events);
     }
     if (this.data.penaltyPoints > before) this.checkLicence(events);
   }

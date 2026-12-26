@@ -114,7 +114,7 @@ export class Sim {
   private live(dt: number) {
     const c = this.car, kmh = Math.hypot(c.u, c.v) * 3.6, half = c.spec.length / 2, nose = { x: c.x + Math.cos(c.yaw) * half, z: c.z + Math.sin(c.yaw) * half };
     const light = (group: number, phase: number) => signalColor(group, phase, this.time);
-    const booked = this.record.advance({ seconds: dt, days: dt / DAY_SECONDS }, { x: c.x, z: c.z, nose, kmh, impact: this.hit?.jolt ?? 0, side: this.hit?.side, effort: { throttle: c.gear < 0 ? this.controls.brake : this.controls.throttle, nitro: c.nitroOn } }, light, this.patrol.hasSpeeding);
+    const booked = this.record.advance({ seconds: dt, days: dt / DAY_SECONDS }, { x: c.x, z: c.z, nose, kmh, impact: this.hit?.jolt ?? 0, side: this.hit?.side, effort: { throttle: c.gear < 0 ? this.controls.brake : this.controls.throttle, nitro: c.nitroOn } }, light);
     this.events.push(...booked, ...this.patrol.update(dt, { x: c.x, z: c.z, yaw: c.yaw, nose, kmh, limit: this.limit, street: this.map.raw.names[this.street] ?? ['', '', ''] }, light, booked));
     const near = placeNear(this.places, this.near, c.x, c.z, kmh); if (near === this.near) return;
     if (this.near) this.events.push({ type: 'placeLeft', place: this.near });
