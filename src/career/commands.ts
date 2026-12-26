@@ -3,7 +3,7 @@ import type { PlaceKind } from '../places';
 import type { CarId, FuelKind } from './rules';
 
 /** What the player may ask of the career. Fuel, repairs, buying and paint join here. */
-export type CareerCommand = { do: 'take' | 'buy'; id: CarId } | { do: 'payFine'; id: number } | { do: 'payFines' } | { do: 'refuel'; kind: FuelKind } | { do: 'repair' };
+export type CareerCommand = { do: 'take'; id: CarId } | { do: 'buy'; id: CarId } | { do: 'payFine'; id: number } | { do: 'payFines' } | { do: 'refuel'; kind: FuelKind } | { do: 'repair' };
 
 const RUN: { [K in CareerCommand['do']]: (career: Career, c: Extract<CareerCommand, { do: K }>) => Result } = {
   take: (career, c) => career.takeCar(c.id),

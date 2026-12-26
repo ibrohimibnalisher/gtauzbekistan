@@ -15,7 +15,7 @@ export const levelShare = (c: CareerView) => { const { xp, from, next } = c.leve
 
 /** What a level brings: the cars it opens, or else the next car to look forward to. */
 export function levelBrings(level: number, opens: CarId[]): string | undefined {
-  if (opens.length) return opens.map((id) => fill('carOpens', { car: carById(id).name, sum: sum(CAR_COSTS[id].price) })).join('\n');
+  if (opens.length) return [...opens.map((id) => fill('carOpens', { car: carById(id).name, sum: sum(CAR_COSTS[id].price) })), t('wayToShowroom')].join('\n');
   const next = BY_LEVEL.find((id) => CAR_COSTS[id].level > level);
   return next && fill('nextCar', { car: carById(next).name, n: CAR_COSTS[next].level });
 }
@@ -27,7 +27,7 @@ function levelPart(c: CareerView) {
   const { xp, next } = c.levelProgress;
   return h('section', {}, h('h3', {}, `${t('level')}: ${c.level}`), meter(levelShare(c)),
     h('p', {}, `${t('experience')}: ${next === null ? xp : `${xp} / ${next}`}`), h('p', {}, next === null ? t('topLevel') : fill('xpToNext', { n: c.level + 1, km: km(Math.ceil((next - xp) / CLEAN_KM.xp)) })),
-    h('h3', { class: 'cars' }, t('carsByLevel')), h('ul', {}, ...BY_LEVEL.map((id) => { const { level, price } = CAR_COSTS[id], own = c.owns(id), open = c.level >= level; return h('li', { class: open ? 'open' : '' }, h('div', {}, h('b', {}, carById(id).name), h('span', {}, fill('atLevel', { n: level, sum: sum(price) }))), h('em', {}, own ? t('yours') : open ? t('open') : t('locked'))); })));
+    h('h3', { class: 'cars' }, t('carsByLevel')), h('ul', {}, ...BY_LEVEL.map((id) => { const { level, price } = CAR_COSTS[id], own = c.owns(id), open = c.level >= level; return h('li', { class: open ? 'open' : '' }, h('div', {}, h('b', {}, carById(id).name), h('span', {}, fill('atLevel', { n: level, sum: sum(price) }))), h('em', {}, own ? t('yours') : open ? t('open') : t('locked'))); })), h('p', { class: 'note' }, t('whereSold')));
 }
 function salaryPart(c: CareerView) {
   const { km: driven, enoughKm, licence, daysLeft } = c.salary, away = licence === 'away';

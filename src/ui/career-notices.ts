@@ -17,7 +17,7 @@ const NOTICES: { [K in CareerEvent['type']]: (e: Extract<CareerEvent, { type: K 
   cleanKm: (e) => e.first ? { title: `+${sum(e.money)}`, text: t('firstClean'), tone: 'good', seconds: 10 } : null,
   salary: (e) => ({ title: `+${sum(e.money)}`, text: t('salary'), tone: 'good', seconds: 5 }),
   noSalary: (e) => ({ title: t('noSalary'), text: e.reason === 'licence' ? t('noSalaryLicence') : fill('noSalaryDistance', { km: `${SALARY.minKm} ${t('km')}` }), seconds: 7 }),
-  levelUp: (e) => ({ title: `${t('levelUp')}: ${e.level}`, text: levelBrings(e.level, e.opens), tone: 'level', seconds: 7 }),
+  levelUp: (e) => ({ title: `${t('levelUp')}: ${e.level}`, text: levelBrings(e.level, e.opens), tone: 'level', seconds: e.opens.length ? 11 : 7 }),
   lowFuel: () => ({ title: t('lowFuel'), text: fill('lowFuelMore', { km: `${LOW_FUEL_KM} ${t('km')}` }), tone: 'bad', seconds: 9 }),
   badlyDamaged: () => ({ title: t('badlyDamaged'), text: t('badlyDamagedMore'), tone: 'bad', seconds: 11 }),
   outOfFuel: () => ({ title: t('outOfFuel'), text: t('emptyMore'), tone: 'bad', seconds: 11 }),

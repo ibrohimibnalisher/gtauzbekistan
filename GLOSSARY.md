@@ -70,6 +70,10 @@ _Avoid_: zapravka, AYOQSH
 Mashina pul evaziga ta'mirlanadigan joy. Ta'mir faqat shu yerda to'xtaganda qilinadi. "Sozgar" nomi o'zimizniki.
 _Avoid_: servis, avtoservis
 
+**Avtosalon**:
+Mashinalar solishtiriladigan, sotib olinadigan va almashtiriladigan joy. Bosh menyudan ham, shahardagi salon yonida to'xtaganda ham ochiladi. "Jilov" nomi o'zimizniki.
+_Avoid_: garaj, do'kon
+
 **Holat**:
 Mashinaning butunligi, foizda: 100% butun. Shikast oshgani sari kamayadi, quvvat va yo'lni tutish ham shunga qarab pasayadi.
 _Avoid_: jon, HP

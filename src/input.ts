@@ -1,6 +1,6 @@
 import type { Controls } from './car/physics';
-export type Action = 'camera' | 'cabin' | 'map' | 'left' | 'right' | 'hazard' | 'lights' | 'high' | 'reset' | 'cruise' | 'pause' | 'station' | 'workshop';
-const KEYS: Record<string, Action> = { KeyC: 'camera', KeyV: 'cabin', KeyM: 'map', KeyZ: 'left', KeyB: 'right', KeyX: 'hazard', KeyL: 'lights', KeyF: 'high', KeyR: 'reset', KeyI: 'cruise', KeyG: 'station', KeyT: 'workshop', Escape: 'pause' };
+export type Action = 'camera' | 'cabin' | 'map' | 'left' | 'right' | 'hazard' | 'lights' | 'high' | 'reset' | 'cruise' | 'pause' | 'station' | 'workshop' | 'showroom';
+const KEYS: Record<string, Action> = { KeyC: 'camera', KeyV: 'cabin', KeyM: 'map', KeyZ: 'left', KeyB: 'right', KeyX: 'hazard', KeyL: 'lights', KeyF: 'high', KeyR: 'reset', KeyI: 'cruise', KeyG: 'station', KeyT: 'workshop', KeyU: 'showroom', Escape: 'pause' };
 /** Keyboard and gamepad. Actions fire once per press; held keys are read every frame. */
 export class Input {
   private down = new Set<string>(); private pad: boolean[] = []; on: (a: Action) => void = () => {}; steerPad = 0;

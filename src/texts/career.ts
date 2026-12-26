@@ -1,7 +1,7 @@
 /** Money, level and record. Uzbek, Russian, English, like every text in the game. */
 export const CAREER_TEXTS = {
   money: ['Pul', 'Деньги', 'Money'], sum: ['soʻm', 'сум', 'soʻm'], level: ['Daraja', 'Уровень', 'Level'], penaltyPoints: ['Jarima bali', 'Штрафные баллы', 'Penalty points'],
-  notOwned: ['Bu mashina hali sizniki emas', 'Этой машины у вас пока нет', 'You do not own this car yet'], locked: ['Qulflangan', 'Закрыто', 'Locked'],
+  locked: ['Qulflangan', 'Закрыто', 'Locked'],
   speeding: ['Tezlik uchun jarima', 'Штраф за скорость', 'Speeding fine'], redLight: ['Qizil chiroq uchun jarima', 'Штраф за красный свет', 'Red light fine'], allowed: ['ruxsat etilgani', 'разрешено', 'limit'], ranRed: ['Qizil chiroqda oʻtdingiz', 'Вы проехали на красный', 'You drove through a red light'],
   camera: ['Kamera', 'Камера', 'Camera'], radar: ['Radar', 'Радар', 'Speed radar'],
   licenceTaken: ['Guvohnomangiz olib qoʻyildi', 'Вас лишили прав', 'Your licence was taken'], licenceReturned: ['Guvohnomangiz qaytarildi', 'Вам вернули права', 'Your licence is back'],

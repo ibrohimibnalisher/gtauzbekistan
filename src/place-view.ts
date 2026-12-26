@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { buildBody, buildWheel, type Part } from './car/body';
+import { carById } from './car/specs';
 import { FUELS, type FuelKind } from './career/rules';
 import { drawPlaceIcon } from './place-icons';
 import { LOT, type Place, type PlaceKind } from './places';
@@ -74,8 +76,31 @@ function workshop(): Model {
     signs: [{ face: board, at: [plate(3.2, 1.6, -Math.PI / 2, -5.77, high + 1.35, mid - 0.2), plate(3.2, 1.6, Math.PI / 2, -5.43, high + 1.35, mid - 0.2)] }, { face: name, at: [plate(7.4, 0.7, Math.PI, 0, high - 0.35, front - 0.09)] }],
   };
 }
+/** One of our cars as painted parts, standing along the street. */
+function parked(id: string, x: number, y: number, z: number, color: number): THREE.BufferGeometry[] {
+  const spec = carById(id), put = (g: THREE.BufferGeometry, hex: number) => paint(g.translate(x, y, z), hex), w = buildWheel(spec, false);
+  const COLOR: Partial<Record<Part, number>> = { paint: color, glass: 0x1a262b, chrome: 0xc3c9cc, head: 0xe8ecee, lampBowl: 0xb9c2c8, tail: 0x8d0f12, brake: 0x8d0f12, amberL: 0xd87414, amberR: 0xd87414, reverse: CREAM, plate: CREAM, plateRear: CREAM };
+  const wheels = [-1, 1].flatMap((ax) => [-1, 1].flatMap((s) => ([[w.tyre, DARK], [w.rim, 0xb4babe], [w.dark, DARK]] as const).map(([g, hex]) => { const o = g.clone(); if (s < 0) o.rotateY(Math.PI); return put(o.translate((ax * spec.wheelbase) / 2, spec.wheelRadius, (s * spec.track) / 2), hex); })));
+  return [...Object.entries(buildBody(spec, false)).map(([k, g]) => put(g, COLOR[k as Part] ?? DARK)), ...wheels];
+}
+/** Jilov ("the reins"), a showroom that exists only in this game: an open hall with two cars on show. */
+function showroom(): Model {
+  const WALL = 0xeef1f0, NAVY = 0x1c3557, SKY = 0x7cc7ff, body: THREE.BufferGeometry[] = [], glow: THREE.BufferGeometry[] = [], front = 4.95, back = 8.85, deep = back - front, mid = (front + back) / 2, high = 3.7;
+  body.push(box(14, high, 0.2, 0, high / 2 + 0.1, back - 0.1, WALL), box(14.4, 0.24, deep + 0.4, 0, high + 0.2, mid, WALL), box(14.42, 0.8, 0.24, 0, high - 0.1, front - 0.05, NAVY), box(14.46, 0.09, 0.28, 0, high - 0.53, front - 0.05, SKY), box(14, 0.16, deep, 0, 0.18, mid, 0xc9cfd0));
+  for (const x of [-6.9, 6.9]) body.push(box(0.2, high, deep, x, high / 2 + 0.1, mid, WALL)); body.push(box(0.12, high, 0.12, 0, high / 2 + 0.1, front + 0.1, STEEL), box(13.6, 0.5, 0.05, 0, 1.9, back - 0.23, NAVY));
+  for (const x of [-3.45, 3.45]) { body.push(box(5.6, 0.14, 2.5, x, 0.33, mid + 0.1, NAVY)); glow.push(box(5.62, 0.04, 2.52, x, 0.36, mid + 0.1, SKY), box(5, 0.05, 0.16, x, high + 0.03, mid - 0.7, LAMP), box(5, 0.05, 0.16, x, high + 0.03, mid + 0.7, LAMP)); }
+  body.push(...parked('naqsh', -3.4, 0.4, mid + 0.1, 0xf4f4f1), ...parked('malibor', 3.55, 0.4, mid + 0.1, 0x7a1220));
+  body.push(box(0.3, 1.7, 3.3, -5.6, high + 1.35, mid - 0.2, NAVY), box(0.36, 0.1, 3.36, -5.6, high + 2.22, mid - 0.2, SKY), box(0.12, 0.4, 0.12, -5.6, high + 0.4, mid - 1.4, STEEL), box(0.12, 0.4, 0.12, -5.6, high + 0.4, mid + 1, STEEL));
+  const board = canvas(1024, 512, (g) => { g.fillStyle = '#1c3557'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#7cc7ff'; g.fillRect(0, 376, 1024, 136); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f3ecdc'; g.font = '400 230px "Russo One", sans-serif'; g.fillText('JILOV', 512, 200, 960); g.fillStyle = '#161c1f'; g.font = '400 100px "Russo One", sans-serif'; g.fillText('AVTOSALON', 512, 450, 900); });
+  const name = canvas(1024, 96, (g) => { g.fillStyle = '#1c3557'; g.fillRect(0, 0, 1024, 96); g.fillStyle = '#f3ecdc'; g.font = '400 74px "Russo One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('JILOV', 512, 52); });
+  const plate = (w: number, h: number, turn: number, x: number, y: number, z: number) => new THREE.PlaneGeometry(w, h).rotateY(turn).translate(x, y, z);
+  return {
+    body, glow, ground: new THREE.BoxGeometry(LOT.length, 0.12, LOT.depth - 0.25).translate(0, 0.09, (LOT.depth + 0.25) / 2),
+    signs: [{ face: board, at: [plate(3.2, 1.6, -Math.PI / 2, -5.77, high + 1.35, mid - 0.2), plate(3.2, 1.6, Math.PI / 2, -5.43, high + 1.35, mid - 0.2)] }, { face: name, at: [plate(6, 0.56, Math.PI, 0, high - 0.2, front - 0.18)] }],
+  };
+}
 /** What is built at each kind of place. A kind without a model still gets its mark in the air. */
-const MODELS: Partial<Record<PlaceKind, () => Model>> = { station, workshop };
+const MODELS: Partial<Record<PlaceKind, () => Model>> = { station, workshop, showroom };
 
 /** The buildings of roadside places and the marks floating above them. */
 export class PlaceView {
