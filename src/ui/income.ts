@@ -1,10 +1,9 @@
 import type { CareerView } from '../career/commands';
-import { CAR_COSTS, CLEAN_KM, DAY_SECONDS, SALARY, type CarId } from '../career/rules';
+import { CAR_COSTS, CLEAN_KM, DAY_MINUTES, SALARY, type CarId } from '../career/rules';
 import { carById } from '../car/specs';
 import { fill, meters, sum, t } from '../i18n';
-import { h } from './dom';
+import { fact, h, veil } from './dom';
 
-const DAY_MINUTES = DAY_SECONDS / 60;
 const minutes = (days: number) => fill('driving', { n: Math.max(1, Math.ceil(days * DAY_MINUTES)) });
 /** A way already driven is rounded down and one still to go up, so that no promise comes too early. */
 const tidy = (m: number) => meters(m).replace(/\.0(?= )/, ''), done = (km: number) => tidy(Math.floor(km * 100) * 10), toGo = (km: number) => tidy(Math.max(10, Math.ceil(km * 100) * 10));
@@ -21,7 +20,6 @@ export function levelBrings(level: number, opens: CarId[]): string | undefined {
 }
 
 const meter = (share: number) => h('div', { class: 'meter', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.max(0, Math.min(1, share)) * 100}%` }));
-const fact = (label: string, value: string, tone = '') => h('div', { class: tone }, h('dt', {}, label), h('dd', {}, value));
 
 function levelPart(c: CareerView) {
   const { xp, next } = c.levelProgress;
@@ -46,6 +44,5 @@ export function incomeDialog(career: CareerView, close: () => void): HTMLElement
   const box = h('div', { class: 'panel income', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('incomeAndLevel'), tabindex: '-1' },
     h('header', {}, h('h2', {}, t('incomeAndLevel')), h('span', {}, `${t('money')}: ${sum(career.state.money)}`)), levelPart(career), h('div', { class: 'earn' }, salaryPart(career), cleanPart(career)),
     h('footer', {}, h('button', { type: 'button', class: 'plain', click: close }, t('close'))));
-  // Esc goes one step back, not straight to the road.
-  return h('div', { class: 'veil', keydown: (e) => { if ((e as KeyboardEvent).code === 'Escape') { e.stopPropagation(); close(); } } }, box);
+  return veil(box, close);
 }

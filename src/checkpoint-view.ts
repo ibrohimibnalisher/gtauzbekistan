@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Checkpoint } from './career/checkpoints';
 import { city, lit } from './world/light';
+import { box, paint } from './world/painted';
 import { glowTexture } from './world/textures';
 
 const Std = THREE.MeshStandardMaterial;
@@ -9,12 +10,6 @@ const TEAL = 0x128a96, GOLD = 0xffb627, STEEL = 0x59646a, CREAM = 0xf0eadb, DARK
 /** Seconds of the double flash, and the height of its source on each kind of post. */
 const FLASH = 0.42, LAMP: Record<Checkpoint['kind'], number> = { camera: 4.66, radar: 1.5 };
 
-const paint = (g: THREE.BufferGeometry, hex: number) => {
-  const n = g.index ? g.toNonIndexed() : g, c = new THREE.Color(hex), count = n.attributes.position.count;
-  n.deleteAttribute('uv'); n.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: count }, () => [c.r, c.g, c.b]).flat(), 3));
-  return n;
-};
-const box = (l: number, h: number, w: number, x: number, y: number, z: number, hex: number) => paint(new THREE.BoxGeometry(l, h, w).translate(x, y, z), hex);
 const tube = (r: number, h: number, y: number, hex: number) => paint(new THREE.CylinderGeometry(r, r, h, 14).translate(0, y, 0), hex);
 /** A round part on the front, which looks towards -x. */
 const round = (r: number, depth: number, x: number, y: number, z: number, hex: number) => paint(new THREE.CylinderGeometry(r, r, depth, 20).rotateZ(Math.PI / 2).translate(x, y, z), hex);

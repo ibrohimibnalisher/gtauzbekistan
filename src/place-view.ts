@@ -7,16 +7,12 @@ import { sign } from './i18n';
 import { drawPlaceIcon, PLACE_LOOKS } from './place-kinds';
 import { LOT, type Place, type PlaceKind } from './places';
 import { city, lit } from './world/light';
+import { box, paint } from './world/painted';
 import { canvas, tex } from './world/textures';
 
 const Std = THREE.MeshStandardMaterial;
 const FLAME = 0xe2552b, CREAM = 0xf3ecdc, STEEL = 0x5b666b, DARK = 0x161c1f, CONCRETE = 0x9c988d, LAMP = 0xfff0cf;
 const HOSE: Record<FuelKind, number> = { petrol: 0xffb627, propane: 0x3f9ad6, methane: 0x57c285 };
-const paint = (g: THREE.BufferGeometry, hex: number) => {
-  const n = g.index ? g.toNonIndexed() : g, c = new THREE.Color(hex); n.deleteAttribute('uv');
-  n.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n.attributes.position.count }, () => [c.r, c.g, c.b]).flat(), 3)); return n;
-};
-const box = (l: number, h: number, w: number, x: number, y: number, z: number, hex: number) => paint(new THREE.BoxGeometry(l, h, w).translate(x, y, z), hex);
 
 const brand = (kind: PlaceKind) => PLACE_LOOKS[kind].brand.toUpperCase();
 

@@ -2,13 +2,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { TrafficCar } from './traffic';
 import { lit } from './world/light';
+import { box } from './world/painted';
 import { glowTexture } from './world/textures';
 
 const TEAL = 0x128a96, GOLD = 0xffb627, DARK = 0x14191c, MAX = 8;
-const box = (l: number, h: number, w: number, x: number, y: number, z: number, hex: number) => {
-  const g = new THREE.BoxGeometry(l, h, w).translate(x, y, z).toNonIndexed(), c = new THREE.Color(hex); g.deleteAttribute('uv');
-  g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [c.r, c.g, c.b]).flat(), 3)); return g;
-};
 
 /** What turns a white Naqsh of the traffic into a patrol: a livery of our own, and a light bar that flashes during a stop. */
 export class PatrolView {

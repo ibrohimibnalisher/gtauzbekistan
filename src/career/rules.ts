@@ -107,3 +107,4 @@ export const LICENCE_RETURN_DAYS = 1;
 
 /** Seconds of driving in one game day. Pauses and menus do not count, and the look of the sky is a separate setting. */
 export const DAY_SECONDS = 600;
+export const DAY_MINUTES = DAY_SECONDS / 60;

@@ -3,7 +3,7 @@ import type { CareerCommand, CareerView, Refusal } from '../career/commands';
 import { CAR_COSTS, type CarId } from '../career/rules';
 import { fill, sum, t } from '../i18n';
 import { PLACE_LOOKS } from '../place-kinds';
-import { h } from './dom';
+import { h, veil } from './dom';
 import { distance } from './fuel-panel';
 import type { Business } from './panels';
 
@@ -46,8 +46,7 @@ export function showroomDialog(host: ShowroomHost, at: CarId, close: () => void)
   };
   const draw = () => { purse.textContent = `${t('money')}: ${sum(career.state.money)}   ${t('level')}: ${career.level}`; body.replaceChildren(...FOR_SALE.map(row)); };
   draw(); requestAnimationFrame(() => body.querySelector(`[data-car=${at}]`)?.scrollIntoView({ block: 'nearest' }));
-  // Esc goes one step back, not straight to the road.
-  return h('div', { class: 'veil', keydown: (e) => { if ((e as KeyboardEvent).code === 'Escape') { e.stopPropagation(); close(); } } }, box);
+  return veil(box, close);
 }
 
 /** Beside the road: what the player could buy now, or what the next car asks for. */

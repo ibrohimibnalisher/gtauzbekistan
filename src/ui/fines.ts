@@ -1,11 +1,10 @@
 import type { CareerCommand, CareerView, Refusal } from '../career/commands';
 import type { Fine } from '../career/career';
-import { DAY_SECONDS, LICENCE_RETURN_DAYS, POINTS_LIMIT, POINTS_WARNING, type Offence } from '../career/rules';
+import { DAY_MINUTES, LICENCE_RETURN_DAYS, POINTS_LIMIT, POINTS_WARNING, type Offence } from '../career/rules';
 import { days, fill, li, sum, t, type Key } from '../i18n';
-import { h } from './dom';
+import { h, veil } from './dom';
 
 const KINDS: Record<Offence, Key> = { speeding: 'kindSpeeding', redLight: 'kindRedLight', ignoredStop: 'kindIgnoredStop' };
-const DAY_MINUTES = DAY_SECONDS / 60;
 /** Whole game days, rounded down so that nobody waits too long; the last day is counted in minutes at the wheel. */
 const span = (d: number) => d >= 1 ? days(Math.floor(d)) : fill('driving', { n: Math.max(1, Math.ceil(d * DAY_MINUTES)) });
 
@@ -19,8 +18,6 @@ export class FinesButton {
 /** The list of open fines and the state of the licence. `command` returns why the core refused, or null. */
 export function finesDialog(career: CareerView, command: (c: CareerCommand) => Refusal['reason'] | null, close: () => void): HTMLElement {
   const box = h('div', { class: 'panel fines', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('finesAndLicence'), tabindex: '-1' });
-  // Esc goes one step back, not straight to the road.
-  const veil = h('div', { class: 'veil', keydown: (e) => { if ((e as KeyboardEvent).code === 'Escape') { e.stopPropagation(); close(); } } }, box);
   const said = h('p', { class: 'said', role: 'status' });
   const pay = (c: CareerCommand, due: number) => { const no = command(c); said.textContent = no ? t('short') : fill('paid', { sum: sum(due) }); draw(); box.focus(); };
   const button = (label: string, cls: string, due: number, c: CareerCommand) => h('button', { type: 'button', class: cls, disabled: due > career.state.money, click: () => pay(c, due) }, label);
@@ -44,5 +41,5 @@ export function finesDialog(career: CareerView, command: (c: CareerCommand) => R
       h('section', { class: 'open' }, h('h3', {}, t('fines')), ...(fines.length ? [h('ul', {}, ...fines.map(row))] : [h('p', {}, t('noFines'))]), h('p', { class: 'note' }, fill('dayMeaning', { n: DAY_MINUTES }))),
       h('footer', {}, said, h('button', { type: 'button', class: 'plain', click: close }, t('close')), ...(fines.length > 1 ? [...(all > money ? [h('small', {}, t('short'))] : []), button(`${t('payAll')}: ${sum(all)}`, 'go', all, { do: 'payFines' })] : [])));
   };
-  draw(); return veil;
+  draw(); return veil(box, close);
 }

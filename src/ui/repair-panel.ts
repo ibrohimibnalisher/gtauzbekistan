@@ -3,7 +3,7 @@ import type { CareerView } from '../career/commands';
 import { BAD_DAMAGE, CLEAN_KM } from '../career/rules';
 import { fill, sum, t, type Key } from '../i18n';
 import { PLACE_LOOKS } from '../place-kinds';
-import { h } from './dom';
+import { fact, h } from './dom';
 import type { Business } from './panels';
 
 /** 100 for a whole car. Any damage at all shows as less. */
@@ -15,7 +15,6 @@ const SIDES: Record<Side, Key> = { front: 'sideFront', rear: 'sideRear', left: '
 export function repairPanel({ career, ask }: Business): HTMLElement {
   const { car, state } = career, said = h('p', { class: 'said', role: 'status' }), cost = career.repairCost(), denied = career.repairRefusal, whole = denied === 'intact', part = !denied && career.damageAfter > 0;
   const where = (Object.keys(SIDES) as Side[]).filter((s) => car.marks[s] > 0).sort((a, b) => car.marks[b] - car.marks[a]).map((s) => t(SIDES[s])).join(', ');
-  const fact = (label: string, value: string) => h('div', {}, h('dt', {}, label), h('dd', {}, value));
   const loss = (share: number) => (whole ? '100%' : `−${Math.ceil(share * 100)}%`);
   const act = whole ? t('carIntact') : part ? fill('repairFor', { sum: sum(state.money) }) : t('repairAll'), bill = whole ? '' : part ? fill('repairedTo', { n: percent(career.damageAfter) }) : sum(cost);
   const buy = h('button', { type: 'button', class: 'buy', disabled: !!denied, click: (e) => { (e.currentTarget as HTMLElement).blur(); const no = ask({ do: 'repair' }); if (no) said.textContent = no === 'place' ? t('stopAtWorkshop') : no === 'intact' ? t('carIntact') : t('short'); } }, h('span', {}, act), ...(bill ? [h('b', {}, bill)] : []));
