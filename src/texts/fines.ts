@@ -1,0 +1,20 @@
+/** Paying fines and the licence. Words in braces are filled in by `fill`. */
+export const FINE_TEXTS = {
+  fines: ['Jarimalar', 'Штрафы', 'Fines'], finesAndLicence: ['Jarimalar va guvohnoma', 'Штрафы и права', 'Fines and licence'],
+  noFines: ['Toʻlanmagan jarima yoʻq', 'Неоплаченных штрафов нет', 'No unpaid fines'], close: ['Yopish', 'Закрыть', 'Close'],
+  pay: ['Toʻlash', 'Оплатить', 'Pay'], payAll: ['Hammasini toʻlash', 'Оплатить все', 'Pay all'], paid: ['Toʻlandi: {sum}', 'Оплачено: {sum}', 'Paid: {sum}'], short: ['Pul yetmaydi', 'Не хватает денег', 'Not enough money'],
+  kindSpeeding: ['Tezlik oshirilgan', 'Превышение скорости', 'Speeding'], kindRedLight: ['Qizil chiroqda oʻtilgan', 'Проезд на красный', 'Ran a red light'],
+  writtenToday: ['bugun', 'сегодня', 'today'], writtenAgo: ['{time} oldin', '{time} назад', '{time} ago'],
+  discountLeft: ['{share}% chegirma yana {time}', 'Скидка {share}% ещё {time}', '{share}% off for {time} more'], noDiscount: ['Chegirma muddati tugagan', 'Срок скидки истёк', 'The discount has ended'],
+  driving: ['{n} daqiqa haydash', '{n} мин езды', '{n} min of driving'],
+  dayMeaning: ['Bir oʻyin kuni: {n} daqiqa haydash. Pauza va menyuda vaqt oʻtmaydi.', 'Один игровой день: {n} минут езды. На паузе и в меню время стоит.', 'One game day is {n} minutes of driving. Time stands still in the pause screen and menu.'],
+  licence: ['Guvohnoma', 'Права', 'Licence'], licenceHeld: ['Guvohnoma sizda', 'Права у вас', 'You have your licence'], licenceAtRisk: ['Guvohnoma xavf ostida', 'Права под угрозой', 'Your licence is at risk'], licenceAway: ['Guvohnoma olib qoʻyilgan', 'Вы лишены прав', 'Your licence has been taken'], away: ['Olib qoʻyilgan', 'Изъяты', 'Taken'],
+  limitMeaning: ['Jarima bali {n} taga yetsa, guvohnoma olib qoʻyiladi va kunlik maosh toʻxtaydi. Jarimani toʻlash ballni kamaytirmaydi.', 'Когда штрафных баллов станет {n}, права заберут и дневная зарплата прекратится. Оплата штрафа баллы не снимает.', 'At {n} penalty points your licence is taken and the daily salary stops. Paying a fine does not remove its points.'],
+  awayMeaning: ['Haydash mumkin, lekin kunlik maosh berilmaydi.', 'Ездить можно, но дневная зарплата не начисляется.', 'You can still drive, but you get no daily salary.'],
+  howBack: ['Qaytarish uchun hamma jarimani toʻlang. Shundan keyin {n} daqiqa haydasangiz, guvohnoma qaytadi va jarima ballari nolga tushadi.', 'Чтобы вернуть права, оплатите все штрафы. После этого через {n} минут езды права вернутся, а штрафные баллы обнулятся.', 'To get it back, pay every fine. After {n} more minutes of driving it returns and your penalty points drop to zero.'],
+  backIn: ['Hamma jarima toʻlangan. Guvohnoma qaytishiga qoldi: {time}. Shu orada yangi jarima olsangiz, uni toʻlab, qaytadan kutasiz.', 'Все штрафы оплачены. До возврата прав: {time}. Если получите новый штраф, придётся оплатить его и ждать заново.', 'All fines are paid. Time until your licence returns: {time}. A new fine means paying it and waiting again.'],
+  payEarly: ['Erta toʻlasangiz, {share}% chegirma: Esc, «Jarimalar va guvohnoma»', 'При ранней оплате скидка {share}%: Esc, «Штрафы и права»', 'Pay early for {share}% off: Esc, “Fines and licence”'],
+  warnMore: ['{n} ballda guvohnoma olib qoʻyiladi va kunlik maosh toʻxtaydi', 'При {n} баллах права заберут и дневная зарплата прекратится', 'At {n} points your licence is taken and the daily salary stops'],
+  takenMore: ['Haydash mumkin, lekin kunlik maosh berilmaydi. Qaytarish uchun hamma jarimani toʻlang: Esc, «Jarimalar va guvohnoma»', 'Ездить можно, но дневной зарплаты не будет. Чтобы вернуть права, оплатите все штрафы: Esc, «Штрафы и права»', 'You can still drive, but get no daily salary. To get it back, pay every fine: Esc, “Fines and licence”'],
+  returnedMore: ['Jarima ballari nolga tushdi, kunlik maosh yana beriladi', 'Штрафные баллы обнулены, дневная зарплата снова начисляется', 'Your penalty points are back to zero and the daily salary is paid again'],
+} satisfies Record<string, [string, string, string]>;

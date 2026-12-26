@@ -79,9 +79,18 @@ export class Career {
   fineDue(id: number): number {
     const fine = this.data.fines.find((f) => f.id === id);
     if (!fine) return 0;
-    const age = this.data.day - fine.day;
-    return Math.round(fine.amount * (DISCOUNTS.find((d) => age <= d.days)?.owed ?? 1));
+    return Math.round(fine.amount * (this.discountOf(fine)?.owed ?? 1));
   }
+  private discountOf(fine: Fine) { const age = this.data.day - fine.day; return DISCOUNTS.find((d) => age <= d.days); }
+  /** The share taken off this fine now and the game days until that gets smaller; null when it is owed in full. */
+  fineDiscount(id: number): { share: number; daysLeft: number } | null {
+    const fine = this.data.fines.find((f) => f.id === id), d = fine && this.discountOf(fine);
+    return d ? { share: 1 - d.owed, daysLeft: d.days - (this.data.day - fine.day) } : null;
+  }
+  /** What paying every open fine today costs. */
+  get finesDue(): number { return this.data.fines.reduce((all, f) => all + this.fineDue(f.id), 0); }
+  /** Game days until a taken licence returns; null while the player has it or still owes fines. */
+  get licenceBackIn(): number | null { const { settledOn, day } = this.data; return settledOn === null ? null : Math.max(0, settledOn + LICENCE_RETURN_DAYS - day); }
   payFine(id: number): Result {
     if (!this.data.fines.some((f) => f.id === id)) return { ok: false, reason: 'unknown' };
     const due = this.fineDue(id);
@@ -89,6 +98,14 @@ export class Career {
     this.data.money -= due;
     this.data.fines = this.data.fines.filter((f) => f.id !== id);
     if (!this.data.licence && !this.data.fines.length) this.data.settledOn = this.data.day;
+    return { ok: true };
+  }
+
+  /** Pays every open fine, or none when the money does not cover them all. */
+  payFines(): Result {
+    if (!this.data.fines.length) return { ok: false, reason: 'unknown' };
+    if (this.finesDue > this.data.money) return { ok: false, reason: 'money' };
+    for (const { id } of this.data.fines) this.payFine(id);
     return { ok: true };
   }
 

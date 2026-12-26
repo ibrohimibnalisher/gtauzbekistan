@@ -8,7 +8,7 @@ export interface Readout { label: string; value: string; tone?: 'bad' }
 const READOUTS: ((c: CareerView) => Readout)[] = [
   (c) => ({ label: t('money'), value: sum(c.state.money) }),
   (c) => ({ label: t('level'), value: String(c.level) }),
-  (c) => ({ label: t('penaltyPoints'), value: `${c.state.penaltyPoints} / ${POINTS_LIMIT}`, tone: c.state.penaltyPoints >= POINTS_WARNING ? 'bad' : undefined }),
+  (c) => !c.state.licence ? { label: t('licence'), value: t('away'), tone: 'bad' } : ({ label: t('penaltyPoints'), value: `${c.state.penaltyPoints} / ${POINTS_LIMIT}`, tone: c.state.penaltyPoints >= POINTS_WARNING ? 'bad' : undefined }),
 ];
 
 /** One strip, moved between the menu and the driving screen. */

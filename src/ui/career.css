@@ -3,7 +3,7 @@
 .career dd{margin:0;font:400 19px/1.2 var(--title);white-space:nowrap}
 .career .bad dd{color:#ff7d6b}
 .hud .career{position:absolute;right:20px;top:74px}
-.menu .career{grid-column:1;grid-row:2;align-self:start;justify-self:start;margin-top:48px}
+.record{grid-column:1;grid-row:2;align-self:start;justify-self:start;margin-top:48px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .notices{position:absolute;left:50%;top:132px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:min(380px,92vw)}
 .notice{padding:11px 18px;text-align:center;animation:notice .2s ease-out;pointer-events:none}
 .notice b{display:block;font-weight:650}.notice span{display:block;color:var(--dim);font-size:14px}
@@ -12,7 +12,7 @@
 .business{position:absolute;right:20px;top:146px;width:320px;max-height:calc(100vh - 370px);overflow:auto;padding:18px}
 .locked{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-weight:650;color:var(--gold)}.locked svg{width:20px;height:20px;flex:none}
 .go:disabled{background:#2c4447;color:var(--dim);cursor:default}
-@media(max-width:900px){.menu .career{margin-top:14px}.notices{top:140px}.menu .setup{align-self:start;overflow:visible}.menu .go{position:sticky;bottom:0}}
+@media(max-width:900px){.record{margin-top:14px}.notices{top:140px}.menu .setup{align-self:start;overflow:visible}.menu .go{position:sticky;bottom:0}}
 @media(prefers-reduced-motion:reduce){.notice{animation:none}}
 .go:disabled:hover{background:#2c4447}
 .notice span{white-space:pre-line}

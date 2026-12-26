@@ -89,8 +89,8 @@ export class Game implements Host {
   get career() { return this.sim.career; }
   nearPlace() { return this.sim.near; }
   /** Shows a car in the menu, and moves the player into it when it is theirs. */
-  viewCar(id: CarId) { if (this.career.owns(id)) this.command({ do: 'take', id }); else this.show(id); }
-  command(c: CareerCommand) { this.sim.command(c); const no = this.happen().find((e) => e.type === 'refused'); this.show(this.career.state.current); this.keep(); this.ui.careerFrame(); return no?.reason ?? null; }
+  viewCar(id: CarId) { if (this.career.owns(id)) this.command({ do: 'take', id }); this.show(id); }
+  command(c: CareerCommand) { const car = this.career.state.current; this.sim.command(c); const no = this.happen().find((e) => e.type === 'refused'); if (this.career.state.current !== car) this.show(this.career.state.current); this.keep(); this.ui.careerFrame(); return no?.reason ?? null; }
   private show(id: CarId) { if (id === this.viewed) return; this.viewed = id; this.setCar(); }
   /** Stores the career, and where the car stands. */
   private keep() { this.settings.at = { x: this.sim.car.x, z: this.sim.car.z }; this.autosave.now(); this.save(); }

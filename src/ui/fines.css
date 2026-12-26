@@ -1,0 +1,14 @@
+.fines-open{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:9px}.record .fines-open{background:var(--panel)}.record .fines-open:hover{background:#1b4148}
+.count{min-width:22px;padding:2px 6px;border-radius:11px;background:#ff7d6b;color:#2a0c07;font-size:13px;line-height:18px}
+.fines{background:rgba(12,34,38,.97);width:min(860px,94vw);max-height:94vh;padding:24px;display:grid;grid-template-columns:270px 1fr;grid-template-rows:auto minmax(0,1fr) auto;gap:18px 28px;outline:none}
+.fines header,.fines footer{grid-column:1/3;display:flex;align-items:center;gap:14px}.fines header{justify-content:space-between;align-items:baseline}
+.fines h2{margin:0;font:400 28px/1.1 var(--title)}.fines h3{margin:0 0 8px;font-size:17px}.fines p{margin:0 0 10px;font-size:14px}
+.fines .bad h3,.fines .bad .points{color:#ff7d6b}.fines .points{font-weight:650}
+.pips{display:flex;gap:3px;margin-bottom:14px}.pips i{flex:1;height:9px;border-radius:2px;background:rgba(243,234,215,.16)}.pips .on{background:var(--gold)}.bad .pips .on{background:#ff7d6b}
+.fines section{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#3a676e transparent}
+.fines ul{list-style:none;margin:0 0 12px;padding:0}.fines li{display:flex;justify-content:space-between;gap:18px;padding:12px 8px 12px 0;border-top:1px solid var(--line)}
+.fines li span{display:block;color:var(--dim);font-size:14px}.fines li .off{color:#7fe6a0}
+.due{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}.due>b{font:400 19px/1.3 var(--title)}.due s,.due small{color:var(--dim);font-size:13px}.due .plain{margin-top:6px;padding:8px 18px}
+.fines .note{color:var(--dim)}.fines .said{flex:1;margin:0;color:#7fe6a0;font-weight:650}.fines footer small{color:var(--dim)}.fines footer .go{font-size:18px;padding:14px 18px}
+.plain:disabled,.plain:disabled:hover{background:rgba(243,234,215,.05);color:var(--dim);cursor:default}
+@media(max-width:700px){.fines{grid-template-columns:1fr;grid-template-rows:none;overflow:auto}.fines header,.fines footer{grid-column:1}.fines footer{flex-wrap:wrap}}
