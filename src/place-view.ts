@@ -98,8 +98,8 @@ function showroom(): Model {
     signs: [{ face: board, at: [plate(3.2, 1.6, -Math.PI / 2, -5.77, high + 1.35, mid - 0.2), plate(3.2, 1.6, Math.PI / 2, -5.43, high + 1.35, mid - 0.2)] }, { face: name, at: [plate(6, 0.56, Math.PI, 0, high - 0.2, front - 0.18)] }],
   };
 }
-/** What is built at each kind of place. A kind without a model still gets its mark in the air. */
-const MODELS: Partial<Record<PlaceKind, () => Model>> = { station, workshop, showroom };
+/** What is built at each kind of place. */
+const MODELS: Record<PlaceKind, () => Model> = { station, workshop, showroom };
 
 /** The buildings of roadside places and the marks floating above them. */
 export class PlaceView {
@@ -109,8 +109,9 @@ export class PlaceView {
   constructor(places: readonly Place[]) {
     const body = lit(new Std({ vertexColors: true, roughness: 0.6 }), { reach: 12 }), ground = lit(new Std({ color: CONCRETE, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     for (const kind of new Set(places.map((p) => p.kind))) {
-      const here = places.filter((p) => p.kind === kind), at = here.filter((p) => p.heading !== undefined), m = MODELS[kind]?.();
-      if (m && at.length) {
+      const here = places.filter((p) => p.kind === kind), at = here.filter((p) => p.heading !== undefined);
+      if (at.length) {
+        const m = MODELS[kind]();
         this.stand(mergeGeometries(m.body)!, body, at); this.stand(mergeGeometries(m.glow)!, this.glow, at); this.stand(m.ground, ground, at);
         for (const s of m.signs) { const map = tex(s.face, true, false), mat = new Std({ map, roughness: 0.55, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0 }); this.signs.push(mat); this.stand(mergeGeometries(s.at)!, mat, at); }
       }
