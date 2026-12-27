@@ -142,7 +142,7 @@ NO_TREES = unary_union([Polygon(p).buffer(0) for p in byhand.BARE])             
 CLEARED = unary_union([Polygon(p).buffer(0) for p in byhand.PAVE])                  # a house without a known height there is one of those pulled down
 blds = [b for b in blds if b['height'] or b['num_floors'] or not CLEARED.contains(b['g'].centroid)]
 for n, (h, p) in enumerate(byhand.HOUSES):          # drawn by hand, in place of what the map has there
-    p = Polygon(p).buffer(0); blds = [b for b in blds if not (b['g'].intersects(p) and b['g'].intersection(p).area > .3*b['g'].area)]
+    p = Polygon(p).buffer(0); blds = [b for b in blds if str(b['id']).startswith('byhand') or not (b['g'].intersects(p) and b['g'].intersection(p).area > .3*b['g'].area)]
     blds.append(dict(id=f'byhand-{n}', names=None, height=h, num_floors=max(1, round(h/3.3)), roof_shape=None, is_underground=False, g=p) | {'class': 'commercial'})
 bfoot = list(shapely.buffer(np.array([b['g'] for b in blds]), 0))
 BT = STRtree(bfoot); say('buildings', len(blds))

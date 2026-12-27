@@ -16,6 +16,7 @@ import { HASTIMOM } from '../src/world/hastimom';
 import { QUARTER } from '../src/world/quarter';
 import { KOKCHA } from '../src/world/kokcha';
 import { STATION } from '../src/world/station';
+import { CHILONZOR } from '../src/world/chilonzor';
 import { MINOR } from '../src/world/minor';
 import { MILLIY } from '../src/world/milliy';
 import { HOUSES } from '../src/world/houses';
@@ -60,7 +61,7 @@ describe('the whole city', () => {
 
 describe('buildings made by hand', () => {
   it('never share a name between two streets, or one would take the place of the other', () => {
-    const names = [CARVED, AVENUE, PARK, TEMUR, TEMUR_SOUTH, NAVOI, RASHIDOV, HASTIMOM, QUARTER, DRUZHBA, SEOUL, KOKCHA, SEBZOR, CHORSU, HOUSES, MILLIY, MINOR, STATION].flatMap((street) => Object.keys(street)), twice = names.filter((k, i) => names.indexOf(k) !== i);
+    const names = [CARVED, AVENUE, PARK, TEMUR, TEMUR_SOUTH, NAVOI, RASHIDOV, HASTIMOM, QUARTER, DRUZHBA, SEOUL, KOKCHA, SEBZOR, CHORSU, HOUSES, MILLIY, MINOR, STATION, CHILONZOR].flatMap((street) => Object.keys(street)), twice = names.filter((k, i) => names.indexOf(k) !== i);
     expect(twice).toEqual([]); for (const k of names) expect(SITES[k]).toBeDefined();
   });
 });
