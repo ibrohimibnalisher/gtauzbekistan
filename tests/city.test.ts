@@ -6,6 +6,16 @@ import { ALLEY_TREES, GATE, inMetro, KIOSKS, METROS } from '../src/alley';
 import { YARDS } from '../src/yards';
 import { fetchMapWith, loadSquare, loadStreets } from '../src/world/squares';
 import { Sim } from '../src/sim';
+import { SITES } from '../src/world/landmarks';
+import { CARVED } from '../src/world/centre';
+import { AVENUE } from '../src/world/avenue';
+import { PARK } from '../src/world/citypark';
+import { TEMUR } from '../src/world/temur';
+import { TEMUR_SOUTH } from '../src/world/temur-south';
+import { HASTIMOM } from '../src/world/hastimom';
+import { QUARTER } from '../src/world/quarter';
+import { RASHIDOV } from '../src/world/rashidov';
+import { NAVOI } from '../src/world/navoi-street';
 
 fetchMapWith(async (name) => { new Function('mapFile', readFileSync(`public/map/${name}.js`, 'utf8'))((globalThis as unknown as { mapFile: unknown }).mapFile); });
 let map: CityMap; beforeAll(async () => { map = new CityMap(await loadStreets()); });
@@ -36,5 +46,12 @@ describe('the whole city', () => {
   it('keeps the ways down to the metro and the arches of the city off the road', () => {
     for (const m of METROS) for (const u of [0, m.length]) for (const v of [0, m.width]) { const X = m.x + m.dx * u - m.dz * v, Z = m.z + m.dz * u + m.dx * v; expect(map.surface(X, Z), `${X}, ${Z}`).not.toBe(Surf.Road); }
     for (let u = 0; u <= GATE.length; u += 1) expect(map.surface(GATE.x + GATE.dx * u, GATE.z + GATE.dz * u), `arch ${u}`).not.toBe(Surf.Road);
+  });
+});
+
+describe('buildings made by hand', () => {
+  it('never share a name between two streets, or one would take the place of the other', () => {
+    const names = [CARVED, AVENUE, PARK, TEMUR, TEMUR_SOUTH, NAVOI, RASHIDOV, HASTIMOM, QUARTER].flatMap((street) => Object.keys(street)), twice = names.filter((k, i) => names.indexOf(k) !== i);
+    expect(twice).toEqual([]); for (const k of names) expect(SITES[k]).toBeDefined();
   });
 });

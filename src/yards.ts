@@ -1,7 +1,7 @@
 import type { Detail } from './world/data';
 
 /** Kinds of fence that the map does not know: a hedge, brick pillars with forged iron between them, tall black railings, and the boards around a building site. Numbers as in `Detail.fences`. */
-export const Rail = { Hedge: 2, Forged: 5, Spears: 6, Boards: 7, /** Brown boards on a foot of pale stone. */ Timber: 8 } as const;
+export const Rail = { Hedge: 2, Forged: 5, Spears: 6, Boards: 7, /** Brown boards on a foot of pale stone. */ Timber: 8, /** The wall of a yard in a mahalla. It is drawn with the houses. */ Clay: 9 } as const;
 /** Fences and walls looked at in street panoramas, end to end, in metres. Gaps are where a drive leads in. */
 export const YARDS: readonly { kind: number; line: [number, number][] }[] = [
   // Sayilgoh 10, along the street and along the drive of the restaurant beside it

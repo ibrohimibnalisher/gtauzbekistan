@@ -1,5 +1,5 @@
 import { plantAlley } from '../alley';
-import { fenceYards } from '../yards';
+import { fenceYards, Rail } from '../yards';
 import type { Detail, RawMap } from './data';
 
 /** The files of the city: `city` with every street, and `p<column>_<row>` for the detail of 4 by 4 squares, each under its own `column_row`. tools/pack-city.mjs writes them. */
@@ -31,5 +31,7 @@ export async function loadStreets(): Promise<RawMap> {
 export const loadSquare = async (i: number, j: number) => fenceYards(i, j, TILE, plantAlley(i, j, TILE, squareFrom((await read(`${i}_${j}`, `p${Math.floor(i / PACK)}_${Math.floor(j / PACK)}`)) as Detail)));
 export function squareFrom(d: Detail): Detail {
   for (const m of Object.values(d.ground)) { sum(m.v, 2); sum(m.i, 1); }
-  for (const k of d.kerbs) sum(k, 2, 1); for (const b of d.buildings) for (const r of b[6]) sum(r, 2); sum(d.trees, 3); sum(d.lamps, 4); return d;
+  for (const k of d.kerbs) sum(k, 2, 1); for (const b of d.buildings) for (const r of b[6]) sum(r, 2); sum(d.trees, 3); sum(d.lamps, 4);
+  if (d.walls) { const w = sum(d.walls, 4); for (let i = 0; i < w.length; i += 4) d.fences.push([w[i], w[i + 1], w[i] + w[i + 2], w[i + 1] + w[i + 3], Rail.Clay]); delete d.walls; }
+  return d;
 }

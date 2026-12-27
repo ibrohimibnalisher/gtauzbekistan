@@ -1,3 +1,4 @@
+import { Rail } from '../yards';
 import * as THREE from 'three';
 import { along, SERVICE, Surf, type CityMap, type Detail, type Mesh2, type Square } from './data';
 import { landmarks, SITES, type Known } from './landmarks';
@@ -22,8 +23,10 @@ export class Soup {
   }
 }
 export const lin = (hex: number) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+/** Plaster of the mahallas: clay brown, burnt orange, ochre, bare cement, cream, white. */
+const CLAY = [0xc9a684, 0xd9a77c, 0xe6c78e, 0xb9b4ab, 0xefe0c2, 0xf6f1e6, 0xd8bd98, 0xc6b7a4];
 const TINT: Record<Facade, number[]> = {
-  house: [0xffffff, 0xf4e3c4, 0xe9d3b4, 0xdfe6e2, 0xf6efe2, 0xd9c2a0], brick: [0xffffff, 0xf7dfb8, 0xecd2b0, 0xf4e9d8, 0xe9c6a4], panel: [0xffffff, 0xf0ead8, 0xe2ecec, 0xf6e6cf],
+  house: CLAY, brick: [0xffffff, 0xf7dfb8, 0xecd2b0, 0xf4e9d8, 0xe9c6a4], panel: [0xffffff, 0xf0ead8, 0xe2ecec, 0xf6e6cf],
   shop: [0xffffff, 0xf3e6d2, 0xd9dde0, 0xe9d2bb], glass: [0xffffff, 0xcfe0e6, 0xe6eef0], stone: [0xffffff, 0xf8ecd2, 0xf0dcc0, 0xeef0ea, 0xf3e1d0], hotel: [0xffffff],
   plaster: [0xf6e4b8, 0xf3d9b0, 0xf7ecd4, 0xeccfae, 0xf4f0e4, 0xe6dcc6], arcade: [0xf4e2b8, 0xf1d9a6, 0xf6ead0], white: [0xffffff, 0xf1e9da], ribs: [0xffffff, 0xeeeade, 0xd9dcda], blue: [0xffffff, 0xeee6d6, 0xd5dde0],
 };
@@ -44,13 +47,13 @@ function makeMaterials() {
   const T = groundTextures(); city.macro.value = T.macro;
   return {
     road: lit(new Std({ map: T.asphalt, roughness: 0.88 }), { ground: 4, snow: 0.5 }), walk: lit(new Std({ map: T.paver, roughness: 0.85 }), { ground: 3.2 }), park: lit(new Std({ map: T.grass, roughness: 1 }), { ground: 5.5 }),
-    verge: lit(new Std({ map: T.grass, roughness: 1, side: THREE.DoubleSide }), { ground: 5.5 }), yard: lit(new Std({ map: T.dirt, roughness: 0.95 }), { ground: 6, lawn: true }), pitch: lit(new Std({ map: T.dirt, color: 0xb86a4a, roughness: 0.95 }), { ground: 6 }), water: lit(new Std({ color: 0x2b6a70, roughness: 0.06, metalness: 0.35 })),
+    verge: lit(new Std({ map: T.grass, roughness: 1, side: THREE.DoubleSide }), { ground: 5.5 }), yard: lit(new Std({ map: T.dirt, roughness: 0.95 }), { ground: 6, lawn: true }), court: lit(new Std({ map: T.dirt, color: 0xc9bfb0, roughness: 0.95 }), { ground: 6 }), pitch: lit(new Std({ map: T.dirt, color: 0xb86a4a, roughness: 0.95 }), { ground: 6 }), water: lit(new Std({ color: 0x2b6a70, roughness: 0.06, metalness: 0.35 })),
     kerb: lit(new Std({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { snow: 0.7 }), roof: lit(new Std({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), { snow: 0.95 }),
     marks: lit(new Std({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
     walls: STYLES.map((k) => lit(new Std({ map: facadeTexture(k), vertexColors: true, roughness: 0.86 }), { facade: true, reach: 11 })),
   };
 }
-const GROUND: [Exclude<keyof Detail['ground'], 'lot'>, number][] = [['road', 0], ['walk', 0.14], ['park', 0.11], ['yard', 0.1], ['pitch', 0.12], ['water', 0.03]];
+const GROUND: [Exclude<keyof Detail['ground'], 'lot'>, number][] = [['road', 0], ['court', 0.06], ['walk', 0.14], ['park', 0.11], ['yard', 0.1], ['pitch', 0.12], ['water', 0.03]];
 /** The plain beyond what is loaded. It goes along with the camera. */
 export function plain() { const m = new THREE.Mesh(new THREE.CircleGeometry(6000, 48).rotateX(-Math.PI / 2), lit(new Std({ color: 0x8d8a78, roughness: 1 }), { snow: 0.9 })); m.position.y = -0.3; m.frustumCulled = false; return m; }
 
@@ -60,7 +63,7 @@ export function* buildSquare(map: CityMap, q: Square, group: THREE.Group): Gener
   const plane = (m: Mesh2, y: number, mat: THREE.Material) => { if (!m.i.length) return; const P = new Float32Array((m.v.length / 2) * 3), N = new Float32Array(P.length); for (let i = 0; i < m.v.length / 2; i++) { P[3 * i] = m.v[2 * i] / 10 - q.x; P[3 * i + 1] = y; P[3 * i + 2] = m.v[2 * i + 1] / 10 - q.z; N[3 * i + 1] = 1; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(m.i); const o = new THREE.Mesh(g, mat); o.receiveShadow = true; group.add(o); };
   // Car parks are of the same asphalt as the road, so they are drawn with it.
   const { road, lot } = raw.ground, base = road.v.length / 2, paved = lot?.i.length ? { v: [...road.v, ...lot.v], i: [...road.i, ...lot.i.map((i) => i + base)] } : road;
-  for (const [k, y] of GROUND) plane(k === 'road' ? paved : raw.ground[k], y, M[k]);
+  for (const [k, y] of GROUND) { const m = k === 'road' ? paved : raw.ground[k]; if (m) plane(m, y, M[k]); }
   yield;
   const kerb = new Soup(), kc = lin(0xbdb8ac);
   for (const k of raw.kerbs) for (let i = 1; i + 3 < k.length; i += 2) {
@@ -147,13 +150,13 @@ function* verges(map: CityMap, q: Square, group: THREE.Group): Generator<void> {
   if (!s.p.length) return; const g = s.geo(q.x, q.z); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((s.p.length / 3) * 2), 2)); const m = new THREE.Mesh(g, materials().verge); m.receiveShadow = true; group.add(m);
 }
 
-export function wallRing(s: Soup, ring: number[], y0: number, y1: number, f: { bay: number; floor: number }, tint: number[], seed: number, scale = 0.1) {
+export function wallRing(s: Soup, ring: number[], y0: number, y1: number, f: { bay: number; floor: number }, tint: number[], seed: number, scale = 0.1, /** Number of a low house: not every side of it has a gate or windows. */ low = -1) {
   const n = ring.length / 2, floors = Math.max(1, Math.round((y1 - y0) / f.floor)), base = y0 > 1 ? 1 : 0;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n, ax = ring[2 * i] * scale, az = ring[2 * i + 1] * scale, bx = ring[2 * j] * scale, bz = ring[2 * j + 1] * scale, l = Math.hypot(bx - ax, bz - az); if (l < 0.02) continue;
     const bays = l < f.bay * 0.55 ? l / f.bay * 0.12 : Math.max(1, Math.round(l / f.bay)), nx = (bz - az) / l, nz = -(bx - ax) / l, u0 = l < f.bay * 0.55 ? 0.01 : 0;
     s.quad([ax, y0, az], [ax, y1, az], [bx, y1, bz], [bx, y0, bz], [nx, 0, nz], tint);
-    const v0 = base, v1 = base + floors, U0 = u0, U1 = u0 + bays; s.uv.push(U0, v0, U0, v1, U1, v1, U0, v0, U1, v1, U1, v0); for (let k = 0; k < 6; k++) s.s.push(seed + i * 0.13);
+    const side = (low + i * 37) % 11, v0 = low < 0 || side < 4 ? base : side < 7 ? 1 : 2, v1 = v0 + floors, U0 = u0, U1 = u0 + bays; s.uv.push(U0, v0, U0, v1, U1, v1, U0, v0, U1, v1, U1, v0); for (let k = 0; k < 6; k++) s.s.push(seed + i * 0.13);
   }
 }
 export function capRing(s: Soup, rings: number[][], y: number, col: number[], scale = 0.1) {
@@ -167,7 +170,12 @@ const found = new WeakMap<Square, [string, number[], number[][]][]>();
 /** Houses of a square that are known by sight, with their outlines. */
 function sites(q: Square) {
   let out = found.get(q); if (out) return out; found.set(q, (out = []));
-  for (const [k, { x, z, open }] of Object.entries(SITES)) if (q.holds(x, z)) { if (open) { out.push([k, [], []]); continue; } const b = q.raw.buildings.find((o) => !o[1] && inside(o[6][0], x * 10, z * 10)); if (b) out.push([k, b[6][0], b[6]]); }
+  for (const [k, { x, z, open, h, stack }] of Object.entries(SITES)) if (q.holds(x, z)) {
+    if (open) { out.push([k, [], []]); continue; }
+    // The foot of a mast comes last, because the last outline is the one that is drawn on.
+    if (stack) { for (const b of q.raw.buildings.filter((o) => inside(o[6][0], x * 10, z * 10)).sort((a, b) => b[0] - a[0])) out.push([k, b[6][0], b[6]]); continue; }
+    const b = q.raw.buildings.find((o) => !o[1] && (!h || Math.abs(o[0] - h * 10) < 1) && inside(o[6][0], x * 10, z * 10)); if (b) out.push([k, b[6][0], b[6]]);
+  }
   return out;
 }
 const BEAM = lin(0xe9e4d8);
@@ -179,6 +187,18 @@ function surveyed(q: Square) {
   for (const s of SURVEY) if (s[0] > q.x - 200 && s[1] > q.z - 200 && s[0] < q.x + q.size + 200 && s[1] < q.z + q.size + 200) for (const b of q.raw.buildings) if (inside(b[6][0], s[0] * 10, s[1] * 10)) out.set(b[6], s);
   return out;
 }
+const WALLS = CLAY.map((c) => lin(c).map((v) => v * 0.86)), GATES = [0x4a2a1a, 0x6f4022, 0x2b2c2e, 0x7d5230, 0x39503f, 0x5b3a2a].map(lin), COPING = [0x8f9aa0, 0x8a8278, 0x7a4a3a].map(lin), GAS = lin(0xe0a21c);
+/** One stretch of the wall round a yard: plaster under a tin coping, here and there a carved gate with a lintel, and the yellow gas pipe that runs along the lanes. */
+function yardWall(s: Soup, f: number[]) {
+  const ax = f[0] / 10, az = f[1] / 10, l = Math.hypot(f[2] / 10 - ax, f[3] / 10 - az); if (l < 0.1) return; const dx = (f[2] / 10 - ax) / l, dz = (f[3] / 10 - az) / l;
+  // Stretches of about seventeen metres belong to one yard and look the same.
+  const yard = Math.abs(Math.floor(ax / 17) * 73 + Math.floor(az / 17) * 151), own = Math.abs(Math.round(ax * 7 + az * 13)), h = 2.35 + (yard % 5) * 0.17, col = WALLS[yard % WALLS.length], tin = COPING[yard % 3];
+  const box = (u0: number, u1: number, y0: number, y1: number, d: number, c: number[]) => { const P = (u: number, y: number, k: number) => [ax + dx * u + dz * d * k, y, az + dz * u - dx * d * k]; for (const k of [1, -1]) s.quad(P(u0, y0, k), P(u0, y1, k), P(u1, y1, k), P(u1, y0, k), [dz * k, 0, -dx * k], c); s.quad(P(u0, y1, 1), P(u0, y1, -1), P(u1, y1, -1), P(u1, y1, 1), [0, 1, 0], c); for (const [u, k] of [[u0, -1], [u1, 1]]) s.quad(P(u, y0, 1), P(u, y1, 1), P(u, y1, -1), P(u, y0, -1), [dx * k, 0, dz * k], c); };
+  box(0, l, 0, h, 0.12, col); box(0, l, h, h + 0.08, 0.24, tin); box(0, l, 0, 0.35, 0.15, col.map((v) => v * 0.7));
+  if (yard % 5 < 2 && l > 4.5) { const b = lin(0xcdb283); box(0, l, 0, 0.75, 0.2, b); box(0, l, h - 0.25, h + 0.05, 0.22, b); for (const u of [0, l - 0.5]) box(u, u + 0.5, 0.75, h - 0.25, 0.2, b); } // panels of plaster framed in brick
+  if (l > 4.5 && own % 5 < 2) { const m = l / 2, c = GATES[own % GATES.length], hi = Math.max(h, 2.7) + 0.25; box(m - 1.85, m + 1.85, 0, hi, 0.2, col.map((v) => Math.min(1, v * 1.12))); box(m - 2, m + 2, hi, hi + 0.12, 0.4, tin); for (let k = 0; k < 4; k++) { const u = m - 1.5 + k * 0.76; box(u, u + 0.72, 0.05, 2.45, 0.23, c); for (const [y0, y1] of [[0.25, 0.95], [1.15, 2.25]]) box(u + 0.13, u + 0.59, y0, y1, 0.25, c.map((v) => v * 1.5)); } }
+  else if (yard % 3 && l > 3) { box(0, l, h + 0.45, h + 0.53, 0.04, GAS); box(l / 2 - 0.04, l / 2 + 0.04, h, h + 0.45, 0.04, GAS); }
+}
 function* buildings(q: Square, group: THREE.Group): Generator<void> {
   let n = 0; const known = surveyed(q), own = new Set(sites(q).filter(([k]) => SITES[k].whole).map(([, , rings]) => rings));
   const walls = new Map<string, Soup>(), roofs = new Map<string, Soup>(), get = (m: Map<string, Soup>, k: string) => { let s = m.get(k); if (!s) m.set(k, (s = new Soup())); return s; };
@@ -189,12 +209,13 @@ function* buildings(q: Square, group: THREE.Group): Generator<void> {
     const flat = !pitched, top = h + (flat && h > 5 ? 0.7 : 0);
     // A beam or canopy held up by posts has no windows.
     if (mh > 4 && h - mh < 5) { for (const ring of rings) for (let i = 0, n = ring.length; i < n; i += 2) { const j = (i + 2) % n, ax = ring[i] / 10, az = ring[i + 1] / 10, bx = ring[j] / 10, bz = ring[j + 1] / 10, l = Math.hypot(bx - ax, bz - az); if (l > 0.05) R.quad([ax, mh, az], [ax, top, az], [bx, top, bz], [bx, mh, bz], [(bz - az) / l, 0, -(bx - ax) / l], BEAM); } } else
-    for (const ring of rings) wallRing(W, ring, mh, top, FACADES[kind], tint, seed);
+    for (const ring of rings) wallRing(W, ring, mh, top, FACADES[kind], tint, seed, 0.1, kind === 'house' && top < 5.2 ? key : -1);
     if (flat) { capRing(R, rings, h, FLAT[key % 3]); if (mh > 1) capRing(R, rings, mh, FLAT[1]);
       if (h > 5) for (const ring of rings) coping(R, ring, top, tint.map((v) => v * 0.8));
       if (h > 9 && !mh && r() > 0.3) { const [ox, oz, ang, hl, hw] = obb(r0); if (hl > 8 && hw > 5) boxOn(R, ox, h, oz, 3 + r() * 3, 2.4, 2.6, ang, tint.map((v) => v * 0.75)); }
     } else hip(R, r0, h, ROOFS[key % ROOFS.length]);
   }
+  let w = 0; for (const f of q.raw.fences) if (f[f.length - 1] === Rail.Clay) { if (++w % 200 === 0) yield; yardWall(get(roofs, `${Math.floor(f[0] / 10 / CHUNK)},${Math.floor(f[1] / 10 / CHUNK)}`), f); }
   const { walls: mats, roof } = materials(), put = (s: Soup, mat: THREE.Material) => { const m = new THREE.Mesh(s.geo(q.x, q.z), mat); m.castShadow = m.receiveShadow = true; group.add(m); };
   for (const [k, s] of walls) { put(s, mats[+k.split(',')[2]]); if (s.p.length > 60_000) yield; }
   for (const s of roofs.values()) put(s, roof);

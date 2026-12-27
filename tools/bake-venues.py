@@ -105,5 +105,17 @@ for score, sign, kind, x, z, label in keep:
     if label.lower() != sign.lower(): rec.append(label)
     out.append(rec)
 say('on walls', len(out), 'no wall', dict(lost), 'of chains', bare); say(collections.Counter(KINDS[r[1]] for r in out)); say({s: sum(r[0] == s for r in out) for s in sorted({c[1] for c in CHAINS})})
+# ── no yard wall of a mahalla may stand before a door ──
+def pack(name, data): raw = json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode(); z = zlib.compressobj(9, zlib.DEFLATED, -15); open(f'{OUT}/{name}.js', 'w').write(f'mapFile("{name}","{base64.b64encode(z.compress(raw) + z.flush()).decode()}")\n')
+before = collections.defaultdict(list); cut = 0
+for r in out:
+    x, z, a = r[2] / 10, r[3] / 10, math.radians(r[4] / 10); path = LineString([(x + math.cos(a) * .5, z + math.sin(a) * .5), (x + math.cos(a) * 8, z + math.sin(a) * 8)]).buffer(r[5] / 20, cap_style='flat')
+    for i in range(int((x - 12) // TILE), int((x + 12) // TILE) + 1):
+        for j in range(int((z - 12) // TILE), int((z + 12) // TILE) + 1):
+            if (i, j) in tiles: before[i, j].append(path)
+for (i, j), paths in before.items():
+    d = read(f'{i}_{j}'); S2 = STRtree(paths); w = undo(d['walls'], 4); w = [w[k:k + 4] for k in range(0, len(w), 4)]; kept = [f for f in w if not len(S2.query(LineString([(f[0] / 10, f[1] / 10), ((f[0] + f[2]) / 10, (f[1] + f[3]) / 10)]), 'intersects'))]
+    if len(kept) < len(w): cut += len(w) - len(kept); q = [v for f in kept for v in f]; d['walls'] = [v - (q[k - 4] if k > 3 else 0) for k, v in enumerate(q)]; pack(f'{i}_{j}', d)
+say('walls taken away before doors', cut)
 city['venues'] = out; raw = json.dumps(city, ensure_ascii=False, separators=(',', ':')).encode(); z = zlib.compressobj(9, zlib.DEFLATED, -15); body = base64.b64encode(z.compress(raw) + z.flush()).decode()
 open(f'{OUT}/city.js', 'w').write(f'mapFile("city","{body}")\n'); say('city.js', round(len(body) / 1e6, 1), 'MB')

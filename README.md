@@ -77,6 +77,8 @@ node tools/pack-city.mjs <natija>         # public/map/ ga joylaydi
 
 Xaritada yo'q, panoramalarga qarab qo'shilgan narsalar `tools/bake-city.py` ichida: `WIDER` (qatorlar soni), `PAINTED` (ikki yo'nalish faqat chiziq bilan ajratilgan ko'chalar, qolganida beton ajratgich turadi), `FENCED` va `FENCES_LATER` (panjarali ko'chalar), `OPEN` (daraxt to'smaydigan joylar).
 
+Mahallalar: zich qurilgan hovlili uylarni `quarter()` topadi. U tor ko'chaning asfaltini devorgacha yetkazadi, hovlilarni ko'cha tomondan devor va darvoza bilan yopadi, ichkaridagi past xonalarni qo'shadi (`walls` va `court` maydonlari). Devorni o'yinda `src/world/city.ts` ichidagi `yardWall` chizadi. Hastimom atrofidagi yangi g'ishtin uylar `src/world/quarter.ts` ichida.
+
 ## Mashina modellari
 
 Hamma 129 ta mashina, avtobus va yuk mashinasining modeli Sketchfab mualliflariniki, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) litsenziyasi bilan. Mualliflar ro'yxati va yangi mashina qo'shish yo'li: [docs/car-models.md](docs/car-models.md).

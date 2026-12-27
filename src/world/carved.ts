@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { capRing, lin, Soup } from './city';
 import { city, lit } from './light';
-import { brickTexture } from './textures';
+import { brickTexture, mosaicTexture } from './textures';
 
 /** A window or a door: how far it is from the middle of its bay, its width, and where it begins and ends above the ground. */
 export interface Opening { u?: number; w: number; y0: number; y1: number; arch?: boolean; /** Width of the moulding around it. */ trim?: number; /** Upright bars of the frame. */ bars?: number; door?: boolean }
@@ -19,7 +19,7 @@ export interface Front {
 export interface Metal { col: number; rise?: number; pitch?: number; /** Where it begins, if below the top of the highest wall. */ from?: number; solar?: boolean; /** White skylights in a row. */ lights?: boolean }
 /** Everything one carved building is made of, by material. */
 export class Carving {
-  readonly wall = new Soup(); readonly plain = new Soup(); readonly pane = new Soup(); readonly bright = new Soup(); private windows = 0;
+  readonly wall = new Soup(); readonly plain = new Soup(); readonly pane = new Soup(); readonly bright = new Soup(); /** Glass with a colour of its own. */ readonly tint = new Soup(); /** Glazed tiles with a pattern. */ readonly tile = new Soup(); private windows = 0;
   /** Goes round an outline in decimetres; `pick` tells which front each wall has. */
   round(ring: number[], pick: (length: number, i: number) => Front, roof?: Metal) {
     const n = ring.length / 2; let top = 0;
@@ -35,13 +35,13 @@ export class Carving {
   /** One window in three is lit in the evening. */
   glass() { return (this.windows++ * 7919) % 10 < 3 ? this.bright : this.pane; }
   meshes(): THREE.Mesh[] {
-    const M = materials(); return ([['wall', M.wall], ['plain', M.plain], ['pane', M.pane], ['bright', M.bright]] as const).filter(([k]) => this[k].p.length).map(([k, m]) => { const o = new THREE.Mesh(this[k].geo(), m); o.castShadow = k === 'wall' || k === 'plain'; o.receiveShadow = true; if (k === 'bright') o.onBeforeRender = () => { m.emissiveIntensity = city.night.value * 0.8; }; return o; });
+    const M = materials(); return ([['wall', M.wall], ['plain', M.plain], ['pane', M.pane], ['bright', M.bright], ['tint', M.tint], ['tile', M.tile]] as const).filter(([k]) => this[k].p.length).map(([k, m]) => { const o = new THREE.Mesh(this[k].geo(), m); o.castShadow = k === 'wall' || k === 'plain'; o.receiveShadow = true; if (k === 'bright') o.onBeforeRender = () => { m.emissiveIntensity = city.night.value * 0.8; }; return o; });
   }
 }
-let made: Record<'wall' | 'plain' | 'pane' | 'bright', THREE.MeshStandardMaterial> | null = null;
+let made: Record<'wall' | 'plain' | 'pane' | 'bright' | 'tint' | 'tile', THREE.MeshStandardMaterial> | null = null;
 function materials() {
   const Std = THREE.MeshStandardMaterial, glass = { color: 0x33434d, roughness: 0.1, metalness: 0.65 };
-  return (made ??= { wall: lit(new Std({ map: brickTexture(), vertexColors: true, roughness: 0.9 }), { reach: 11 }), plain: lit(new Std({ vertexColors: true, roughness: 0.75 }), { reach: 11 }), pane: new Std(glass), bright: new Std({ ...glass, emissive: 0xffc27a, emissiveIntensity: 0 }) });
+  return (made ??= { wall: lit(new Std({ map: brickTexture(), vertexColors: true, roughness: 0.9 }), { reach: 11 }), plain: lit(new Std({ vertexColors: true, roughness: 0.75 }), { reach: 11 }), pane: new Std(glass), bright: new Std({ ...glass, emissive: 0xffc27a, emissiveIntensity: 0 }), tint: new Std({ vertexColors: true, roughness: 0.14, metalness: 0.45 }), tile: lit(new Std({ map: mosaicTexture(), vertexColors: true, roughness: 0.4 }), { reach: 11 }) });
 }
 const DEEP = 0.26;
 /** One wall seen from outside: `u` metres along it, `y` above the ground, `d` out of it. */

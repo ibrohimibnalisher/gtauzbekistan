@@ -8,7 +8,7 @@ export type Seen = [x: number, z: number, look: Facade, wall: number, height?: n
  */
 export const SURVEY: readonly Seen[] = [
   // Around the square of Amir Temur
-  [-104.6, -163.5, 'arcade', 0xf3dfae, 15], [-177.4, 98.8, 'arcade', 0xf4e4c0], [118.9, -128.5, 'arcade', 0xf6d99a, 11.5],
+  [-665.5, -748.2, 'ribs', 0xeef0f1], [-587.7, -720.7, 'ribs', 0xeef0f1], [-104.6, -163.5, 'arcade', 0xf3dfae, 15], [-177.4, 98.8, 'arcade', 0xf4e4c0], [118.9, -128.5, 'arcade', 0xf6d99a, 11.5],
   // Amir Temur avenue, north
   [78.9, -320.6, 'plaster', 0xe9e2d2], [103.9, -320.7, 'ribs', 0xf4f3ee, 19], [35.6, -335.4, 'plaster', 0xf3dfae, 9.5], [8.7, -577.1, 'blue', 0xd6dcda], [33, -586.3, 'white', 0xe9e4d8],
   [147.1, -710.3, 'ribs', 0xb9bdbd, 24], [158, -655.4, 'shop', 0xd8cfbf], [166.5, -661.5, 'blue', 0xe2d8c4, 26], [170.1, -664.1, 'plaster', 0xe2d8c4], [238.3, -636.2, 'blue', 0xe6ddca, 22], [268.4, -641.8, 'blue', 0xe6ddca, 22],
@@ -25,4 +25,6 @@ export const SURVEY: readonly Seen[] = [
   [-279.2, -788.4, 'blue', 0xf4f1e8], [-251.9, -851.4, 'panel', 0xf4f3ee, 25], [-119.9, -626, 'blue', 0xf5f6f4, 30], [-633, -923.7, 'ribs', 0xf3ecd9], [-494.5, -853.8, 'plaster', 0xf4e3b4], [-460.7, -859.4, 'plaster', 0xf4e3b4], [-458.6, -884, 'plaster', 0xf2dcb0],
   // Islom Karimov and Sharof Rashidov
   [-266.5, 474, 'plaster', 0xf0e2b6, 13], [-623.5, 368.1, 'white', 0xf0ebdd], [-647.2, 241, 'plaster', 0xf0d8c0], [-651.1, 225.5, 'plaster', 0xf0d8c0], [-385.1, 479.6, 'arcade', 0xf7e2b0, 8], [-985.2, 161.6, 'brick', 0xf3dfb4, 17], [-1115.1, 309.4, 'panel', 0xc9c6bd],
+  // Tashkent City, the houses beside Nest One
+  [-2241.7, -92.8, 'panel', 0xcfcdc7], [-2383, -91.9, 'panel', 0xcfcdc7], [-2257.3, -124.8, 'panel', 0xcfcdc7], [-2401.3, -124.1, 'panel', 0xd6d3cc],
 ];
