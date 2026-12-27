@@ -2,7 +2,7 @@ import { type Carving, type Front, type Metal, type Side } from './carved';
 import { lin } from './city';
 
 /** Buildings of Amir Temur street south of the square, down to the Moscow university, measured and drawn in the way of centre.ts. */
-const rows = (n: number, y: number, step: number, o: { u?: number; w: number; h: number; trim?: number; bars?: number; arch?: boolean }) => Array.from({ length: n }, (_, i) => ({ u: o.u, w: o.w, y0: y + i * step, y1: y + i * step + o.h, trim: o.trim, bars: o.bars ?? 1, arch: o.arch }));
+export const rows = (n: number, y: number, step: number, o: { u?: number; w: number; h: number; trim?: number; bars?: number; arch?: boolean }) => Array.from({ length: n }, (_, i) => ({ u: o.u, w: o.w, y0: y + i * step, y1: y + i * step + o.h, trim: o.trim, bars: o.bars ?? 1, arch: o.arch }));
 /** The long house of white stone: small arches over a red granite foot, blue glass four storeys high above them. */
 const BLUE: Front = { height: 23.6, bay: 7, smooth: true, wall: 0xe4e7e6, trim: 0xf3f4f2, frame: 0x33475a, base: { h: 1.7, col: 0x7a4a3c }, openings: [...rows(1, 2.5, 0, { u: -1.7, w: 1.1, h: 2.5, trim: 0.14, arch: true }), ...rows(1, 2.5, 0, { u: 1.7, w: 1.1, h: 2.5, trim: 0.14, arch: true })], bands: [{ y: 6, h: 0.5, out: 0.4 }, { y: 20.3, h: 0.4, out: 0.3 }, { y: 22.6, h: 1, out: 0.9, teeth: 1 }] };
 const SLAB: Front = { ...BLUE, bay: 5.6, openings: [{ w: 1.9, y0: 2.4, y1: 5.2, bars: 1 }] };
@@ -33,14 +33,14 @@ const PALACE: Front = { height: 9.8, bay: 4.4, smooth: true, wall: 0xddd8ce, tri
 const MAROON: Metal = { col: 0x82333f, rise: 3 }, RED: Metal = { col: 0xa03a34, rise: 3 }, GREEN: Metal = { col: 0x3f6a58, rise: 1.6 }, SOLAR: Metal = { col: 0x4d5a5c, rise: 2, solar: true };
 
 export const TEMUR_SOUTH = {
-  blueLong: { x: -108, z: 429.8, whole: true }, arched: { x: -45.9, z: 485.9, whole: true }, longPalace: { x: -57.3, z: 567.4, whole: true }, blueCorner: { x: -172, z: 554.6, whole: true }, no14: { x: -154.4, z: 687.3, whole: true }, slits: { x: -158.5, z: 776.8, whole: true },
+  blueLong: { x: -108, z: 429.8, whole: true }, arched: { x: -45.9, z: 485.9, whole: true }, longPalace: { x: -57.3, z: 567.4, whole: true }, blueCorner: { x: -172, z: 554.6, whole: true }, no14: { x: -154.4, z: 687.3, whole: true }, slitHouse: { x: -158.5, z: 776.8, whole: true },
   tower: { x: -166.7, z: 817.2, h: 42.8, whole: true }, towerCore: { x: -166.7, z: 818.7, h: 49.4, whole: true }, towerRing: { x: -166.7, z: 820.9, h: 10.4, whole: true }, no15: { x: -74.1, z: 686.9, whole: true }, no17: { x: -76.4, z: 734, whole: true }, no19: { x: -89.4, z: 777.9, whole: true }, no19wing: { x: -11.9, z: 792.2, whole: true },
   school31: { x: 111.7, z: 1032, whole: true }, lomonosov: { x: 106.8, z: 1148.2, whole: true }, no37: { x: 157.1, z: 1086.5, whole: true }, no35: { x: 178.2, z: 1049.5, whole: true }, no39: { x: 269.1, z: 1171.2, whole: true },
 } as const;
 export type OnTemurSouth = keyof typeof TEMUR_SOUTH;
 
 /** White columns before a wall with a beam, and over it a gable when `rise` is given. */
-function portico(c: Carving, s: Side, u0: number, u1: number, o: { n: number; foot: number; top: number; out: number; r: number; rise?: number; field?: number; roof?: number; col?: number }) {
+export function portico(c: Carving, s: Side, u0: number, u1: number, o: { n: number; foot: number; top: number; out: number; r: number; rise?: number; field?: number; roof?: number; col?: number }) {
   const white = lin(o.col ?? 0xf5f2e9), { foot, top, out } = o, step = lin(0xaaa094), w = u1 - u0; s.block(u0 - 0.6, 0, u1 + 0.6, foot, 0, out + 1, step); for (let i = 1; i < 5; i++) s.block(u0 - 0.6, 0, u1 + 0.6, foot * (1 - i / 5), out + 1, out + 1 + i * 0.34, step);
   for (let i = 0; i < o.n; i++) { const u = u0 + o.r * 1.4 + (i * (w - o.r * 2.8)) / (o.n - 1); s.block(u - o.r * 1.35, foot, u + o.r * 1.35, foot + 0.4, out - o.r * 1.35, out + o.r * 1.35, white); s.column(u, foot + 0.4, top - 0.5, o.r, out, white); s.block(u - o.r * 1.4, top - 0.55, u + o.r * 1.4, top, out - o.r * 1.4, out + o.r * 1.4, white); }
   const d = out + o.r * 1.6; s.block(u0 - 0.2, top, u1 + 0.2, top + 1, 0, d, white); s.block(u0 - 0.5, top + 1, u1 + 0.5, top + 1.3, 0, d + 0.4, white); if (!o.rise) return;
@@ -70,7 +70,7 @@ export function carveTemurSouth(kind: OnTemurSouth, ring: number[], c: Carving) 
     for (const u of [L * 0.2, L * 0.5, L * 0.8]) { s.face(u - 1.25, 1, u + 1.25, 4.6, 0.16, dark, c.pane); s.block(u - 1.45, 6.6, u + 1.45, 10.6, 0.05, 0.14, white); s.face(u - 1.2, 6.8, u + 1.2, 10.4, 0.18, lin(0x6c8a92), c.tint); s.block(u - 0.05, 6.8, u + 0.05, 10.4, 0.18, 0.26, white); s.block(u - 1.2, 9, u + 1.2, 9.1, 0.18, 0.26, white); }
     portico(c, s, 0.4, L - 0.4, { n: 4, foot: 1, top: 12, out: 1.9, r: 0.55, rise: 2.8, field: 0xe9d595, roof: 0x82333f }); s.block(L / 2 - 0.6, 5, L / 2 + 0.6, 6.2, 0.14, 0.3, lin(0xc9b27a)); for (const i of [0, 4, 7]) { const t = edge(i); for (let u = 5; u < t.l - 3; u += 11) t.block(u, 11.8, u + 1.6, 14.4, -4, -2.8, wall); }
   }
-  if (kind === 'slits') {
+  if (kind === 'slitHouse') {
     c.round(ring, () => SLITS); const s = edge(0), steel = lin(0x39444f); // The northern half has a dark frame with thin blue fins over glass.
     s.block(0, 16.2, 24.4, 17.6, 0, 1.3, steel); s.block(23.4, 3.8, 24.4, 16.2, 0, 1.3, steel); s.block(0, 3.8, 0.9, 16.2, 0, 1.3, steel); s.face(0.9, 4.2, 23.4, 16.2, 0.3, lin(0x5f7f94), c.tint); for (let u = 2; u < 23; u += 1.5) s.block(u, 4.2, u + 0.3, 16.2, 0.3, 1.05, lin(u % 4 < 2 ? 0xe6eaec : 0x7f9db4)); s.block(6, 3.2, 18, 3.8, 0, 3.4, steel);
   }

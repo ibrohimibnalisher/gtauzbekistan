@@ -78,7 +78,7 @@ const NINE: Front = {
 const TEAL: Front = { height: 7.4, bay: 2.4, smooth: true, wall: 0x3b4650, trim: 0x55626c, frame: 0x23292e, base: { h: 0.3, col: 0x2c3136 }, openings: [{ w: 1.9, y0: 0.4, y1: 3, bars: 1 }, { w: 1.9, y0: 4, y1: 6.5, bars: 1 }], bands: [{ y: 3.3, h: 0.4, out: 0.2 }, { y: 6.9, h: 0.5, out: 0.4 }] };
 const ROOF = { bank: { col: 0xc2303c, rise: 0.8, from: 20.8, solar: true }, salmon: { col: 0xc2604c, rise: 3.6, solar: true }, crimson: { col: 0xa8374a, rise: 4.2, solar: true }, orange: { col: 0xd89a55, rise: 4.6 }, pale: { col: 0xc3cbca, rise: 1.6, solar: true }, red: { col: 0xb04a54, rise: 4.4 }, brown: { col: 0x5d4a45, rise: 3.2 }, tin: { col: 0x9fb0b4, rise: 2.4 }, brick: { col: 0xa8444c, rise: 3 }, slate: { col: 0x77828a, rise: 2.6 } } satisfies Record<string, Metal>;
 
-export type OnAvenue = 'bands' | 'old' | 'office' | 'orange' | 'awned' | 'ochre' | 'flats' | 'shops' | 'yellow' | 'stepped' | 'loggias' | 'two' | 'north' | 'yard' | 'lemon' | 'bankLeft' | 'bankMid' | 'bankRight' | 'nine' | 'teal' | 'cars';
+export type OnAvenue = 'bands' | 'old' | 'office' | 'orange' | 'awned' | 'ochre' | 'avenueFlats' | 'shops' | 'yellow' | 'stepped' | 'loggias' | 'two' | 'north' | 'avenueYard' | 'lemon' | 'bankLeft' | 'bankMid' | 'bankRight' | 'nine' | 'teal' | 'cars';
 export function carveAvenue(kind: OnAvenue, ring: number[], c: Carving) {
   const n = ring.length / 2, P = (i: number) => { const k = ((i % n) + n) % n; return [ring[2 * k] / 10, ring[2 * k + 1] / 10]; }, long = (i: number) => { const a = P(i), b = P(i + 1); return Math.hypot(b[0] - a[0], b[1] - a[1]); }, edge = (i: number) => c.side(P(i), P(i + 1));
   const white = lin(0xeeece4), stone = lin(STONE), dark = lin(0x22282c), grey = lin(0x8a847a);
@@ -103,8 +103,8 @@ export function carveAvenue(kind: OnAvenue, ring: number[], c: Carving) {
     for (let i = 0; i < k; i++) { const u = ((i + 0.5) * s.l) / k; for (const y of [7.1, 10.3]) { s.bow(u - 0.95, u + 0.95, y, 0.75, 0, 0.6, green, green); s.block(u - 0.95, y - 0.25, u + 0.95, y, 0.05, 0.62, green); } s.block(u - 1.1, 8.1, u + 1.1, 8.25, 0, 0.6, white); }
     for (const u of [0.9, s.l * 0.2, s.l * 0.8, s.l - 0.9]) s.block(u - 0.4, 4.3, u + 0.4, 11.6, 0, 0.7, white); s.block(0, 5.2, s.l, 5.3, 1.35, 1.48, white); for (let u = 0.2; u < s.l; u += 0.45) s.block(u, 4.35, u + 0.14, 5.2, 1.37, 1.46, white); s.block(s.l / 2 - 4, 3.1, s.l / 2 + 4, 3.8, 1.5, 3.6, green);
   }
-  if (kind === 'ochre' || kind === 'flats') {
-    c.round(ring, (l) => (l < 16 ? (kind === 'flats' ? LATTICE : { ...OCHRE, openings: [] }) : kind === 'flats' ? FLATS : OCHRE)); const y0 = kind === 'flats' ? 3.6 : 5.3, floors = 3;
+  if (kind === 'ochre' || kind === 'avenueFlats') {
+    c.round(ring, (l) => (l < 16 ? (kind === 'avenueFlats' ? LATTICE : { ...OCHRE, openings: [] }) : kind === 'avenueFlats' ? FLATS : OCHRE)); const y0 = kind === 'avenueFlats' ? 3.6 : 5.3, floors = 3;
     // Loggias stand out of the wall in columns, every fourth bay.
     for (let i = 0; i < n; i++) if (long(i) > 30) { const s = edge(i), k = Math.round(s.l / 3.7), w = s.l / k; for (let q = 1; q < k; q += 4) for (let f = 0; f < floors; f++) { const y = y0 + f * 3.1; s.block(q * w + 0.1, y, (q + 1) * w - 0.1, y + 1.05, 0, 1.15, white); s.face(q * w + 0.3, y + 1.1, (q + 1) * w - 0.3, y + 2.6, 0.7, [1, 1, 1], c.pane); s.block(q * w + 0.1, y + 2.65, (q + 1) * w - 0.1, y + 2.8, 0, 1.15, white); } }
   }
@@ -115,7 +115,7 @@ export function carveAvenue(kind: OnAvenue, ring: number[], c: Carving) {
     for (let i = 0; i < n; i++) if (long(i) > 12) { const s = edge(i), k = Math.round(s.l / 7), w = s.l / k; for (let q = 0; q < k; q++) for (let f = 0; f < 3; f++) { const y = 3.9 + f * 3.2, u = q * w; s.block(u + 0.2, y, u + w - 1.9, y + 1, 0, 1.05, white); s.face(u + 0.3, y + 1, u + w - 2, y + 2.95, 0.95, [1, 1, 1], c.pane); for (let b = 0.3; b < w - 2; b += 1.5) s.block(u + b, y + 1, u + b + 0.09, y + 2.95, 0.95, 1.02, white); s.block(u + w - 1.7, y, u + w - 0.1, y + 2.98, 0.4, 0.95, block); for (let r = 0; r < 5; r++) for (let h = 0; h < 3; h++) s.face(u + w - 1.56 + h * 0.5, y + 0.2 + r * 0.56, u + w - 1.26 + h * 0.5, y + 0.52 + r * 0.56, 0.96, hole); } }
   }
   if (kind === 'two') { c.round(ring, () => TWO, ROOF.tin); const s = edge(3); s.face(s.l - 7.2, 0, s.l - 2.4, 4.1, 0.04, lin(0x2a2622)); s.block(s.l - 7.8, 0, s.l - 7.2, 4.6, 0, 0.2, stone); s.block(s.l - 2.4, 0, s.l - 1.8, 4.6, 0, 0.2, stone); }
-  if (kind === 'north' || kind === 'yard') c.round(ring, () => ({ ...OLD, openings: [OLD.openings[0], ...OLD.openings.slice(2)] }), ROOF.brick);
+  if (kind === 'north' || kind === 'avenueYard') c.round(ring, () => ({ ...OLD, openings: [OLD.openings[0], ...OLD.openings.slice(2)] }), ROOF.brick);
   if (kind === 'lemon') c.round(ring, () => LEMON, ROOF.brick);
   if (kind === 'bankLeft' || kind === 'bankRight') c.round(ring, () => BANK);
   if (kind === 'bankMid') {
@@ -132,4 +132,4 @@ export function carveAvenue(kind: OnAvenue, ring: number[], c: Carving) {
   if (kind === 'yellow') c.round(ring, () => YELLOW, ROOF.red);
 }
 /** A point inside each of them. */
-export const AVENUE: Record<OnAvenue, { x: number; z: number; whole: true }> = Object.fromEntries(([['bands', 440.3, -299.7], ['old', 477.4, -320.6], ['office', 392, -440], ['orange', 395, -386], ['awned', 471.2, -363.6], ['ochre', 627.4, -414.8], ['flats', 655.3, -345.2], ['shops', 806.5, -423], ['yellow', 836.9, -532.4], ['stepped', 939.3, -658.7], ['loggias', 973.7, -526.6], ['two', 909.5, -488], ['north', 1051.5, -519.4], ['yard', 1011.5, -519.9], ['lemon', 739, -480], ['bankLeft', 349, -378], ['bankMid', 362, -356], ['bankRight', 383, -349], ['nine', 506, -469], ['teal', 588, -390], ['cars', 534.9, -410.9]] as const).map(([k, x, z]) => [k, { x, z, whole: true }])) as Record<OnAvenue, { x: number; z: number; whole: true }>;
+export const AVENUE: Record<OnAvenue, { x: number; z: number; whole: true }> = Object.fromEntries(([['bands', 440.3, -299.7], ['old', 477.4, -320.6], ['office', 392, -440], ['orange', 395, -386], ['awned', 471.2, -363.6], ['ochre', 627.4, -414.8], ['avenueFlats', 655.3, -345.2], ['shops', 806.5, -423], ['yellow', 836.9, -532.4], ['stepped', 939.3, -658.7], ['loggias', 973.7, -526.6], ['two', 909.5, -488], ['north', 1051.5, -519.4], ['avenueYard', 1011.5, -519.9], ['lemon', 739, -480], ['bankLeft', 349, -378], ['bankMid', 362, -356], ['bankRight', 383, -349], ['nine', 506, -469], ['teal', 588, -390], ['cars', 534.9, -410.9]] as const).map(([k, x, z]) => [k, { x, z, whole: true }])) as Record<OnAvenue, { x: number; z: number; whole: true }>;

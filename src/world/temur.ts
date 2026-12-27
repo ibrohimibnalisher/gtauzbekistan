@@ -31,8 +31,8 @@ const NURSERY: Front = { height: 7.2, bay: 3.4, wall: 0xf0e3bf, trim: 0xf8f5ea, 
 const TEAL: Metal = { col: 0x2e6c78, rise: 4, solar: true }, RED: Metal = { col: 0xa8412f, rise: 2.4 }, MANSARD: Metal = { col: 0x3b3432, rise: 3.2, pitch: 0.9 };
 
 export const TEMUR = {
-  law: { x: 35.6, z: -335.4, whole: true }, palace: { x: 0.1, z: -571.4, h: 60, whole: true }, palaceFoot: { x: 3, z: -530, h: 6, whole: true }, palaceHall: { x: 24.4, z: -530.1, h: 11, whole: true }, palaceDrum: { x: 36.7, z: -563.8, h: 11, whole: true },
-  strips: { x: 59.7, z: -735.6, whole: true }, ribbed: { x: 83.6, z: -810.2, whole: true }, peach: { x: 107.5, z: -896.8, whole: true }, stalls: { x: 100.8, z: -857, whole: true }, stars: { x: 158.2, z: -727.9, whole: true }, bricks: { x: 17.1, z: -904.4, whole: true }, nursery: { x: -31.6, z: -919, whole: true },
+  law: { x: 35.6, z: -335.4, whole: true }, northPalace: { x: 0.1, z: -571.4, h: 60, whole: true }, palaceFoot: { x: 3, z: -530, h: 6, whole: true }, palaceHall: { x: 24.4, z: -530.1, h: 11, whole: true }, palaceDrum: { x: 36.7, z: -563.8, h: 11, whole: true },
+  strips: { x: 59.7, z: -735.6, whole: true }, ribbedNorth: { x: 83.6, z: -810.2, whole: true }, peach: { x: 107.5, z: -896.8, whole: true }, stalls: { x: 100.8, z: -857, whole: true }, stars: { x: 158.2, z: -727.9, whole: true }, bricks: { x: 17.1, z: -904.4, whole: true }, nursery: { x: -31.6, z: -919, whole: true },
 } as const;
 export type OnTemur = keyof typeof TEMUR;
 
@@ -51,7 +51,7 @@ export function carveTemur(kind: OnTemur, ring: number[], c: Carving) {
     c.plain.quad(s.at(0.6, b, 4), s.at(m, top - 0.2, 4), s.at(m, top - 0.2, 4), s.at(L - 0.6, b, 4), out, yellow); for (const [u0, u1] of [[0, m], [L, m]]) { bar(s, u0, b + 0.15, u1, top, 0.5, 4.3, white); c.plain.quad(s.at(u0, b + 0.35, -3), s.at(u0, b + 0.35, 4.4), s.at(u1, top + 0.25, 4.4), s.at(u1, top + 0.25, -3), [0, 1, 0], lin(TEAL.col)); }
     for (const u of [L / 2 - 4.3, L / 2, L / 2 + 4.3]) s.face(u - 1.1, 0.9, u + 1.1, 4.1, 0.05, lin(0x4a2f20));
   }
-  if (kind === 'palace') {
+  if (kind === 'northPalace') {
     c.round(ring, (_, i) => (i >= 3 && i <= 13 ? GLAZED : PANELS)); const teal = [lin(0x3f7f88), lin(0x4b8d95), lin(0x36727c)], fin = lin(0xd8d4c9);
     // The hollow side: glass in three shades between fins that run from the hall to the roof.
     for (let i = 3; i <= 13; i++) { const s = edge(i), k = Math.max(1, Math.round(s.l / 1.5)), w = s.l / k; for (let q = 0; q < k; q++) { for (let f = 0; f < 16; f++) s.face(q * w, 6 + f * 3.3, (q + 1) * w, 9 + f * 3.3, 0.06, teal[(q * 7 + f * 5 + i) % 3], c.tint); s.block(q * w - 0.13, 5.8, q * w + 0.13, 59.4, 0, 0.5, fin); } for (let f = 0; f < 16; f++) s.face(0, 9 + f * 3.3, s.l, 9.3 + f * 3.3, 0.08, lin(0x9fb0b0)); }
@@ -65,7 +65,7 @@ export function carveTemur(kind: OnTemur, ring: number[], c: Carving) {
     for (let i = 0; i < n; i++) { const a = P(i), b = P(i + 1), k = 1.07, A = [x + (a[0] - x) * k, z + (a[1] - z) * k], B = [x + (b[0] - x) * k, z + (b[1] - z) * k], nx = B[1] - A[1], nz = A[0] - B[0], l = Math.hypot(nx, nz) || 1; c.plain.tri([A[0], 10.4, A[1]], [x, 16.6, z], [B[0], 10.4, B[1]], brass, [(nx / l) * 0.6, 0.8, (nz / l) * 0.6]); }
   }
   if (kind === 'strips') c.round(ring, (l) => (l < 9 ? BLANK : STRIPS));
-  if (kind === 'ribbed') {
+  if (kind === 'ribbedNorth') {
     c.round(ring, () => RIBBED); const pale = lin(0xe3e6e5), steel = lin(0x7d858a);
     for (let i = 0; i < n; i++) { const s = edge(i), m = s.l / 2; s.face(m - 2.6, 4.4, m + 2.6, 44.6, 0.32, lin(0x6f97a8), c.tint); for (let y = 7.6; y < 44; y += 3.2) s.block(m - 2.6, y, m + 2.6, y + 0.35, 0.3, 0.42, pale); for (const u of [m - 2.8, m + 2.6]) s.block(u, 4.2, u + 0.2, 45.6, 0.2, 0.7, pale); for (let u = 0.2; u < s.l - 1; u += 2.6) s.block(u, 45, u + 1.5, 47, -0.4, 0.35, pale); }
     const s = edge(1); for (const [u, d, h] of [[6, -8, 11], [15, -12, 8], [20, -5, 6]]) { s.block(u, 44.5, u + 0.28, 45 + h, d, d + 0.28, steel); for (let k = 2; k < h; k += 2) s.block(u - 0.7, 45 + k, u + 1, 45.08 + k, d, d + 0.1, steel); } s.block(8, 44.4, 17, 47.6, -14, -5, lin(0xb4b9b9));

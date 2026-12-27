@@ -5,6 +5,7 @@ import { alleyView, avenueView } from './alley-view';
 import { Carving } from './carved';
 import { carveTemur, TEMUR, type OnTemur } from './temur';
 import { carveTemurSouth, TEMUR_SOUTH, type OnTemurSouth } from './temur-south';
+import { carveNavoi, NAVOI, type OnNavoi } from './navoi-street';
 import { cityPark, PARK } from './citypark';
 import { AVENUE, carveAvenue, type OnAvenue } from './avenue';
 import { carve, CARVED, type Carved } from './centre';
@@ -15,8 +16,8 @@ const Std = THREE.MeshStandardMaterial;
 /** Outlines of the known buildings of a square, in decimetres. */
 export type Known = Record<string, number[]>;
 /** Known buildings that the map does not mark by itself: a point inside each. `whole` ones take the place of the plain house. */
-export const SITES: Record<string, { x: number; z: number; whole: boolean; /** Stands where the map has no house. */ open?: true; /** Its height on the map, where one outline lies over another. */ h?: number }> = {
-  newChimes: { x: 84, z: 166, whole: true }, navoi: { x: -690, z: 207, whole: false }, chorsu: { x: -3729, z: -1742, whole: true }, ezgulik: { x: -884, z: -522, whole: false, open: true }, sayilgoh: { x: -240, z: -98, whole: false, open: true }, newTower: { x: 91.5, z: 159.5, whole: true }, avenue: { x: 480, z: -290, whole: false, open: true }, ...CARVED, ...AVENUE, ...PARK, ...TEMUR, ...TEMUR_SOUTH,
+export const SITES: Record<string, { x: number; z: number; whole: boolean; /** Stands where the map has no house. */ open?: true; /** Its height on the map, where one outline lies over another. */ h?: number; /** The map draws it as a pile of slices: all of them give way. */ stack?: true }> = {
+  newChimes: { x: 84, z: 166, whole: true }, navoi: { x: -690, z: 207, whole: false }, chorsu: { x: -3729, z: -1742, whole: true }, ezgulik: { x: -884, z: -522, whole: false, open: true }, sayilgoh: { x: -240, z: -98, whole: false, open: true }, newTower: { x: 91.5, z: 159.5, whole: true }, avenue: { x: 480, z: -290, whole: false, open: true }, ...CARVED, ...AVENUE, ...PARK, ...TEMUR, ...TEMUR_SOUTH, ...NAVOI,
 };
 
 /** The buildings everybody knows, made by hand on their true footprints. */
@@ -102,6 +103,7 @@ export function landmarks(S: Known, group: THREE.Group, statue: boolean) {
   const near = new Map<string, Carving>();
   const cell = ({ x, z }: { x: number; z: number }) => { const at = `${Math.floor(x / 250)},${Math.floor(z / 250)}`; let c = near.get(at); if (!c) near.set(at, (c = new Carving())); return c; };
   for (const k of Object.keys(CARVED) as Carved[]) if (S[k]) carve(k, S[k], cell(CARVED[k])); for (const k of Object.keys(AVENUE) as OnAvenue[]) if (S[k]) carveAvenue(k, S[k], cell(AVENUE[k])); for (const k of Object.keys(TEMUR) as OnTemur[]) if (S[k]) carveTemur(k, S[k], cell(TEMUR[k])); for (const k of Object.keys(TEMUR_SOUTH) as OnTemurSouth[]) if (S[k]) carveTemurSouth(k, S[k], cell(TEMUR_SOUTH[k]));
+  for (const k of Object.keys(NAVOI) as OnNavoi[]) if (S[k]) carveNavoi(k, S[k], cell(NAVOI[k]));
   for (const c of near.values()) for (const m of c.meshes()) group.add(m);
   if (S.hotel) { // Hotel Uzbekistan: an open book behind a concrete lattice
     const w = new Soup(), r = new Soup(), f = S.hotel, H = 66; let area = 0; for (let i = 0; i < f.length; i += 2) { const j = (i + 2) % f.length; area += f[i] * f[j + 1] - f[j] * f[i + 1]; } const ring = area > 0 ? f : (() => { const o: number[] = []; for (let i = f.length - 2; i >= 0; i -= 2) o.push(f[i], f[i + 1]); return o; })();
