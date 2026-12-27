@@ -20,6 +20,7 @@ import { Sim, type SimEvent } from './sim';
 import type { ServiceId } from './taxi/rules';
 import type { TaxiCommand, TaxiView } from './taxi/taxi';
 import { TaxiScene } from './taxi-scene';
+import { fillScreen, lensFor, TOUCH } from './touch';
 import { TrafficView } from './traffic-view';
 import { careerNotice, isCareerEvent } from './ui/career-notices';
 import { engaged } from './ui/taxi-look';
@@ -38,7 +39,12 @@ import { Sky } from './world/sky';
 type Mode = 'menu' | 'drive' | 'pause';
 const VIEWS = ['near', 'far', 'hood', 'cabin'] as const;
 const QUALITY = { eco: { shadow: 1024, max: 1, reach: 300, near: 38, bloom: false }, auto: { shadow: 2048, max: 1.5, reach: 520, near: 60, bloom: true }, ultra: { shadow: 4096, max: 2, reach: 900, near: 95, bloom: true } };
-const TRAFFIC = [0, 16, 34, 60];
+/** "Auto" and "eco" on a phone: its chip draws a fifth of what a computer's does. */
+const PHONE = { eco: { shadow: 0, max: 0.8, reach: 170, near: 18, bloom: false }, auto: { shadow: 1024, max: 1.5, reach: 260, near: 26, bloom: false }, ultra: QUALITY.auto };
+const LOOKS = TOUCH ? PHONE : QUALITY;
+const TRAFFIC = TOUCH ? [0, 9, 18, 32] : [0, 16, 34, 60];
+/** How far a phone draws the city, lamp posts and traffic. A thicker haze hides where it ends. */
+const SIGHT = { city: 1000, props: 230, cars: 240, haze: 0.0008 };
 const V = THREE.Vector3;
 
 /** Draws the core, plays its sounds and passes the player's wishes to it. */
@@ -49,17 +55,18 @@ export class Game implements Host {
   private audio = new Audio(); private input = new Input(); private running = false; private ratio = 1; private frames = 0; private spent = 0; private ceiling = 9; private hold = 0; private last = 0; private clock = 0; private orbit = 0.72; private camYaw = 0; private look = { yaw: 0, pitch: 0, idle: 0, on: false }; private shake = 0; private spin = 0; private horn = false; private lens = 58; private hudWait = 0; private pull = 1;
   constructor(readonly map: CityMap, canvas: HTMLCanvasElement, private ui: UI, readonly settings: Settings, private save: () => void, career: Career, private autosave: Autosave) {
     this.sim = new Sim(map, Math.random, { career, at: settings.at }); this.viewed = career.state.current;
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false })); this.pictures = new CarPictures(r);
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: TOUCH, powerPreference: 'high-performance', stencil: false })); this.pictures = new CarPictures(r);
     r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
-    this.sky = new Sky(r, this.scene, QUALITY[settings.quality].shadow); this.scene.add(this.beam, this.beam.target);
+    this.sky = new Sky(r, this.scene, LOOKS[settings.quality].shadow || 1024, TOUCH ? SIGHT.haze : 0); this.scene.add(this.beam, this.beam.target);
+    if (TOUCH) this.camera.far = SIGHT.city;
     this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.3, 0.55, 1); this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
   }
   /** Builds the scene in steps, so that the progress bar can move. */
   async build(step: (v: number) => Promise<void>) {
-    bakeLamps(this.map.raw, lotLights(this.sim.places)); await step(0.45); this.scene.add(buildCity(this.map).group); await step(0.7);
-    const q = QUALITY[this.settings.quality]; this.props = new Props(this.map); this.trees = new Trees(this.map, q.reach, q.near); this.scene.add(this.props.group, this.trees.group); await step(0.82);
-    this.cars = new TrafficView(Math.max(...TRAFFIC)); this.fx = new Effects(); this.posts = new CheckpointView(this.career.checkpoints); this.lots = new PlaceView(this.sim.places); this.scene.add(this.lots.group, this.cars.group, this.patrols.group, this.riders.group, this.fx.group, this.posts.group); this.setCar(); await step(0.92);
+    bakeLamps(this.map.raw, lotLights(this.sim.places)); await step(0.45); this.scene.add(buildCity(this.map, TOUCH ? 560 : Infinity).group); await step(0.7);
+    const q = LOOKS[this.settings.quality]; this.props = new Props(this.map, !TOUCH); this.trees = new Trees(this.map, q.reach, q.near); this.scene.add(this.props.group, this.trees.group); await step(0.82);
+    this.cars = new TrafficView(Math.max(...TRAFFIC), !TOUCH); this.fx = new Effects(); this.posts = new CheckpointView(this.career.checkpoints); this.lots = new PlaceView(this.sim.places); this.scene.add(this.lots.group, this.cars.group, this.patrols.group, this.riders.group, this.fx.group, this.posts.group); this.setCar(); await step(0.92);
     this.sim.command({ do: 'traffic', count: TRAFFIC[this.settings.traffic] }); this.quality(); this.sky.setTime(this.settings.time); this.audio.muted = !this.settings.sound; this.resize(); this.camYaw = this.sim.car.yaw;
     this.bind(); this.frame(0); await step(1);
   }
@@ -75,22 +82,22 @@ export class Game implements Host {
   /** Shows a colour on the car in the menu before it is paid for. Lost on driving off or on looking at another car. */
   tryColor(color: number | null) { this.tried = color; this.model.setColor(color ?? this.color(this.viewed)); }
   private setCar() {
-    const spec = carById(this.viewed); if (this.model) this.scene.remove(this.model.group); let m = this.models.get(spec.id); if (!m) { m = new CarModel(spec, this.color(spec.id)); m.group.rotation.order = 'YZX'; this.models.set(spec.id, m); }
+    const spec = carById(this.viewed); if (this.model) this.scene.remove(this.model.group); let m = this.models.get(spec.id); if (!m) { m = new CarModel(spec, this.color(spec.id)); m.group.rotation.order = 'YZX'; const trim = m.body.getObjectByName('trim'); if (TOUCH && trim) trim.castShadow = false; this.models.set(spec.id, m); }
     this.model = m; this.scene.add(m.group); this.tryColor(null);
   }
   private quality() {
-    const q = QUALITY[this.settings.quality], s = this.sky.sun.shadow; this.ratio = Math.min(devicePixelRatio, q.max); this.ceiling = 9; if (s.mapSize.x !== q.shadow) { s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; }
+    const q = LOOKS[this.settings.quality], s = this.sky.sun.shadow; this.sky.sun.castShadow = q.shadow > 0; this.ratio = Math.min(devicePixelRatio, q.max); this.ceiling = 9; if (q.shadow && s.mapSize.x !== q.shadow) { s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; }
     this.trees.reach = q.reach; this.trees.nearR = q.near; this.trees.refresh(); this.bloom.enabled = q.bloom; this.resize();
   }
   private resize() { const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(this.ratio); this.composer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   /** In "auto", trades sharpness for a steady frame rate. */
   private adapt(dt: number) {
     if (this.settings.quality !== 'auto' || document.hidden) return; this.frames++; this.spent += dt; this.hold -= dt; if (this.spent < 1.2) return; const ms = (this.spent / this.frames) * 1000; this.frames = this.spent = 0;
-    const max = Math.min(devicePixelRatio, QUALITY.auto.max); if (ms > 21 && this.ratio > 0.55) { this.ceiling = this.ratio; this.ratio = Math.max(0.55, this.ratio * 0.84); this.hold = 25; this.resize(); } else if (ms < 17.6 && this.ratio < max && (this.hold <= 0 || this.ratio * 1.12 < this.ceiling)) { this.ratio = Math.min(max, this.ratio * 1.12); this.resize(); }
+    const max = Math.min(devicePixelRatio, LOOKS.auto.max); if (TOUCH && ms > 30 && this.ratio <= 0.55 && this.sky.sun.castShadow) { this.sky.sun.castShadow = false; this.trees.reach = PHONE.eco.reach; this.trees.nearR = PHONE.eco.near; this.trees.refresh(); } else if (ms > 21 && this.ratio > 0.55) { this.ceiling = this.ratio; this.ratio = Math.max(0.55, this.ratio * 0.84); this.hold = 25; this.resize(); } else if (ms < 17.6 && this.ratio < max && (this.hold <= 0 || this.ratio * 1.12 < this.ceiling)) { this.ratio = Math.min(max, this.ratio * 1.12); this.resize(); }
   }
 
   // ── what the menus may ask for ──
-  start() { if (!this.career.owns(this.viewed)) return; if (this.viewed !== this.career.state.current) this.command({ do: 'take', id: this.viewed }); this.tryColor(null); this.mode = 'drive'; this.engine(); if (this.sky.night > 0.25 && !this.sim.lamps.on) this.sim.command({ do: 'lights' }); this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); }
+  start() { if (!this.career.owns(this.viewed)) return; if (TOUCH) void fillScreen().then(() => { if (innerWidth < innerHeight) this.ui.toast(t('layPhone')); }); if (this.viewed !== this.career.state.current) this.command({ do: 'take', id: this.viewed }); this.tryColor(null); this.mode = 'drive'; this.engine(); if (this.sky.night > 0.25 && !this.sim.lamps.on) this.sim.command({ do: 'lights' }); this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); }
   resume() { this.ui.closeDialog(); this.mode = 'drive'; this.input.clear(); this.last = performance.now(); }
   mapClosed() { if (this.mode === 'pause') this.resume(); }
   toMenu() { this.mode = 'menu'; this.sim.command({ do: 'halt' }); this.keep(); this.ui.menu(true); }
@@ -100,6 +107,7 @@ export class Game implements Host {
   clearRoute() { this.sim.command({ do: 'clearRoute' }); }
   teleport(x: number, z: number) { this.sim.command({ do: 'place', x, z }); this.camYaw = this.sim.car.yaw; this.trees.refresh(); this.keep(); }
   me() { return this.sim.car; }
+  get fingers() { return this.input.fingers; }
   currentRoute() { return this.sim.route; }
   get career() { return this.sim.career; }
   nearPlace() { return this.sim.near; }
@@ -133,9 +141,12 @@ export class Game implements Host {
     else { this.sim.command({ do: a }); if (a === 'reset') this.camYaw = this.sim.car.yaw; }
   }
   private bind() {
-    this.input.on = (a) => this.act(a); addEventListener('resize', () => this.resize()); document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (this.mode === 'drive') this.act('pause'); this.keep(); }); addEventListener('pagehide', () => this.keep());
-    const cv = this.renderer.domElement; let id = -1; cv.addEventListener('pointerdown', (e) => { id = e.pointerId; cv.setPointerCapture(id); this.look.on = true; }); const up = () => { id = -1; this.look.on = false; this.look.idle = 0; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    cv.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; if (this.mode === 'menu') { this.orbit -= e.movementX * 0.006; this.look.idle = -4; } else { this.look.yaw = wrap(this.look.yaw - e.movementX * 0.005 * (this.view === 'cabin' ? -1 : 1)); this.look.pitch = THREE.MathUtils.clamp(this.look.pitch + e.movementY * 0.003, -0.5, 0.7); } });
+    this.input.on = (a) => this.act(a); addEventListener('resize', () => this.resize());
+    // A phone may take the graphics memory away while another app is open. The light of the sky is drawn there and has to be made anew.
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => { this.sky.setTime(this.settings.time); this.trees.refresh(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (this.mode === 'drive') this.act('pause'); this.keep(); }); addEventListener('pagehide', () => this.keep());
+    const cv = this.renderer.domElement; let id = -1, px = 0, py = 0; cv.addEventListener('pointerdown', (e) => { if (id >= 0 && this.look.on) return; id = e.pointerId; px = e.clientX; py = e.clientY; cv.setPointerCapture(id); this.look.on = true; }); const up = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; this.look.on = false; this.look.idle = 0; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const mx = e.clientX - px, my = e.clientY - py; px = e.clientX; py = e.clientY; if (this.mode === 'menu') { this.orbit -= mx * 0.006; this.look.idle = -4; } else { this.look.yaw = wrap(this.look.yaw - mx * 0.005 * (this.view === 'cabin' ? -1 : 1)); this.look.pitch = THREE.MathUtils.clamp(this.look.pitch + my * 0.003, -0.5, 0.7); } });
   }
 
   // ── one frame ──
@@ -167,10 +178,10 @@ export class Game implements Host {
     this.drawCar(x, z, yaw, this.mode === 'drive' ? dt : 0); this.place(x, z, yaw, dt, lookX, back);
     const dir = this.camera.getWorldDirection(new V()), f = new V(x, 0, z).addScaledVector(new V(dir.x, 0, dir.z).normalize(), this.view === 'cabin' || this.view === 'hood' ? 45 : 32);
     this.sky.update(dt, this.mode === 'menu' ? new V(x, 0, z) : f); this.renderer.toneMappingExposure = 0.92 + this.sky.night * 0.35; this.bloom.strength = 0.1 + this.sky.night * 0.3;
-    this.props.update(sim.time); this.trees.update(this.camera.position, dir); this.lots.update(this.camera.position, this.clock, this.mode !== 'menu'); this.cars.update(sim.traffic.cars); this.patrols.update(sim.traffic.cars, sim.time); this.riders.update(this.mode === 'drive' ? dt : 0, this.taxi, sim.car, this.model, this.camera.position, this.mode !== 'menu'); this.fx.update(dt, sim, this.mode === 'drive'); if (this.mode !== 'pause') this.posts.update(dt);
+    this.props.update(sim.time); if (TOUCH) this.props.near(this.camera.position, SIGHT.props); this.trees.update(this.camera.position, dir); this.lots.update(this.camera.position, this.clock, this.mode !== 'menu'); this.cars.update(sim.traffic.cars, TOUCH ? { at: this.camera.position, dir, reach: SIGHT.cars } : undefined); this.patrols.update(sim.traffic.cars, sim.time); this.riders.update(this.mode === 'drive' ? dt : 0, this.taxi, sim.car, this.model, this.camera.position, this.mode !== 'menu'); this.fx.update(dt, sim, this.mode === 'drive'); if (this.mode !== 'pause') this.posts.update(dt);
     const blink = this.blink(), k = sim.controls, inside = this.view === 'cabin'; this.audio.frame({ rpm: c.rpm, throttle: c.gear < 0 ? k.brake : k.throttle, speed: Math.hypot(c.u, c.v), slip: c.slip, horn: this.horn, blink: blink.any, nitro: c.nitroOn, inside, idle: this.mode !== 'drive', siren: this.siren() });
     if (this.mode !== 'menu' && (this.hudWait -= dt) <= 0) { this.hudWait = 1 / 40; this.ui.careerFrame(); this.ui.taxiFrame(); this.ui.patrolFrame(sim.patrol.stop); const l = sim.lamps; this.ui.frame({ x, z, yaw, kmh: Math.hypot(c.u, c.v) * 3.6, rpm: c.rpm, redline: c.spec.redline, gear: this.gear(), nitro: c.nitro, limit: sim.limit, street: sim.street >= 0 ? this.map.raw.names[sim.street][li()] : '', route: sim.route, at: sim.at, turn: sim.turn, tells: { left: blink.left, right: blink.right, hazard: l.hazard && blink.phase, lights: l.on, high: l.high }, cruise: sim.cruise, cars: sim.traffic.cars }); }
-    this.pictures.update(); this.composer.render(dt);
+    this.pictures.update(); if (TOUCH && !this.bloom.enabled) this.renderer.render(this.scene, this.camera); else this.composer.render(dt);
   }
   /** Loudness of the siren of a patrol that is stopping the player. It falls silent once both stand. */
   private siren() { const s = this.sim.patrol.stop; return s && s.phase !== 'writing' ? 1 / (1 + (Math.hypot(s.car.x - this.sim.car.x, s.car.z - this.sim.car.z) / 25) ** 2) : 0; }
@@ -187,8 +198,8 @@ export class Game implements Host {
   private place(x: number, z: number, yaw: number, dt: number, lookX: number, back: boolean) {
     const cam = this.camera, c = this.sim.car, s = c.spec, m = this.model, up = this.sim.ground.reduce((a, b) => a + b) / 4; let lens = 58;
     if (this.mode === 'menu') {
-      if (this.look.idle < 0) this.look.idle += dt; else this.orbit += dt * 0.05; const w = innerWidth, a = yaw + this.orbit, wide = w > 900, d = wide ? 6.4 : 8.2; cam.position.set(x + Math.cos(a) * d, 1.55, z + Math.sin(a) * d); const f = this.map.sight(x, z, cam.position.x, cam.position.z); if (f < 1) cam.position.set(x + Math.cos(a) * d * f * 0.92, 1.55, z + Math.sin(a) * d * f * 0.92); cam.lookAt(x, 0.75, z);
-      cam.setViewOffset(w, innerHeight, wide ? 190 : 0, wide ? 10 : 130, w, innerHeight); lens = 42; this.zoom(lens, 0); return;
+      if (this.look.idle < 0) this.look.idle += dt; else this.orbit += dt * 0.05; const w = innerWidth, a = yaw + this.orbit, lying = w > innerHeight && innerHeight <= 520, wide = w > 900 || lying, d = wide ? 6.4 : 8.2; cam.position.set(x + Math.cos(a) * d, 1.55, z + Math.sin(a) * d); const f = this.map.sight(x, z, cam.position.x, cam.position.z); if (f < 1) cam.position.set(x + Math.cos(a) * d * f * 0.92, 1.55, z + Math.sin(a) * d * f * 0.92); cam.lookAt(x, 0.75, z);
+      cam.setViewOffset(w, innerHeight, lying ? w * 0.2 : wide ? 190 : 0, lying ? -38 : wide ? 10 : 130, w, innerHeight); lens = 42; this.zoom(lens, 0); return;
     }
     const L = this.look; if (!L.on) { L.idle += dt; if (L.idle > 0.9 && (c.kmh > 6 || this.view === 'cabin')) { const k = Math.exp(-dt * 3.5); L.yaw *= k; L.pitch *= k; } } const turn = back ? Math.PI : L.yaw + lookX * 1.9 * (this.view === 'cabin' ? 1 : -1);
     this.shake = Math.max(0, this.shake - dt * 2.6); const j = this.shake ** 2 * 0.22, jx = Math.sin(this.clock * 71) * j, jy = Math.sin(this.clock * 93 + 1) * j;
@@ -200,6 +211,6 @@ export class Game implements Host {
     const far = this.view === 'far', d = (far ? 9.2 : 5.9) + (s.length - 4) * 0.55 + sp * 0.018 + (c.nitroOn ? 0.5 : 0), h = (far ? 3.3 : 1.85) + s.height * 0.12, a = this.camYaw + turn, pt = THREE.MathUtils.clamp(0.02 + L.pitch, -0.25, 0.8), dx = -Math.cos(a) * d * Math.cos(pt), dz = -Math.sin(a) * d * Math.cos(pt), see = this.map.sight(x, z, x + dx * 1.06, z + dz * 1.06), want = see < 1 ? Math.max(0.25, see * 0.93) : 1; this.pull = want < this.pull ? want : this.pull + (want - this.pull) * Math.min(1, dt * 3);
     const px = x + dx * this.pull, pz = z + dz * this.pull; cam.position.set(px + jx, Math.max(0.5, Math.min(ceiling(this.sim.places, px, pz), up + h + Math.sin(pt) * d)), pz + jy); cam.lookAt(x + Math.cos(a) * 2.2, up + s.height * 0.72 + jy, z + Math.sin(a) * 2.2); lens = 57 + Math.min(16, sp * 0.24) + (c.nitroOn ? 6 : 0); this.zoom(lens, dt);
   }
-  private zoom(v: number, dt: number) { this.lens += (v - this.lens) * (dt ? Math.min(1, dt * 4) : 1); if (Math.abs(this.camera.fov - this.lens) > 0.01) { this.camera.fov = this.lens; this.camera.updateProjectionMatrix(); } }
+  private zoom(v: number, dt: number) { this.lens += (v - this.lens) * (dt ? Math.min(1, dt * 4) : 1); const fov = this.mode === 'menu' ? this.lens : lensFor(this.lens, this.camera.aspect); if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); } }
   spec(): CarSpec { return this.sim.car.spec; }
 }

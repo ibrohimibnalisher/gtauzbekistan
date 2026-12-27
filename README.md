@@ -13,6 +13,7 @@ npm test         # fizika, xarita, tirbandlik va o'yin yadrosi
 npm run build    # tayyor o'yin dist/ papkasida
 npm run single   # internet va serversiz ochiladigan bitta fayl: release/
 npm run smoke    # tayyor o'yinni brauzerda sinaydi (Playwright kerak)
+npm run smoke:phone  # xuddi shuni telefon ekranida, barmoqlar bilan
 node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha haydashni va taksi daromadini hisoblaydi
 ```
 
@@ -34,6 +35,7 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/world/`: xarita, yo'l topish, shahar, yorug'lik, svetoforlar
 - `src/traffic.ts`, `src/traffic-view.ts`: tirbandlik qoidalari va chizilishi
 - `src/game.ts`, `src/ui/`, `src/audio.ts`, `src/input.ts`: ekran, menyu, ovoz, boshqaruv
+- `src/touch.ts`, `src/ui/touch-pads.ts`, `src/ui/touch.css`: telefon uchun rul va pedallar, ekran joylashuvi; telefonda yengil grafika `src/game.ts` dagi `PHONE` va `SIGHT` da
 - `src/car/baked.ts`: tayyor olingan modellarni `public/cars.json` dan o'qiydi
 - `tools/cars/`: yuklab olingan modellarni qismlarga ajratib, `public/cars.json` ga joylaydi
 - `tools/`: xaritani yuklab olish va `public/tashkent-center.json` ga aylantirish

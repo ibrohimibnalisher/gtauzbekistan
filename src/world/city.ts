@@ -26,7 +26,22 @@ const TINT: Record<Facade, number[]> = {
 export const STYLES: Facade[] = ['house', 'brick', 'panel', 'shop', 'glass', 'stone', 'hotel'];
 export const CHUNK = 350;
 
-export function buildCity(map: CityMap): { group: THREE.Group; roadMat: THREE.MeshStandardMaterial } {
+/** Cuts a mesh that spans the city into squares of `size` metres, so that only those in the picture are drawn. */
+function cut(mesh: THREE.Mesh, size: number): THREE.Mesh[] {
+  const g = mesh.geometry, at = g.attributes.position as THREE.BufferAttribute, n = g.index ? g.index.count : at.count, vert = (i: number) => (g.index ? g.index.getX(i) : i), squares = new Map<string, number[]>();
+  for (let i = 0; i < n; i += 3) {
+    const t = [vert(i), vert(i + 1), vert(i + 2)], mid = (k: 0 | 2) => t.reduce((s, v) => s + at.getComponent(v, k), 0) / 3, key = `${Math.floor(mid(0) / size)},${Math.floor(mid(2) / size)}`;
+    let q = squares.get(key); if (!q) squares.set(key, (q = [])); q.push(...t);
+  }
+  return [...squares.values()].map((index) => {
+    const part = new THREE.BufferGeometry(), box = new THREE.Box3(), v = new THREE.Vector3(); for (const [k, a] of Object.entries(g.attributes)) part.setAttribute(k, a); part.setIndex(index);
+    for (const i of index) box.expandByPoint(v.fromBufferAttribute(at, i)); part.boundingBox = box; part.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const m = new THREE.Mesh(part, mesh.material); m.receiveShadow = mesh.receiveShadow; m.castShadow = mesh.castShadow; return m;
+  });
+}
+
+/** With a finite `square`, what spans the whole city is cut into squares of that many metres. */
+export function buildCity(map: CityMap, square = Infinity): { group: THREE.Group; roadMat: THREE.MeshStandardMaterial } {
   const raw = map.raw, group = new THREE.Group(), T = groundTextures(); city.macro.value = T.macro;
   const plane = (m: Mesh2, y: number, mat: THREE.Material) => { const P = new Float32Array((m.v.length / 2) * 3), N = new Float32Array(P.length); for (let i = 0; i < m.v.length / 2; i++) { P[3 * i] = m.v[2 * i] / 10; P[3 * i + 1] = y; P[3 * i + 2] = m.v[2 * i + 1] / 10; N[3 * i + 1] = 1; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(m.i); const o = new THREE.Mesh(g, mat); o.receiveShadow = true; group.add(o); return o; };
   const roadMat = lit(new Std({ map: T.asphalt, roughness: 0.88 }), { ground: 4 });
@@ -48,6 +63,7 @@ export function buildCity(map: CityMap): { group: THREE.Group; roadMat: THREE.Me
   }
   const km = new THREE.Mesh(kerb.geo(), lit(new Std({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }))); km.receiveShadow = true; group.add(km);
   group.add(markings(map)); buildings(raw, group); landmarks(raw, group);
+  if (square < Infinity) for (const o of [...group.children]) if (o instanceof THREE.Mesh && o.position.y === 0) { const g = o.geometry as THREE.BufferGeometry; g.computeBoundingSphere(); if (g.boundingSphere!.radius > square * 1.5) { group.remove(o); group.add(...cut(o, square)); } }
   return { group, roadMat };
 }
 

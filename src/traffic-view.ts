@@ -11,7 +11,7 @@ import { glowTexture } from './world/textures';
 export class TrafficView {
   readonly group = new THREE.Group(); private mats: ReturnType<typeof carMaterials>;
   private meshes: { part: string; mesh: THREE.InstancedMesh }[][] = []; private wheelM: THREE.InstancedMesh[][] = []; private pool: THREE.InstancedMesh;
-  constructor(max: number) {
+  constructor(max: number, fine = true) {
     const base = carMaterials(), paint = () => paintMaterial(0xffffff);
     base.glass.opacity = 0.88; base.head.emissiveIntensity = 0;
     const stop = new THREE.MeshBasicMaterial(), lamp = { head: base.head, tail: base.tail, brake: stop } as Record<string, THREE.Material>;
@@ -19,8 +19,8 @@ export class TrafficView {
     for (const spec of CARS) {
       const parts = buildBody(spec, false), dark: THREE.BufferGeometry[] = [], list: { part: string; mesh: THREE.InstancedMesh }[] = [];
       for (const k of Object.keys(parts) as Part[]) { const g = parts[k]!; if (['trim', 'gap', 'inner', 'cabin'].includes(k)) { dark.push(g); continue; } if (k === 'plate' || k === 'plateRear') { g.deleteAttribute('uv'); list.push({ part: k, mesh: wrapM(g, base.lampBowl, max, false) }); continue; }
-        const m = k === 'paint' ? paint() : lamp[k] ?? base[k as keyof typeof base]; const mesh = wrapM(g, m, max, k === 'paint' || k === 'glass'); if (k === 'glass') mesh.renderOrder = 2; if (k === 'paint' || k === 'brake') mesh.setColorAt(0, new THREE.Color(1, 1, 1)); list.push({ part: k, mesh }); }
-      list.push({ part: 'dark', mesh: wrapM(mergeGeometries(dark)!, base.trim, max, true) }); this.meshes.push(list);
+        const m = k === 'paint' ? paint() : lamp[k] ?? base[k as keyof typeof base]; const mesh = wrapM(g, m, max, k === 'paint' || (fine && k === 'glass')); if (k === 'glass') mesh.renderOrder = 2; if (k === 'paint' || k === 'brake') mesh.setColorAt(0, new THREE.Color(1, 1, 1)); list.push({ part: k, mesh }); }
+      list.push({ part: 'dark', mesh: wrapM(mergeGeometries(dark)!, base.trim, max, fine) }); this.meshes.push(list);
       const w = buildWheel(spec, false); this.wheelM.push([wrapM(mergeGeometries([w.tyre, w.dark])!, base.tyre, max * 4, false), wrapM(w.rim, base.rim, max * 4, false)]);
     }
     // City bus: green and white, eleven metres.
@@ -37,9 +37,11 @@ export class TrafficView {
     const pg = new THREE.PlaneGeometry(13, 5.5).rotateX(-Math.PI / 2).translate(8.6, 0.05, 0); this.pool = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xffe2b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4 }), max + 12); this.pool.frustumCulled = false; this.pool.count = 0; this.group.add(this.pool);
     this.mats = base;
   }
-  update(cars: readonly TrafficCar[]) {
+  /** With `from`, only the cars that can be made out from there are drawn. */
+  update(cars: readonly TrafficCar[], from?: { at: THREE.Vector3; dir: THREE.Vector3; reach: number }) {
     const night = city.night.value, n = this.meshes.map(() => 0), m = new THREE.Matrix4(), w = new THREE.Matrix4(), col = new THREE.Color(), e = new THREE.Euler(), l = new THREE.Matrix4(); let pools = 0;
     for (const c of cars) {
+      if (from) { const dx = c.x - from.at.x, dz = c.z - from.at.z, d = Math.hypot(dx, dz); if (d > from.reach || (d > 18 && dx * from.dir.x + dz * from.dir.z < 0)) continue; }
       const k = c.kind, i = n[k]++; if (k === BUS && i >= 12) continue; m.makeRotationY(-c.yaw).setPosition(c.x, 0, c.z);
       for (const { part, mesh } of this.meshes[k]) { mesh.setMatrixAt(i, m); if (part === 'paint' && k !== BUS) mesh.setColorAt(i, col.set(c.color)); if (part === 'brake') mesh.setColorAt(i, c.brake ? col.setRGB(4.5, 0.12, 0.08) : col.setRGB(0.24 + night * 0.9, 0.012, 0.012)); }
       const wb = k === BUS ? 5.8 : CARS[k].wheelbase, tr = k === BUS ? 2.2 : CARS[k].track, wr = k === BUS ? 0.48 : CARS[k].wheelRadius; let j = 0;
