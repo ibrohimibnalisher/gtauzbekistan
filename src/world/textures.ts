@@ -111,6 +111,10 @@ export function facadeTexture(kind: Facade) {
   });
   const t = tex(c); t.premultiplyAlpha = false; return t;
 }
+/** Two metres of brickwork, light enough to be coloured by the wall it is on. */
+export function brickTexture() {
+  return tex(canvas(256, 256, (g) => { const r = rng(77), rows = 26, h = 256 / rows, w = 32; g.fillStyle = '#e4ddd0'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < rows; y++) for (let x = -1; x < 8; x++) { const l = 88 + r() * 9; g.fillStyle = `hsl(${38 + r() * 8},${8 + r() * 8}%,${l}%)`; g.fillRect(x * w + (y % 2) * (w / 2) + 1, y * h + 1, w - 2, h - 2); } }));
+}
 export function leafTexture(hue: number) {
   return tex(canvas(256, 256, (g) => { const r = rng(hue * 9 + 1); for (let i = 0; i < 900; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 116 * (0.74 + 0.26 * Math.sin(a * 5 + hue) * Math.cos(a * 3)), x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, l = 24 + (i / 900) * 14 + r() * 11; g.fillStyle = `hsl(${hue + r() * 14 - 2},${40 + r() * 14}%,${l}%)`; g.save(); g.translate(x, y); g.rotate(r() * 6.28); g.beginPath(); g.moveTo(0, -8); g.quadraticCurveTo(7, 0, 0, 9); g.quadraticCurveTo(-7, 0, 0, -8); g.fill(); g.restore(); } }), true, false);
 }

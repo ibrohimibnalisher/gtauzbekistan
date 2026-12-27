@@ -50,6 +50,7 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/world/town.ts`, `src/world/squares.ts`: shahar bo'laklarini o'yinchi atrofida yuklash
 - `src/world/venues.ts`, `src/world/shopfronts.ts`: haqiqiy do'kon va kafelar, ularning peshtaxtasi
 - `src/world/landmarks.ts`: mashhur binolar
+- `src/world/centre.ts`, `src/world/carved.ts`: xiyobon atrofidagi alohida modellangan binolar: har devorning derazasi, ustuni va bezagi metrda yozilgan, `carved.ts` shundan devor yasaydi
 - `src/world/survey.ts`: ko'cha panoramasiga qarab belgilangan haqiqiy binolar: joyi, fasad turi, rangi, kerak bo'lsa balandligi. Yangi bino qo'shish uchun shu ro'yxatga bitta qator yoziladi. Panorama rasmlari o'yinga olinmaydi
 
 ## Xarita

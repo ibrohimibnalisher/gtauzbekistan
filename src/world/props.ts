@@ -17,7 +17,7 @@ const LIME = 0xc9c5ba;
 const KINDS = [
   { H: 8.6, cr: 3.4, ch: 3.1, r: 0.24, n: 100, far: 18, size: 2, hue: 94, bark: 0x574a3c },  // a clipped maple or chestnut
   { H: 12.5, cr: 3.8, ch: 4.8, r: 0.27, n: 116, far: 20, size: 2.2, hue: 86, bark: 0x6b6050 }, // an ash or elm
-  { H: 18, cr: 6, ch: 6.6, r: 0.42, n: 170, far: 26, size: 3, hue: 90, bark: 0x695f50 },      // an old plane or oak whose crown reaches over the street
+  { H: 18, cr: 6, ch: 6.6, r: 0.42, n: 135, far: 20, size: 3.3, hue: 90, bark: 0x695f50 },      // an old plane or oak whose crown reaches over the street
   { H: 13, cr: 2.7, ch: 6, r: 0.22, n: 90, far: 20, size: 2, hue: 122, bark: 0x4e4236 },      // a pine or juniper
 ];
 const CONE = 3;
