@@ -32,7 +32,7 @@ export type SimCommand =
   | { do: 'weather'; is: Weather }
   | { do: 'purchase'; good: string }
   | { do: 'door' | 'clearRoute' | 'left' | 'right' | 'hazard' | 'lights' | 'high' | 'cruise' | 'reset' | 'halt' };
-export type SimEvent = { type: 'crash'; speed: number } | { type: 'arrived' | 'rerouted' | 'noRoute' | 'backOnRoad' } | { type: 'leftCar' | 'gotIn' | 'doorsBlocked' | 'tooFast' } | { type: 'wentIn' | 'wentOut'; venue: Venue } | { type: 'bought'; good: Good } | CareerEvent | PlaceEvent | PatrolEvent | ModeEvent | Refusal;
+export type SimEvent = { type: 'crash'; speed: number } | { type: 'arrived' | 'rerouted' | 'noRoute' | 'backOnRoad' } | { type: 'leftCar' | 'gotIn' | 'doorsBlocked' | 'tooFast' } | { type: 'wentIn' | 'wentOut' | 'tookLift'; venue: Venue } | { type: 'bought'; good: Good } | CareerEvent | PlaceEvent | PatrolEvent | ModeEvent | Refusal;
 /** `at` is where the car stood when the player left. */
 export interface SimOptions { career?: Career; places?: Place[]; at?: { x: number; z: number }; /** The kinds of car in the traffic, see castTraffic. */ cast?: number[] }
 export interface Lamps { on: boolean; high: boolean; left: boolean; right: boolean; hazard: boolean }
@@ -114,7 +114,7 @@ export class Sim {
   get chance(): Chance | null { return this.walker ? this.walker.chance(this.car) : this.car.kmh < 4 && !this.patrol.stop && (!this.modes.away || this.modes.story.on && !this.modes.story.still) ? { do: 'leaveCar' } : null; }
   private door() {
     const w = this.walker, c = this.chance; if (!w) { if (!c) { this.events.push({ type: 'tooFast' }); return; } const out = new Walker(this.map); out.breath = this.breath; if (!out.leave(this.car)) { this.events.push({ type: 'doorsBlocked' }); return; } this.car.u = this.car.v = this.car.r = 0; this.cruise = null; this.walker = out; this.events.push({ type: 'leftCar' }); return; }
-    if (c?.do === 'getIn') this.sitDown(); else if (c?.do === 'goIn') { w.goIn(c.venue); this.events.push({ type: 'wentIn', venue: c.venue }); } else if (c?.do === 'goOut') { const { venue } = w.inside!; w.goOut(); this.events.push({ type: 'wentOut', venue }); }
+    if (c?.do === 'getIn') this.sitDown(); else if (c?.do === 'goIn') { w.goIn(c.venue); this.events.push({ type: 'wentIn', venue: c.venue }); } else if (c?.do === 'goUp' || c?.do === 'goDown') { w.ride(c.do === 'goUp'); this.events.push({ type: 'tookLift', venue: w.inside!.venue }); } else if (c?.do === 'goOut') { const { venue } = w.inside!; w.goOut(); this.events.push({ type: 'wentOut', venue }); }
   }
   private sitDown() { if (!this.walker) return; this.breath = this.walker.breath; this.walker = null; this.events.push({ type: 'gotIn' }); }
   private purchase(id: string) {

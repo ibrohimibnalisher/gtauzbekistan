@@ -25,4 +25,6 @@ export const SURVEY: readonly Seen[] = [
   [-279.2, -788.4, 'blue', 0xf4f1e8], [-251.9, -851.4, 'panel', 0xf4f3ee, 25], [-119.9, -626, 'blue', 0xf5f6f4, 30], [-633, -923.7, 'ribs', 0xf3ecd9], [-494.5, -853.8, 'plaster', 0xf4e3b4], [-460.7, -859.4, 'plaster', 0xf4e3b4], [-458.6, -884, 'plaster', 0xf2dcb0],
   // Islom Karimov and Sharof Rashidov
   [-266.5, 474, 'plaster', 0xf0e2b6, 13], [-623.5, 368.1, 'white', 0xf0ebdd], [-647.2, 241, 'plaster', 0xf0d8c0], [-651.1, 225.5, 'plaster', 0xf0d8c0], [-385.1, 479.6, 'arcade', 0xf7e2b0, 8], [-985.2, 161.6, 'brick', 0xf3dfb4, 17], [-1115.1, 309.4, 'panel', 0xc9c6bd],
+  // Tashkent City, the houses beside Nest One
+  [-2241.7, -92.8, 'panel', 0xcfcdc7], [-2383, -91.9, 'panel', 0xcfcdc7], [-2257.3, -124.8, 'panel', 0xcfcdc7], [-2401.3, -124.1, 'panel', 0xd6d3cc],
 ];

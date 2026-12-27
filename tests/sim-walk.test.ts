@@ -57,4 +57,11 @@ describe('inside a shop', () => {
       expect(got, `${kind} ${width} ${id}`).toBe(true);
     }
   });
+  it('goes up to the hotel room by lift, walks to the window and comes down again', () => {
+    const probe = start(), venue: Venue = { id: 0, sign: 'Hotel', name: 'Hotel', kind: 'hotel', x: 0, z: 0, heading: 0, width: 14, wall: 6, upstairs: true }, lobby = roomOf(venue), room = roomOf(venue, true); probe.command({ do: 'door' }); const w = probe.walker!; w.goIn(venue); expect(w.chance(probe.car)).toEqual({ do: 'goOut' });
+    walkTo(probe, lobby.lift!.x, 5); walkTo(probe, lobby.lift!.x, lobby.lift!.z); expect(probe.chance).toEqual({ do: 'goUp' }); probe.command({ do: 'door' }); expect(probe.drain().map((e) => e.type)).toContain('tookLift'); expect(w.inside!.room.suite).toBe(true); expect(probe.chance).toEqual({ do: 'goDown' });
+    walkTo(probe, 0.2, room.depth - 0.7); expect(w.z).toBeGreaterThan(room.depth - 1.2); expect(probe.chance).toBeNull(); walkTo(probe, 0.2, 3); walkTo(probe, 2, 3); expect(w.x).toBeGreaterThan(1.7); // the bathroom has a doorway
+    walkTo(probe, 0.3, 3); walkTo(probe, 0, 1); probe.command({ do: 'door' }); expect(w.inside!.room.suite).toBeUndefined(); expect(probe.chance).toEqual({ do: 'goUp' });
+  });
+  it('leaves rooms without a lift as they were', () => { const v: Venue = { id: 3, sign: 'A', name: 'A', kind: 'hotel', x: 0, z: 0, heading: 0, width: 9, wall: 6 }; expect(roomOf(v).lift).toBeUndefined(); });
 });

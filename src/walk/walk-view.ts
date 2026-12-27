@@ -7,6 +7,7 @@ import { box, paint } from '../world/painted';
 import { boardColor } from '../world/shopfronts';
 import { canvas, rng, tex } from '../world/textures';
 import { GOODS } from './goods';
+import { drawSuite } from './suite';
 import type { Block, Room } from './room';
 import type { Walker } from './walker';
 import type { Venue } from '../world/venues';
@@ -19,15 +20,16 @@ export const FIRST_COAT = 0x3f5d6b;
 /** The player's figure in the street, and the inside of the place they have entered as a scene of its own. */
 export class WalkView {
   readonly group = new THREE.Group(); readonly room = new THREE.Scene(); private mat = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }), { reach: 10 }); private plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }); private packs = new THREE.MeshStandardMaterial({ roughness: 0.6 });
-  private me!: Person; private double!: Person; private worn = -1; private built: Venue | null = null; private shell: THREE.Group | null = null; private people: { person: Person; x: number; z: number; turn: number }[] = []; private up = 0; private time = 0;
+  private me!: Person; private double!: Person; private worn = -1; /** Gives a picture of the city as seen from upstairs. */ outlook: (() => THREE.Texture) | null = null; private built: Room | null = null; private shell: THREE.Group | null = null; private people: { person: Person; x: number; z: number; turn: number }[] = []; private up = 0; private time = 0;
+  private readonly sun = new THREE.DirectionalLight(0xfff3df, 1.5); private readonly air = new THREE.HemisphereLight(0xffffff, 0xb9a88f, 2.1);
   constructor() {
-    const sun = new THREE.DirectionalLight(0xfff3df, 1.5); sun.position.set(-3, 12, 2); sun.target.position.set(0, 0, 8); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02; const c = sun.shadow.camera; c.left = c.bottom = -13; c.right = c.top = 13; c.near = 1; c.far = 30;
-    this.room.add(new THREE.HemisphereLight(0xffffff, 0xb9a88f, 2.1), sun, sun.target); this.room.background = new THREE.Color(0xcfdde2);
+    const { sun } = this; sun.position.set(-3, 12, 2); sun.target.position.set(0, 0, 8); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02; const c = sun.shadow.camera; c.left = c.bottom = -13; c.right = c.top = 13; c.near = 1; c.far = 30;
+    this.room.add(this.air, sun, sun.target); this.room.background = new THREE.Color(0xcfdde2);
   }
   /** `coat` is what the player wears, `ground` how high the street is there. */
   update(dt: number, w: Walker | null, ground: number, coat: number) {
     this.time += dt; if (this.worn !== coat) this.dress(coat); const at = w?.inside ?? null;
-    this.me.group.visible &&= !!w && !at; if (!w) return; if (this.built !== at?.venue) this.build(at);
+    this.me.group.visible &&= !!w && !at; if (!w) return; if (this.built !== (at?.room ?? null)) this.build(at);
     if (!at) { this.up += (ground - this.up) * Math.min(1, dt * 12); this.me.put(w, this.up, dt, w.yaw, false, 0); return; }
     this.double.put(w, 0, dt, w.yaw, false, 0); for (const p of this.people) p.person.put(p, 0, 0, p.turn + Math.sin(this.time * 0.4 + p.x * 3) * 0.12, false, 0);
   }
@@ -36,7 +38,8 @@ export class WalkView {
     this.me = new Person(look, this.mat); this.double = new Person(look, this.plain); this.me.group.visible = seen; if (was) this.me.group.position.copy(was.position); this.group.add(this.me.group); this.room.add(this.double.group);
   }
   private build(at: { venue: Venue; room: Room } | null) {
-    this.shell?.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const m = o.material as THREE.MeshStandardMaterial; if (m !== this.plain && m !== this.packs) { m.map?.dispose(); m.dispose(); } if (o instanceof THREE.InstancedMesh) o.dispose(); } }); this.shell?.removeFromParent(); this.shell = null; this.people = []; this.built = at?.venue ?? null; if (!at) return;
+    this.shell?.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const m = o.material as THREE.MeshStandardMaterial; if (m !== this.plain && m !== this.packs) { m.map?.dispose(); m.dispose(); } if (o instanceof THREE.InstancedMesh) o.dispose(); } }); this.shell?.removeFromParent(); this.shell = null; this.people = []; this.built = at?.room ?? null; if (!at) return;
+    const high = !!at.room.suite; this.sun.intensity = high ? 0.55 : 1.5; this.air.intensity = high ? 1.85 : 2.1; this.air.color.set(high ? 0xffeedb : 0xffffff); if (high) { this.shell = drawSuite(this.plain, this.outlook?.() ?? null); this.room.add(this.shell); return; }
     const { venue, room } = at, { width: W, depth: D, height: H } = room, g = (this.shell = new THREE.Group()), rnd = rng(venue.id + 1), tint = new THREE.Color(boardColor(venue)), wall = new THREE.Color(0xf1ece0).lerp(tint, 0.1).getHex(), accent = tint.getHex(), parts: THREE.BufferGeometry[] = [], add = (l: number, h: number, w: number, x: number, y: number, z: number, hex: number) => parts.push(box(l, h, w, x, y, z, hex));
     const flat = (map: THREE.Texture, w: number, h: number, glow = 0) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: 0.6, ...(glow ? { emissive: 0xffffff, emissiveMap: map, emissiveIntensity: glow } : {}) }));
     // Tiles of 60 cm, each a little different.
@@ -69,6 +72,8 @@ export class WalkView {
       put(0, (h - 0.06) / 2, 0, len, h - 0.06, deep, accent); put(0, h - 0.03, 0, len + 0.08, 0.06, deep + 0.08, WOOD); put(len * 0.3, h + 0.16, 0.05, 0.36, 0.28, 0.05, DARK); put(len * 0.3, h + 0.03, 0.05, 0.2, 0.05, 0.16, STEEL);
     } else if (b.what === 'table') { add(w, 0.05, d, x, h - 0.025, z, WOOD); add(0.07, h - 0.05, 0.07, x, h / 2, z, DARK); add(0.5, 0.03, 0.5, x, 0.015, z, DARK); parts.push(paint(new THREE.CylinderGeometry(0.11, 0.09, 0.03, 14).translate(x + 0.18, h + 0.015, z + 0.1), 0xfbf8f0)); }
     else if (b.what === 'chair') { const s = b.turn ? 1 : -1; add(w * 0.86, 0.05, d * 0.86, x, 0.46, z, accent); add(w * 0.86, 0.45, 0.05, x, 0.72, z + s * d * 0.42, WOOD); for (const a of [-1, 1]) for (const c of [-1, 1]) add(0.04, 0.44, 0.04, x + a * w * 0.38, 0.22, z + c * d * 0.38, DARK); }
+    else if (b.what === 'lift') { const f = z - d / 2; add(w, h, d, x, h / 2, z, DARK); for (const s of [-1, 1]) add(0.74, h - 0.25, 0.03, x + s * 0.38, (h - 0.25) / 2, f - 0.01, STEEL); add(0.012, h - 0.25, 0.01, x, (h - 0.25) / 2, f - 0.03, DARK); add(0.1, 0.2, 0.02, x + w / 2 + 0.2, 1.2, z + d / 2 - 0.02, STEEL); add(0.4, 0.1, 0.02, x, h - 0.1, f - 0.01, 0xe2a04e); }
+    else if (b.what === 'solid') return;
     else if (b.what === 'sofa') { const s = Math.sign(x); add(w, 0.42, d, x, 0.21, z, accent); add(0.22, h, d, x + s * (w / 2 - 0.11), h / 2, z, accent); }
     else { parts.push(paint(new THREE.CylinderGeometry(0.24, 0.18, 0.42, 14).translate(x, 0.21, z), 0xc4bca9)); for (let i = 0; i < 7; i++) { const a = i * 2.4, t = 0.25 + (i % 3) * 0.13; parts.push(paint(new THREE.SphereGeometry(0.2, 8, 6).scale(1, 1.5, 0.45).rotateY(a).translate(x + Math.cos(a) * t * 0.6, 0.62 + (i / 7) * (h - 0.85), z + Math.sin(a) * t * 0.6), i % 2 ? 0x3f7a43 : 0x55934f)); } }
   }

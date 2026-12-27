@@ -1,16 +1,18 @@
+import { suite } from './suite';
 import type { Venue, VenueKind } from '../world/venues';
 
-export type BlockKind = 'shelf' | 'rack' | 'screen' | 'counter' | 'table' | 'chair' | 'sofa' | 'plant' | 'fridge';
+export type BlockKind = 'shelf' | 'rack' | 'screen' | 'counter' | 'table' | 'chair' | 'sofa' | 'plant' | 'fridge' | 'lift' | /** Only stops the walker: whoever draws the room draws it. */ 'solid';
 /** Something that stands on the floor: its middle, its size and which way it looks (radians). */
 export interface Block { what: BlockKind; x: number; z: number; w: number; d: number; h: number; turn: number }
 /** The inside of a place. x runs across, z from the door (0) to the back wall. */
-export interface Room { width: number; depth: number; height: number; blocks: Block[]; /** Where one stands to buy. */ till: { x: number; z: number }; /** Where the one who sells stands. */ keeper: { x: number; z: number }; /** Other people. */ guests: { x: number; z: number; turn: number }[] }
+export interface Room { width: number; depth: number; height: number; blocks: Block[]; /** Where one stands to buy. */ till: { x: number; z: number }; /** Where the one who sells stands. */ keeper: { x: number; z: number }; /** Other people. */ guests: { x: number; z: number; turn: number }[]; /** Where one stands to take the lift. */ lift?: { x: number; z: number }; /** The room upstairs, not a public place. */ suite?: true }
 type Layout = 'shop' | 'dine' | 'lobby';
 const LAYOUT: Record<VenueKind, Layout> = { market: 'shop', pharmacy: 'shop', clothes: 'shop', tech: 'shop', goods: 'shop', food: 'dine', cafe: 'dine', beauty: 'lobby', bank: 'lobby', hotel: 'lobby', gym: 'lobby', clinic: 'lobby', school: 'lobby', culture: 'lobby', mall: 'lobby' };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-/** The same place looks the same at every visit. */
-export function roomOf(v: Venue): Room {
+/** The same place looks the same at every visit. `up` is the room upstairs. */
+export function roomOf(v: Venue, up = false): Room {
+  if (up) return suite();
   const layout = LAYOUT[v.kind], big = v.kind === 'market' || v.kind === 'mall', width = clamp(v.width + (big ? 4 : 2), 7, 18), depth = big ? 17 : layout === 'dine' ? 12 : 10, blocks: Block[] = [], guests: Room['guests'] = [];
   const put = (what: BlockKind, x: number, z: number, w: number, d: number, h: number, turn = 0) => blocks.push({ what, x, z, w, d, h, turn }); let seed = v.id * 7919 + 13; const chance = () => ((seed = (seed * 16807) % 2147483647) % 1000) / 1000;
   let till: Room['till'], keeper: Room['keeper'];
@@ -26,7 +28,8 @@ export function roomOf(v: Venue): Room {
   } else {
     put('counter', 0, depth - 2, Math.min(5, width - 3), 0.8, 1.1); till = { x: 0, z: depth - 3 }; keeper = { x: 0, z: depth - 1.1 };
     for (const s of [-1, 1]) { put('sofa', s * (width / 2 - 0.75), 3.4, 0.9, 2.3, 0.85, s > 0 ? Math.PI / 2 : -Math.PI / 2); put('plant', s * (width / 2 - 0.6), 1.2, 0.6, 0.6, 1.6); put('plant', s * (width / 2 - 0.6), depth - 0.8, 0.6, 0.6, 1.6); }
+    if (v.upstairs) put('lift', width / 2 - 3.4, depth - 0.1, 2, 0.2, 2.5);
     guests.push({ x: width / 2 - 2, z: 3.6, turn: Math.PI / 2 }); if (big) for (const s of [-1, 1]) for (const z of [7, 10.5]) put('rack', s * (width / 2 - 2.2), z, 2.6, 0.8, 1.6);
   }
-  return { width, depth, height: big ? 4.2 : 3.4, blocks, till, keeper, guests };
+  return { width, depth, height: big ? 4.2 : 3.4, blocks, till, keeper, guests, ...(v.upstairs ? { lift: { x: width / 2 - 3.4, z: depth - 0.9 } } : {}) };
 }
