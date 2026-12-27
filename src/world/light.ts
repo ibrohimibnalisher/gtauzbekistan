@@ -8,7 +8,7 @@ export const city = { night: { value: 0 }, lampMap: { value: null as THREE.Textu
 export interface Pool { x: number; z: number; r: number; power: number }
 /** The pools under the lamps of one piece of the city. */
 export function lampPools({ lamps }: Detail): Pool[] {
-  const out: Pool[] = []; for (let i = 0; i < lamps.length; i += 4) { const a = (lamps[i + 2] * Math.PI) / 180, big = lamps[i + 3], o = big ? 2.4 : 1.2; out.push({ x: lamps[i] / 10 + Math.cos(a) * o, z: lamps[i + 1] / 10 + Math.sin(a) * o, r: big ? 24 : 17, power: 1 }); } return out;
+  const out: Pool[] = []; for (let i = 0; i < lamps.length; i += 4) { const a = (lamps[i + 2] * Math.PI) / 180, big = lamps[i + 3], o = big ? 2.4 : 1.2; for (const k of big > 2 ? [o, -o] : [o]) out.push({ x: lamps[i] / 10 + Math.cos(a) * k, z: lamps[i + 1] / 10 + Math.sin(a) * k, r: big ? 24 : 17, power: 1 }); } return out;
 }
 /**
  * Thousands of street lamps would be far too many real lights, so the pools near the player are painted into a map of

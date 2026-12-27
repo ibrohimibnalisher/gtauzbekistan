@@ -322,6 +322,8 @@ def runs(e, points, good, least):
     return out + [cur] if len(cur) >= least else out
 heading = np.array([math.atan2(e['g'].coords[-1][1]-e['g'].coords[0][1], e['g'].coords[-1][0]-e['g'].coords[0][0]) for e in edges])
 X_T = STRtree([Point(c[0]/10, c[1]/10) for c in crossings]); medians = []
+# Streets whose lamps stand on the divider and light both sides: seen in panoramas. Kind 3 is green with a golden cone, 4 white with a blue foot.
+MIDDLE = {'Mustaqillik shoh koʻchasi': lambda p: None if math.hypot(*p) > 1250 else 3 if p[0] < 520 else 4}; middle, in_middle = [], lambda e: e['nm'] >= 0 and names[e['nm']][0] in MIDDLE and e['g'].distance(Point(0, 0)) < 1200
 for j, e in enumerate(edges):
     if e['c'] not in ('trunk', 'primary', 'secondary') or not e['ow'] or e['lk'] or e['g'].length < 12: continue
     if not -math.pi/2 < heading[j] <= math.pi/2: continue                    # each pair once, seen from one side
@@ -343,6 +345,11 @@ for j, e in enumerate(edges):
         r_ = np.array(run); k_ = min(5, (len(r_)-1)//2); pad = np.concatenate([2*r_[0]-r_[k_:0:-1], r_, 2*r_[-1]-r_[-2:-k_-2:-1]]) if k_ else r_
         if k_: run = [tuple(v) for v in np.stack([np.convolve(pad[:, d], np.ones(2*k_+1)/(2*k_+1), 'valid') for d in (0, 1)], 1).tolist()]
         paint = PAINTED.get(names[e['nm']][0] if e['nm'] >= 0 else '')
+        if in_middle(e):
+            ln_ = LineString(run)
+            for s in np.arange(6, ln_.length, 33):
+                a, b = ln_.interpolate(max(0, s-1)), ln_.interpolate(s+1); q = ln_.interpolate(s); kind = MIDDLE[names[e['nm']][0]]((q.x, q.y))
+                if kind: middle.append([q.x, q.y, math.atan2(b.x-a.x, a.y-b.y), kind])
         if AREA.contains(Point(run[0])): medians.append([*run[0], [0 if paint and paint(Point(run[0])) else dm(max(.5, min(wide) - .6 if min(wide) > 1.6 else .5))] + flat(LineString(run).simplify(.08).coords)])
 say('dividers', len(medians), round(sum(LineString(np.array(m[2][1:]).reshape(-1, 2)/10).length for m in medians)/1000, 1), 'km')
 FENCED = {'Amir Temur shoh koʻchasi', 'Amir Temur xiyoboni', 'Mustaqillik shoh koʻchasi', 'Alisher Navoiy koʻchasi'}      # where the panoramas show it, inside the centre
@@ -405,7 +412,8 @@ for e in edges:
     if e['c'] == 'service' or e['g'].length < 14: continue
     big_, lane_ = e['c'] in ('trunk', 'primary', 'secondary'), e['c'] == 'living_street'; step = 30 if big_ else 46 if lane_ else 34; ln = e['g'].length
     sides = (1,) if not big_ or (e['ow'] and e['w'] < 9.5) else (1, -1); todo = []
-    for sd in sides: todo += [(s, sd, e['w']/2 + .8, None) for s in (np.arange(step/2, ln, step) if ln > step else [ln/2])]
+    if not in_middle(e):
+      for sd in sides: todo += [(s, sd, e['w']/2 + .8, None) for s in (np.arange(step/2, ln, step) if ln > step else [ln/2])]
     if not e['lk']:
         for sd in (1, -1) if not e['ow'] else (1,):
             # Old planes and oaks whose crowns meet over the main streets, a second row behind the pavement, smaller trees elsewhere.
@@ -431,7 +439,7 @@ class Spread:
         i, j = int(x // self.r), int(z // self.r)
         if any(math.hypot(a-x, b-z) < self.r for u in (-1, 0, 1) for v in (-1, 0, 1) for a, b in self.c.get((i+u, j+v), ())): return False
         self.c[i, j].append((x, z)); return True
-sp = Spread(17); lamps = [l for l in standing(cl, .35).tolist() if sp.add(l[0], l[1])]
+sp = Spread(17); lamps = [l for l in middle if sp.add(l[0], l[1])] + [l for l in standing(cl, .35).tolist() if sp.add(l[0], l[1])]
 plane = [(p[0], p[1], int(p[3])) for p in standing(cp[~open_to_street(cp[:, 0], cp[:, 1])], 1).tolist() if random.random() < .92]
 say('lamps', len(lamps), 'street trees', len(plane))
 wild = [(r['g'].x, r['g'].y) for r in land if r['class'] == 'tree' and r['g'].geom_type == 'Point']

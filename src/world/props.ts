@@ -2,7 +2,7 @@ import { Rail } from '../yards';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { along, Surf, type CityMap, type Square } from './data';
-import { Soup } from './city';
+import { lin, Soup } from './city';
 import { city, lit } from './light';
 import { signalColor } from './signals';
 import { Standing } from './standing';
@@ -75,6 +75,17 @@ function truss() {
   for (const x of [-0.2, 0.2]) for (const z of [-0.03, 0.03]) out.push(bar(x, 0, z, x, 6.45, z, 0.045)); for (let k = 0; k < 8; k++) out.push(bar(-0.2, k * 0.8, 0, 0.2, k * 0.8 + 0.8, 0), bar(-0.2, k * 0.8, 0, 0.2, k * 0.8, 0));
   for (const y of [6.1, 6.45]) for (const x of [-0.16, 0.16]) out.push(bar(x, y, 0, x, y, -1)); for (let k = 0; k < 8; k++) out.push(bar(0.16, k % 2 ? 6.1 : 6.45, -k / 8, 0.16, k % 2 ? 6.45 : 6.1, -(k + 1) / 8, 0.025)); return mergeGeometries(out)!;
 }
+const tinted = (g: THREE.BufferGeometry, hex: number) => { const o = bare(g), c = lin(hex), n = o.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); o.setAttribute('color', new THREE.BufferAttribute(a, 3)); return o; };
+/** The lamps on the divider of Mustaqillik avenue: a post with an arm to either side. East of Shahrisabz street it is white with a blue foot and a basket of flowers; before it, a green lattice in a golden cone. */
+function fancy(green: boolean) {
+  const parts: THREE.BufferGeometry[] = [], tube = (r0: number, r1: number, h: number, y: number, col: number, x = 0, z = 0, n = 8) => parts.push(tinted(new THREE.CylinderGeometry(r1, r0, h, n).translate(x, y + h / 2, z), col)), arm = (y: number, l: number, col: number) => { for (const d of [-1, 1]) parts.push(tinted(new THREE.CylinderGeometry(0.045, 0.06, l, 6).rotateZ(d * (-Math.PI / 2 + 0.14)).translate((d * l) / 2, y + l * 0.07, 0), col)); };
+  if (green) {
+    tube(0.42, 0.16, 1.5, 0.3, 0xc9a13c, 0, 0, 10); for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) tube(0.045, 0.035, 9.2, 1.4, 0x2f6b4f, x * 0.17, z * 0.17, 5);
+    for (let y = 2; y < 10.4; y += 0.75) for (const d of [-1, 1]) for (const turn of [0, Math.PI / 2]) parts.push(tinted(new THREE.BoxGeometry(0.46, 0.035, 0.03).rotateZ(d * 0.9).translate(0, y + 0.2, 0.17 * d).rotateY(turn), 0x2f6b4f)); arm(10.6, 2.3, 0x2f6b4f);
+  } else { tube(0.24, 0.2, 2.3, 0.3, 0x2a5fb0, 0, 0, 10); tube(0.12, 0.08, 8.4, 2.5, 0xe6e9ea); arm(10.6, 2.3, 0xe6e9ea); arm(9.7, 1.3, 0xe6e9ea); for (const z of [-0.42, 0.42]) { tube(0.2, 0.34, 0.3, 3.1, 0x6a5a48, 0, z); parts.push(tinted(new THREE.SphereGeometry(0.36, 7, 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 3.38, z), 0xc8283a)); } }
+  return mergeGeometries(parts)!;
+}
+
 /** What one square adds to the street: lamps, traffic lights, benches, fences. It is thrown away with the square. */
 /** Fences are drawn in pieces of this many metres. */
 const ROW = 90;
@@ -95,7 +106,7 @@ export class Props {
       jet: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: city.time, n: city.night }, vertexShader: 'varying vec2 u; void main(){ u=uv; vec3 p=position; float y=p.y; p.xz*=.16+.9*pow(1.-abs(2.*uv.y-1.),.0)*uv.y*uv.y; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.); }', fragmentShader: 'varying vec2 u; uniform float t,n; void main(){ float s=fract(sin(floor(u.x*26.)*91.7)*431.); float d=fract(u.y*(1.5+s)-t*(1.1+s)+s); float a=(.18+.5*step(.45,d)*s)*(1.-u.y*.75); gl_FragColor=vec4(mix(vec3(.86,.93,.97),vec3(.25,.55,.62),n*.6),a*.62);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }),
     };
     this.geo = {
-      tall: mergeGeometries([pole(11, 2.1), bare(new THREE.CylinderGeometry(0.045, 0.06, 1.5, 6).rotateZ(Math.PI / 2 - 0.12).translate(-0.75, 11.03, 0))])!, tallHead: mergeGeometries([head(11.2, 2.4), head(11.15, -1.7)])!, low: pole(6, 1), lowHead: head(6.15, 1.2), post: new THREE.CylinderGeometry(0.075, 0.1, 3.7, 8).translate(0, 1.85, 0),
+      tall: mergeGeometries([pole(11, 2.1), bare(new THREE.CylinderGeometry(0.045, 0.06, 1.5, 6).rotateZ(Math.PI / 2 - 0.12).translate(-0.75, 11.03, 0))])!, tallHead: mergeGeometries([head(11.2, 2.4), head(11.15, -1.7)])!, green: fancy(true), white: fancy(false), bothHead: mergeGeometries([head(10.95, 2.4), head(10.95, -2.4)])!, low: pole(6, 1), lowHead: head(6.15, 1.2), post: new THREE.CylinderGeometry(0.075, 0.1, 3.7, 8).translate(0, 1.85, 0),
       arm: truss(),
       signPost: new THREE.CylinderGeometry(0.035, 0.035, 2.9, 6).translate(0, 1.45, 0), sign: new THREE.PlaneGeometry(0.72, 0.72).rotateY(-Math.PI / 2).translate(-0.05, 2.55, 0),
       box: new THREE.BoxGeometry(0.22, 0.86, 0.34), bulb: new THREE.SphereGeometry(0.105, fine ? 12 : 7, fine ? 8 : 4).scale(0.4, 1, 1),
@@ -108,9 +119,9 @@ export class Props {
     const { raw } = q, { mat, geo, map } = this, lot: Lot = { group: new THREE.Group(), own: [], still: [], heads: [], bulbs: null, last: '', fences: [] }, m = new THREE.Matrix4(), rot = new THREE.Matrix4(), dummy = new THREE.Object3D(); lot.group.position.set(q.x, 0, q.z);
     const many = (g: THREE.BufferGeometry, mt: THREE.Material, at: THREE.Matrix4[], shadow = true) => { if (!at.length) return null; const o = new THREE.InstancedMesh(g, mt, at.length); at.forEach((a, i) => o.setMatrixAt(i, a)); o.castShadow = o.receiveShadow = shadow; lot.group.add(o); lot.own.push(o); return o; };
     const keep = (o: THREE.InstancedMesh | null) => { if (o) lot.still.push(new Standing(o)); }, stand = (g: THREE.BufferGeometry, mt: THREE.Material, at: Spot[], shadow = true) => keep(many(g, mt, at.map(([x, z, a]) => m.makeTranslation(x - q.x, 0.1, z - q.z).multiply(rot.makeRotationY(-a)).clone()), shadow));
-    const tall: Spot[] = [], low: Spot[] = [], gp: number[] = [];
-    for (let i = 0; i < raw.lamps.length; i += 4) { const x = raw.lamps[i] / 10, z = raw.lamps[i + 1] / 10, a = (raw.lamps[i + 2] * Math.PI) / 180, big = raw.lamps[i + 3]; (big ? tall : low).push([x, z, a]); const o = big ? 2.4 : 1.2; gp.push(x + Math.cos(a) * o - q.x, big ? 11.1 : 6.1, z + Math.sin(a) * o - q.z); }
-    stand(geo.tall, mat.metal, tall); stand(geo.tallHead, mat.head, tall, false); stand(geo.low, mat.metal, low); stand(geo.lowHead, mat.head, low, false);
+    const tall: Spot[] = [], low: Spot[] = [], green: Spot[] = [], white: Spot[] = [], gp: number[] = [];
+    for (let i = 0; i < raw.lamps.length; i += 4) { const x = raw.lamps[i] / 10, z = raw.lamps[i + 1] / 10, a = (raw.lamps[i + 2] * Math.PI) / 180, big = raw.lamps[i + 3]; (big === 4 ? white : big === 3 ? green : big ? tall : low).push([x, z, a]); const o = big ? 2.4 : 1.2; for (const k of big > 2 ? [o, -o] : [o]) gp.push(x + Math.cos(a) * k - q.x, big ? 11.1 : 6.1, z + Math.sin(a) * k - q.z); }
+    stand(geo.tall, mat.metal, tall); stand(geo.tallHead, mat.head, tall, false); stand(geo.green, mat.fence, green); stand(geo.white, mat.fence, white); stand(geo.bothHead, mat.head, [...green, ...white], false); stand(geo.low, mat.metal, low); stand(geo.lowHead, mat.head, low, false);
     if (gp.length) { const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); lot.group.add(new THREE.Points(pg, mat.glow)); lot.own.push(pg); }
 
     // Traffic lights: a mast on the right-hand kerb with an arm over the road where it is wide.
