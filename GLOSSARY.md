@@ -23,7 +23,7 @@ Yo'lovchi tashish yoki yetkazib berish buyurtmalari bajariladigan rejim.
 
 **Imtihon markazi**:
 **Nazariy imtihon** topshiriladigan va **Avtodrom**ga chiqiladigan joy. Bosh menyudan ochiladi.
-_Qochiladi_: avtomaktab
+_Avoid_: avtomaktab
 
 **Nazariy imtihon**:
 Yo'l harakati qoidalaridan 20 savol, 25 daqiqa. Guvohnoma uchun birinchi topshiriladigan imtihon.
