@@ -1,4 +1,4 @@
-// Packs the car bodies that tools/cars/sort.py sorted into parts into public/cars.bin, each in a fine and a light version.
+// Packs the car bodies that tools/cars/sort.py sorted into parts into public/cars.json, each in a fine and a light version.
 // node tools/cars/pack.mjs <folder>
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { MeshoptSimplifier as S } from 'meshoptimizer';
@@ -41,4 +41,5 @@ for (const id of readdirSync(from).sort()) {
   console.log(' ', 'triangles with wheels', total);
 }
 const head = Buffer.from(JSON.stringify(cars)), padded = Buffer.concat([head, Buffer.alloc((4 - (head.length % 4)) % 4, 32)]), length = Buffer.alloc(4); length.writeUInt32LE(padded.length);
-writeFileSync('public/cars.bin', Buffer.concat([length, padded, ...chunks])); console.log(((size + padded.length) / 1e6).toFixed(2), 'MB');
+// As text, because some hosts hand out unknown file types only as downloads.
+writeFileSync('public/cars.json', JSON.stringify(Buffer.concat([length, padded, ...chunks]).toString('base64'))); console.log(((size + padded.length) / 1e6).toFixed(2), 'MB');

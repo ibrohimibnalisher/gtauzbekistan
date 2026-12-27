@@ -3,7 +3,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { CARS } from '../src/car/specs';
 import { readBakedCars } from '../src/car/baked';
 import { CarModel } from '../src/car/model';
-readBakedCars(await (await fetch('/cars.bin')).arrayBuffer());
+readBakedCars(await (await fetch('/cars.json')).json());
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1500, 1000); document.body.append(r.domElement);
 r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
 const s = new THREE.Scene(); s.background = new THREE.Color(0x9fb0b8); s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.03).texture;

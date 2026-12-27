@@ -32,8 +32,8 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/world/`: xarita, yo'l topish, shahar, yorug'lik, svetoforlar
 - `src/traffic.ts`, `src/traffic-view.ts`: tirbandlik qoidalari va chizilishi
 - `src/game.ts`, `src/ui/`, `src/audio.ts`, `src/input.ts`: ekran, menyu, ovoz, boshqaruv
-- `src/car/baked.ts`: tayyor olingan modellarni `public/cars.bin` dan o'qiydi
-- `tools/cars/`: yuklab olingan modellarni qismlarga ajratib, `public/cars.bin` ga joylaydi
+- `src/car/baked.ts`: tayyor olingan modellarni `public/cars.json` dan o'qiydi
+- `tools/cars/`: yuklab olingan modellarni qismlarga ajratib, `public/cars.json` ga joylaydi
 - `tools/`: xaritani yuklab olish va `public/tashkent-center.json` ga aylantirish
 
 ## Xarita

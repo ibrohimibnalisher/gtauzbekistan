@@ -4,7 +4,7 @@ import { bakedBody, bakedSeat, bakedWheel, CAR_CREDITS, readBakedCars } from '..
 import { carById } from '../src/car/specs';
 
 describe('Ready-made cars', () => {
-  beforeAll(() => { const b = readFileSync('public/cars.bin'); readBakedCars(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer); });
+  beforeAll(() => readBakedCars(JSON.parse(readFileSync('public/cars.json', 'utf8'))));
   for (const { car } of CAR_CREDITS) it(`${car} is as big as its data say and has all that the game lights up`, () => {
     const spec = carById(car), body = bakedBody(spec, true)!, wheel = bakedWheel(spec, true)!, near = (a: number, b: number) => expect(Math.abs(a - b), `${a.toFixed(3)} for ${b}`).toBeLessThan(0.03);
     for (const part of ['paint', 'glass', 'cabin', 'head', 'tail', 'brake', 'amberL', 'amberR', 'plate', 'plateRear'] as const) expect(body[part]?.attributes.position.count, part).toBeGreaterThan(0);

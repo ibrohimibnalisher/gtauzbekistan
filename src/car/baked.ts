@@ -9,8 +9,9 @@ interface Level { body: Partial<Record<Part, Packed>>; wheel: { tyre: Packed; ri
 type Cars = Partial<Record<CarSpec['id'], { fine: Level; light: Level; steer: { at: V3; axes: [V3, V3, V3] } | null }>>;
 
 let cars: Cars = {}, bytes = new ArrayBuffer(0), start = 0;
-/** Reads public/cars.bin. It holds the cars that are ready-made models; body.ts draws the others. */
-export function readBakedCars(file: ArrayBuffer) {
+/** Takes the text of public/cars.json, the meshes in base64. It holds the cars that are ready-made models; body.ts draws the others. */
+export function readBakedCars(base64: string) {
+  const file = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer;
   const head = new DataView(file).getUint32(0, true); cars = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, head))); bytes = file; start = 4 + head;
 }
 
