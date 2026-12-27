@@ -20,11 +20,11 @@ function pixels(n: number, f: (i: number, x: number, y: number) => RGB) { return
 export function groundTextures() {
   const n = 512, a = noise(n, 8, 5, 1), b = noise(n, 64, 3, 2), r = rng(5), sp = Float32Array.from({ length: n * n }, r);
   const asphalt = pixels(n, (i) => { const v = 116 + (a[i] - 0.5) * 26 + (b[i] - 0.5) * 20 + (sp[i] > 0.93 ? 22 : sp[i] < 0.07 ? -16 : 0); return [v * 1.03, v, v * 0.95]; });
-  const grass = pixels(n, (i) => { const v = (a[i] - 0.5) * 60 + (b[i] - 0.5) * 70 + (sp[i] - 0.5) * 26; return [82 + v * 0.7, 118 + v * 0.9, 44 + v * 0.4]; });
+  const grass = pixels(n, (i) => { const v = (a[i] - 0.5) * 60 + (b[i] - 0.5) * 70 + (sp[i] - 0.5) * 26; return [104 + v * 0.7, 143 + v * 0.9, 58 + v * 0.4]; });
   const dirt = pixels(n, (i) => { const v = (a[i] - 0.5) * 46 + (b[i] - 0.5) * 26 + (sp[i] - 0.5) * 12; return [158 + v, 150 + v, 136 + v * 0.95]; });
   const paver = canvas(n, n, (g) => {
     const q = rng(9), W = 64; g.fillStyle = '#8d8981'; g.fillRect(0, 0, n, n);
-    for (let y = 0; y < n / W; y++) for (let x = 0; x < n / W; x++) { const k = q(), v = k < 0.3 ? 122 : k < 0.62 ? 176 : 204; g.fillStyle = `rgb(${v},${v * 0.985},${v * 0.95})`; g.fillRect(x * W + 1, y * W + 1, W - 2, W - 2); }
+    for (let y = 0; y < n / W; y++) for (let x = 0; x < n / W; x++) { const k = q(), v = k < 0.2 ? 158 : k < 0.6 ? 176 : 188; g.fillStyle = `rgb(${v},${v * 0.985},${v * 0.95})`; g.fillRect(x * W + 1, y * W + 1, W - 2, W - 2); }
     for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${q() > 0.5 ? '255,250,235' : '40,36,30'},${q() * 0.13})`; g.fillRect(q() * n, q() * n, 2, 2); }
   });
   const macro = pixels(256, (() => { const m = noise(256, 4, 6, 11); return (i: number): RGB => { const v = m[i] * 255; return [v, v, v]; }; })());
@@ -36,17 +36,18 @@ export function groundTextures() {
  * above alternate. Alpha marks glass (0.5) against wall (1), which the shader turns into
  * reflections by day and lit rooms by night.
  */
-export type Facade = 'house' | 'brick' | 'panel' | 'shop' | 'glass' | 'stone' | 'hotel';
+export type Facade = 'house' | 'brick' | 'panel' | 'shop' | 'glass' | 'stone' | 'hotel' | 'plaster' | 'arcade' | 'white' | 'ribs' | 'blue';
 export const FACADES: Record<Facade, { bay: number; floor: number }> = {
   house: { bay: 4.2, floor: 3.4 }, brick: { bay: 3.4, floor: 3.1 }, panel: { bay: 3.3, floor: 3 }, shop: { bay: 4.6, floor: 3.8 }, glass: { bay: 3.2, floor: 3.6 }, stone: { bay: 4, floor: 4.2 }, hotel: { bay: 3.3, floor: 3.9 },
+  plaster: { bay: 3.8, floor: 4 }, arcade: { bay: 3.9, floor: 5 }, white: { bay: 5.4, floor: 7.6 }, ribs: { bay: 3.4, floor: 3.6 }, blue: { bay: 3.6, floor: 3.7 },
 };
 export function facadeTexture(kind: Facade) {
   const B = 384, F = 340, W = B * 2, H = F * 3, r = rng(kind.length * 31 + kind.charCodeAt(0));
   const c = canvas(W, H, (g) => {
-    const wall: Record<Facade, string> = { house: '#e2d6c0', brick: '#d8c29b', panel: '#d9d7d0', shop: '#dcd5c9', glass: '#7f8f96', stone: '#e7dfcf', hotel: '#d8d2c6' };
+    const wall: Record<Facade, string> = { house: '#e2d6c0', brick: '#d8c29b', panel: '#d9d7d0', shop: '#dcd5c9', glass: '#7f8f96', stone: '#e7dfcf', hotel: '#d8d2c6', plaster: '#f4efe4', arcade: '#efe6d4', white: '#f6f5f1', ribs: '#e6e6e2', blue: '#efefec' };
     g.fillStyle = wall[kind]; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 5200; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '255,255,255' : '60,45,30'},${r() * 0.07})`; const s = 2 + r() * 14; g.fillRect(r() * W, r() * H, s, s * 0.6); }
-    const glass = (x: number, y: number, w: number, h: number) => { g.clearRect(x, y, w, h); g.globalAlpha = 0.5; const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, '#2c3b42'); q.addColorStop(1, '#4a5a60'); g.fillStyle = q; g.fillRect(x, y, w, h); g.globalAlpha = 1; };
+    const glass = (x: number, y: number, w: number, h: number, top = '#384c56', low = '#647981') => { g.clearRect(x, y, w, h); g.globalAlpha = 0.5; const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, top); q.addColorStop(1, low); g.fillStyle = q; g.fillRect(x, y, w, h); g.globalAlpha = 1; };
     const window = (x: number, y: number, w: number, h: number, frame: string, mull = 2, sill = true) => {
       g.fillStyle = 'rgba(40,32,24,.35)'; g.fillRect(x - 8, y - 8, w + 16, h + 14); g.fillStyle = frame; g.fillRect(x - 6, y - 6, w + 12, h + 12); glass(x, y, w, h);
       g.fillStyle = frame; for (let i = 1; i < mull; i++) g.fillRect(x + (w * i) / mull - 4, y, 8, h); g.fillRect(x, y + h * 0.28, w, 6);
@@ -78,6 +79,28 @@ export function facadeTexture(kind: Facade) {
         g.fillStyle = '#f1eadc'; g.fillRect(x, y, 58, F); g.fillStyle = 'rgba(90,70,40,.22)'; g.fillRect(x + 58, y, 9, F);
         if (street) { window(x + 122, y + 96, 208, 214, '#7a6a52', 2, false); }
         else { g.fillStyle = '#cfc3ab'; g.beginPath(); g.moveTo(x + 108, y + 300); g.lineTo(x + 108, y + 118); g.quadraticCurveTo(x + 116, y + 62, x + 226, y + 34); g.quadraticCurveTo(x + 336, y + 62, x + 344, y + 118); g.lineTo(x + 344, y + 300); g.fill(); window(x + 132, y + 100, 188, 190, '#8a7a60', 2, false); }
+      } else if (kind === 'plaster') { // painted walls, white window surrounds and a string course under every floor
+        window(x + 118, y + 88, 148, 176, '#fbfaf5', 2); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 12; g.strokeRect(x + 98, y + 68, 188, 214); g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(x + 86, y + 54, 212, 14);
+        if (street) { g.fillStyle = '#b7aa95'; g.fillRect(x, y + F - 44, B, 44); g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(x, y + F - 46, B, 5); } else { g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(x, y + F - 20, B, 16); g.fillStyle = 'rgba(70,50,30,.25)'; g.fillRect(x, y + F - 5, B, 5); }
+        if (!street && r() > 0.6) ac(x + 296, y + 250);
+      } else if (kind === 'arcade') { // coursed brick with round-headed windows between flat pillars
+        g.fillStyle = 'rgba(110,70,25,.13)'; for (let k = 0; k < F / 12; k++) g.fillRect(x, y + k * 12, B, 2); for (let k = 0; k < F / 12; k++) for (let q = 0; q < 9; q++) g.fillRect(x + q * 44 + (k % 2) * 22, y + k * 12, 2, 12);
+        g.fillStyle = 'rgba(255,250,235,.32)'; g.fillRect(x, y, 34, F); g.fillStyle = 'rgba(80,50,20,.28)'; g.fillRect(x + 34, y, 6, F); g.fillRect(x + B - 5, y, 5, F);
+        const cx = x + B / 2 + 14, w = 74, top = y + 128, low = y + F - 62, arch = (o: number) => { g.beginPath(); g.moveTo(cx - w - o, low + o * 0.4); g.lineTo(cx - w - o, top); g.arc(cx, top, w + o, Math.PI, 0); g.lineTo(cx + w + o, low + o * 0.4); g.closePath(); };
+        g.fillStyle = 'rgba(120,78,30,.45)'; arch(26); g.fill(); g.fillStyle = 'rgba(255,248,230,.6)'; arch(18); g.fill(); g.fillStyle = '#f6f3ea'; arch(7); g.fill(); g.save(); arch(0); g.clip(); glass(cx - w, top - w, w * 2, low - top + w, '#33464f', '#5c7078'); g.restore();
+        g.fillStyle = '#f6f3ea'; g.fillRect(cx - 4, top - w, 8, low - top + w); g.fillRect(cx - w, top - 4, w * 2, 8); g.fillStyle = '#d9c8a2'; g.fillRect(cx - w - 22, low, w * 2 + 44, 12);
+        g.fillStyle = 'rgba(255,248,230,.55)'; g.fillRect(x, y + F - 26, B, 14); g.fillStyle = 'rgba(80,50,20,.35)'; g.fillRect(x, y + F - 12, B, 4); if (street) { g.fillStyle = '#a98f66'; g.fillRect(x, y + F - 22, B, 22); }
+      } else if (kind === 'white') { // tall pale arches filled with blue glass
+        const cx = x + B / 2, w = 112, top = y + 132, low = y + F - 34, arch = (o: number) => { g.beginPath(); g.moveTo(cx - w - o, low); g.lineTo(cx - w - o, top); g.arc(cx, top, w + o, Math.PI, 0); g.lineTo(cx + w + o, low); g.closePath(); };
+        g.fillStyle = 'rgba(90,95,100,.22)'; arch(20); g.fill(); g.fillStyle = '#ffffff'; arch(13); g.fill(); g.save(); arch(0); g.clip(); glass(cx - w, top - w, w * 2, low - top + w, '#4a7c9c', '#83aabd'); g.restore();
+        g.fillStyle = 'rgba(245,247,247,.9)'; for (const k of [-0.34, 0.34]) g.fillRect(cx + w * k - 3, top - w, 6, low - top + w); for (let k = 1; k < 5; k++) g.fillRect(cx - w, top - w + ((low - top + w) * k) / 5, w * 2, 4);
+        g.fillStyle = 'rgba(90,95,100,.2)'; g.fillRect(x, y + F - 8, B, 8); g.fillRect(x, y + 10, B, 4);
+      } else if (kind === 'ribs') { // upright fins before bands of windows, as on the institutes of the seventies
+        g.fillStyle = 'rgba(70,75,78,.20)'; g.fillRect(x, y + 196, B, F - 196); window(x + 10, y + 52, B - 20, 140, '#dcdcd6', 4, false); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, y + 40, B, 10);
+        for (const k of [0, 0.5]) { g.fillStyle = '#ffffff'; g.fillRect(x + B * k, y, 30, F); g.fillStyle = 'rgba(40,45,48,.42)'; g.fillRect(x + B * k + 30, y, 11, F); } if (street) { g.fillStyle = 'rgba(60,60,60,.25)'; g.fillRect(x, y + F - 26, B, 26); }
+      } else if (kind === 'blue') { // sheets of blue glass between pale stone piers
+        glass(x, y, B, F, '#4d7d9b', '#7ba3b8'); g.fillStyle = 'rgba(225,235,240,.85)'; g.fillRect(x, y + F - 9, B, 7); g.fillRect(x, y + F * 0.42, B, 4); for (const k of [0.36, 0.68]) g.fillRect(x + B * k, y, 5, F); g.fillStyle = 'rgba(30,55,75,.2)'; g.fillRect(x, y + F * 0.72, B, F * 0.24);
+        if (b === 0) { g.fillStyle = '#f1f0ec'; g.fillRect(x, y, 74, F); g.fillStyle = 'rgba(60,60,60,.2)'; g.fillRect(x + 74, y, 6, F); g.fillRect(x, y + F - 4, 74, 4); }
       } else {
         // The hotel's sun-breaker: a lattice of concrete stars standing in front of the windows.
         glass(x, y, B, F); g.fillStyle = 'rgba(10,14,16,.35)'; g.fillRect(x, y, B, F * 0.3);
@@ -89,6 +112,8 @@ export function facadeTexture(kind: Facade) {
   const t = tex(c); t.premultiplyAlpha = false; return t;
 }
 export function leafTexture(hue: number) {
-  return tex(canvas(256, 256, (g) => { const r = rng(hue * 9 + 1); for (let i = 0; i < 900; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 116 * (0.74 + 0.26 * Math.sin(a * 5 + hue) * Math.cos(a * 3)), x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, l = 17 + (i / 900) * 11 + r() * 9; g.fillStyle = `hsl(${hue + r() * 14 - 2},${40 + r() * 14}%,${l}%)`; g.save(); g.translate(x, y); g.rotate(r() * 6.28); g.beginPath(); g.moveTo(0, -8); g.quadraticCurveTo(7, 0, 0, 9); g.quadraticCurveTo(-7, 0, 0, -8); g.fill(); g.restore(); } }), true, false);
+  return tex(canvas(256, 256, (g) => { const r = rng(hue * 9 + 1); for (let i = 0; i < 900; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 116 * (0.74 + 0.26 * Math.sin(a * 5 + hue) * Math.cos(a * 3)), x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, l = 24 + (i / 900) * 14 + r() * 11; g.fillStyle = `hsl(${hue + r() * 14 - 2},${40 + r() * 14}%,${l}%)`; g.save(); g.translate(x, y); g.rotate(r() * 6.28); g.beginPath(); g.moveTo(0, -8); g.quadraticCurveTo(7, 0, 0, 9); g.quadraticCurveTo(-7, 0, 0, -8); g.fill(); g.restore(); } }), true, false);
 }
 export function glowTexture() { return tex(canvas(128, 128, (g) => { const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.12, 'rgba(255,255,255,.55)'); q.addColorStop(0.4, 'rgba(255,255,255,.12)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }), true, false); }
+/** A white triangle with somebody walking over stripes, on blue: the sign of a pedestrian crossing. */
+export function crossingSign() { return tex(canvas(128, 128, (g) => { g.fillStyle = '#f4f6f7'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#1658a8'; g.fillRect(5, 5, 118, 118); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(64, 17); g.lineTo(114, 108); g.lineTo(14, 108); g.closePath(); g.fill(); g.fillStyle = g.strokeStyle = '#15181a'; g.lineCap = 'round'; g.beginPath(); g.arc(65, 47, 6, 0, 7); g.fill(); g.lineWidth = 8; const line = (...p: number[]) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); }; line(64, 58, 62, 75); g.lineWidth = 5; line(62, 75, 72, 85, 76, 97); line(62, 75, 55, 87, 47, 96); line(63, 60, 74, 68, 80, 66); line(63, 60, 53, 69); for (let k = 0; k < 5; k++) g.fillRect(29 + k * 15, 100, 8, 5); }), true, false); }

@@ -49,7 +49,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(m: T, o: Opts = {}): T
       vec2 gp = vCity.xz / ${o.ground.toFixed(2)};
       vec4 gt = texture2D(map, gp);
       float m1 = texture2D(uMacro, vCity.xz/97.).r, m2 = texture2D(uMacro, vCity.zx/13.7).r;
-      diffuseColor.rgb *= gt.rgb * (.68 + .4*m1 + .24*m2);${o.lawn ? '\n float lawn = smoothstep(.44, .56, m1 * .8 + m2 * .2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .15, .035) * (.55 + gt.g + .4 * m2), lawn);' : ''}`);
+      diffuseColor.rgb *= gt.rgb * (.68 + .4*m1 + .24*m2);${o.lawn ? '\n float lawn = smoothstep(.36, .5, m1 * .8 + m2 * .2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .205, .05) * (.55 + gt.g + .4 * m2), lawn);' : ''}`);
     if (o.ground) f = f.replace('#include <color_fragment>', `#include <color_fragment>
       float pud = smoothstep(.5, .72, m2) * uWet;
       diffuseColor.rgb *= 1. - .38*uWet;

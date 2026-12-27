@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { along, SERVICE, Surf, type CityMap, type Detail, type Mesh2, type Square } from './data';
 import { landmarks, SITES, type Known } from './landmarks';
 import { city, lit } from './light';
+import { SURVEY, type Seen } from './survey';
 import { FACADES, facadeTexture, groundTextures, rng, type Facade } from './textures';
 
 const Std = THREE.MeshStandardMaterial;
@@ -24,8 +25,15 @@ export const lin = (hex: number) => { const c = new THREE.Color(hex); return [c.
 const TINT: Record<Facade, number[]> = {
   house: [0xffffff, 0xf4e3c4, 0xe9d3b4, 0xdfe6e2, 0xf6efe2, 0xd9c2a0], brick: [0xffffff, 0xf7dfb8, 0xecd2b0, 0xf4e9d8, 0xe9c6a4], panel: [0xffffff, 0xf0ead8, 0xe2ecec, 0xf6e6cf],
   shop: [0xffffff, 0xf3e6d2, 0xd9dde0, 0xe9d2bb], glass: [0xffffff, 0xcfe0e6, 0xe6eef0], stone: [0xffffff, 0xf8ecd2, 0xf0dcc0, 0xeef0ea, 0xf3e1d0], hotel: [0xffffff],
+  plaster: [0xf6e4b8, 0xf3d9b0, 0xf7ecd4, 0xeccfae, 0xf4f0e4, 0xe6dcc6], arcade: [0xf4e2b8, 0xf1d9a6, 0xf6ead0], white: [0xffffff, 0xf1e9da], ribs: [0xffffff, 0xeeeade, 0xd9dcda], blue: [0xffffff, 0xeee6d6, 0xd5dde0],
 };
-export const STYLES: Facade[] = ['house', 'brick', 'panel', 'shop', 'glass', 'stone', 'hotel'];
+export const STYLES: Facade[] = ['house', 'brick', 'panel', 'shop', 'glass', 'stone', 'hotel', 'plaster', 'arcade', 'white', 'ribs', 'blue'];
+/** The front of a building nobody has looked at yet: the map only tells public buildings and towers apart, and Tashkent has several sorts of each. */
+export function frontOf(style: number, height: number, key: number): Facade {
+  const k = STYLES[style], n = (key * 7919) % 100;
+  if (k === 'stone') return height < 12 ? (n < 74 ? 'plaster' : n < 88 ? 'arcade' : 'stone') : n < 52 ? 'plaster' : n < 84 ? 'ribs' : 'stone';
+  return k === 'glass' && n < 60 ? 'blue' : k;
+}
 export const CHUNK = 350;
 
 /** Every square shares its materials with the others. */
@@ -59,7 +67,7 @@ export function* buildSquare(map: CityMap, q: Square, group: THREE.Group): Gener
     const E = [bx + ox * w, 0.165, bz + oz * w], F = [ax + ox * w, 0.165, az + oz * w]; if (s > 0) kerb.quad(D, C, E, F, [0, 1, 0], kc); else kerb.quad(C, D, F, E, [0, 1, 0], kc);
   }
   if (kerb.p.length) { const km = new THREE.Mesh(kerb.geo(q.x, q.z), M.kerb); km.receiveShadow = true; group.add(km); }
-  yield; markings(map, q, group); yield; yield* verges(map, q, group); yield* buildings(q, group);
+  yield; markings(map, q, group); yield; dividers(q, group); yield; yield* verges(map, q, group); yield* buildings(q, group);
   // The rider of Amir Temur stands where the city is measured from.
   const statue = q.holds(0, 0), known: Known = Object.fromEntries(Object.entries(raw.special).map(([k, v]) => [k, v.foot])); for (const [k, foot] of sites(q)) known[k] = foot;
   if (Object.keys(known).length || statue) { const own = new THREE.Group(); own.position.set(-q.x, 0, -q.z); landmarks(known, own, statue); group.add(own); }
@@ -88,25 +96,48 @@ function markings(map: CityMap, q0: Square, group: THREE.Group) {
   }
   for (const a of arcs) if (a.signal && a.signal.s > 3) { const w = a.edge.oneway ? a.edge.width : a.edge.width / 2, c = a.edge.oneway ? 0 : w / 2, q = a.signal.s - 1.4, l = along(a, q, c - w / 2 + 0.3), r = along(a, q, c + w / 2 - 0.3); if (mine((l.x + r.x) / 2, (l.z + r.z) / 2)) bar(l.x, l.z, r.x, r.z, 0.4); }
   for (const [x, z, h, w] of q0.raw.crossings) { const a = (h * Math.PI) / 180, c = Math.cos(a), q = Math.sin(a), W = w / 10; for (let o = -W / 2 + 0.6, k = 0; o < W / 2 - 0.3; o += 0.78) { col = k++ % 2 ? YELLOW : white; bar(x / 10 - q * o - c * 2, z / 10 + c * o - q * 2, x / 10 - q * o + c * 2, z / 10 + c * o + q * 2, 0.5); } } col = white;
+  const paint = (q0.raw.medians ?? []).filter((m) => !m[0]), painted = ({ x, z }: { x: number; z: number }) => paint.some(([, ...p]) => { for (let i = 0; i + 3 < p.length; i += 2) { const ax = p[i] / 10, az = p[i + 1] / 10, ex = p[i + 2] / 10 - ax, ez = p[i + 3] / 10 - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(ax + ex * t - x, az + ez * t - z) < 4) return true; } return false; });
   // A yellow line along the kerb of the main streets, a white one along the others.
   for (const a of arcs) {
     const e = a.edge; if (e.cls > 5 || e.link || e.len < 12 || e.width < 6) continue; const off = e.width / 2 - 0.45, t0 = deg[a.from] > 2 ? 7 : 0, t1 = deg[a.to] > 2 ? 7 : 0; col = e.cls <= 4 ? YELLOW : white;
-    for (let q = t0; q < e.len - t1 - 1; q += 6) { const q1 = Math.min(e.len - t1, q + 6), p = along(a, q, off), r = along(a, q1, off), x = (p.x + r.x) / 2, z = (p.z + r.z) / 2; if (mine(x, z) && free(x, z, e.id, e.a, e.b)) bar(p.x, p.z, r.x, r.z, 0.12); if (e.oneway && a.dir === 0) { const own = col; col = white; const u = along(a, q, -off), v = along(a, q1, -off), X = (u.x + v.x) / 2, Z = (u.z + v.z) / 2; if (mine(X, Z) && free(X, Z, e.id, e.a, e.b)) bar(u.x, u.z, v.x, v.z, 0.12); col = own; } }
+    for (let q = t0; q < e.len - t1 - 1; q += 6) { const q1 = Math.min(e.len - t1, q + 6), p = along(a, q, off), r = along(a, q1, off), x = (p.x + r.x) / 2, z = (p.z + r.z) / 2; if (mine(x, z) && free(x, z, e.id, e.a, e.b)) bar(p.x, p.z, r.x, r.z, 0.12); if (e.oneway && a.dir === 0 && !painted(along(a, (q + q1) / 2, -off))) { const own = col; col = e.cls <= 2 ? YELLOW : white; const u = along(a, q, -off), v = along(a, q1, -off), X = (u.x + v.x) / 2, Z = (u.z + v.z) / 2; if (mine(X, Z) && free(X, Z, e.id, e.a, e.b)) bar(u.x, u.z, v.x, v.z, 0.12); col = own; } }
   }
+  // Where nothing but paint parts the two directions, it is a double white line.
+  col = white; for (const [w, ...p] of q0.raw.medians ?? []) if (!w) for (let i = 0; i + 3 < p.length; i += 2) { const [ax, az, bx, bz] = p.slice(i, i + 4).map((v) => v / 10), l = Math.hypot(bx - ax, bz - az) || 1, nx = (-(bz - az) / l) * 0.15, nz = ((bx - ax) / l) * 0.15; for (const k of [-1, 1]) bar(ax + nx * k, az + nz * k, bx + nx * k, bz + nz * k, 0.13); }
   if (!s.p.length) return; const m = new THREE.Mesh(s.geo(q0.x, q0.z), materials().marks); m.receiveShadow = true; group.add(m);
 }
 
+/** The low white divider between two directions; where there is room, a strip of grass between two kerbs. */
+function dividers(q: Square, group: THREE.Group) {
+  const s = new Soup(), H = 0.34, concrete = lin(0xe4e1d8), worn = lin(0xcfcbc0), grass = [0.13, 0.25, 0.055];
+  for (const [w10, ...p] of q.raw.medians ?? []) if (w10) {
+    const n = p.length / 2, w = w10 / 20, at: number[][] = [], side: number[][] = [];
+    for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = p[2 * b] - p[2 * a], dz = p[2 * b + 1] - p[2 * a + 1], l = Math.hypot(dx, dz) || 1; at.push([p[2 * i] / 10, p[2 * i + 1] / 10]); side.push([-dz / l, dx / l]); }
+    const P = (i: number, o: number, y: number) => [at[i][0] + side[i][0] * o, y, at[i][1] + side[i][1] * o], wide = w > 0.6, k = wide ? w - 0.25 : 0;
+    for (let i = 0; i + 1 < n; i++) {
+      const m = side[i]; s.quad(P(i, w, 0), P(i, w, H), P(i + 1, w, H), P(i + 1, w, 0), [m[0], 0, m[1]], worn); s.quad(P(i + 1, -w, 0), P(i + 1, -w, H), P(i, -w, H), P(i, -w, 0), [-m[0], 0, -m[1]], worn);
+      if (wide) { s.quad(P(i, w, H), P(i, k, H), P(i + 1, k, H), P(i + 1, w, H), [0, 1, 0], concrete); s.quad(P(i, -k, H), P(i, -w, H), P(i + 1, -w, H), P(i + 1, -k, H), [0, 1, 0], concrete); s.quad(P(i, k, H - 0.03), P(i, -k, H - 0.03), P(i + 1, -k, H - 0.03), P(i + 1, k, H - 0.03), [0, 1, 0], grass); } else s.quad(P(i, w, H), P(i, -w, H), P(i + 1, -w, H), P(i + 1, w, H), [0, 1, 0], concrete);
+    }
+    for (const [i, d] of [[0, -1], [n - 1, 1]]) s.quad(P(i, -w, 0), P(i, -w, H), P(i, w, H), P(i, w, 0), [side[i][1] * d, 0, -side[i][0] * d], concrete);
+  }
+  if (!s.p.length) return; const m = new THREE.Mesh(s.geo(q.x, q.z), materials().kerb); m.receiveShadow = true; group.add(m);
+}
+
+/** How deep the lawn between the kerb and the pavement is, by the class of the street. */
+const VERGE = [3.4, 3.4, 2.6];
 /** Grass between the kerb and the pavement, as along most streets of Tashkent. */
 function* verges(map: CityMap, q: Square, group: THREE.Group): Generator<void> {
   const s = new Soup(), Y = 0.172, near = q.raw.crossings.map(([x, z]) => [x / 10, z / 10]), one = [1, 1, 1]; let n = 0;
   for (const k of q.raw.kerbs) for (let i = 1; i + 3 < k.length; i += 2) {
-    const side = k[0] ? 1 : -1, ax = k[i] / 10, az = k[i + 1] / 10, bx = k[i + 2] / 10, bz = k[i + 3] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.4) continue; if (++n % 300 === 0) yield;
-    const ox = ((bz - az) / l) * side, oz = (-(bx - ax) / l) * side, mx = (ax + bx) / 2, mz = (az + bz) / 2, e = map.nearest(mx, mz, 16, (o) => o.cls !== SERVICE); if (!e || e.edge.cls > 5 || e.d < e.edge.width / 2 - 1) continue;
+    const side = k[0] ? 1 : -1, ax = k[i] / 10, az = k[i + 1] / 10, bx = k[i + 2] / 10, bz = k[i + 3] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.4) continue;
+    const ox = ((bz - az) / l) * side, oz = (-(bx - ax) / l) * side;
     // Only where the pavement behind it stays wide enough to walk on, and not where people cross.
-    const parts = Math.ceil(l / 6); for (let p = 0; p < parts; p++) {
+    const parts = Math.ceil(l / 5); for (let p = 0; p < parts; p++) {
+      if (++n % 200 === 0) yield;
       const u = p / parts, v = (p + 1) / parts, x0 = ax + (bx - ax) * u, z0 = az + (bz - az) * u, x1 = ax + (bx - ax) * v, z1 = az + (bz - az) * v, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-      if (q.at(cx + ox * 1, cz + oz * 1) !== Surf.Walk || q.at(cx + ox * 3.2, cz + oz * 3.2) === Surf.Road || near.some(([a, b]) => Math.hypot(a - cx, b - cz) < 9 + l / parts / 2)) continue;
-      const A = [x0 + ox * 0.2, Y, z0 + oz * 0.2], B = [x1 + ox * 0.2, Y, z1 + oz * 0.2], C = [x1 + ox * 1.9, Y, z1 + oz * 1.9], D = [x0 + ox * 1.9, Y, z0 + oz * 1.9]; if (side > 0) s.quad(A, B, C, D, [0, 1, 0], one); else s.quad(B, A, D, C, [0, 1, 0], one);
+      if (q.at(cx + ox, cz + oz) !== Surf.Walk) continue; const e = map.nearest(cx, cz, 16, (o) => o.cls !== SERVICE); if (!e || e.edge.cls > 5 || e.d < e.edge.width / 2 - 1.2) continue; const deep = VERGE[e.edge.cls] ?? 1.9;
+      if (q.at(cx + ox * deep, cz + oz * deep) !== Surf.Walk || q.at(cx + ox * (deep + 1.3), cz + oz * (deep + 1.3)) === Surf.Road || near.some(([a, b]) => Math.hypot(a - cx, b - cz) < e.edge.width / 2 + 3.5 + l / parts / 2)) continue;
+      const A = [x0 + ox * 0.2, Y, z0 + oz * 0.2], B = [x1 + ox * 0.2, Y, z1 + oz * 0.2], C = [x1 + ox * deep, Y, z1 + oz * deep], D = [x0 + ox * deep, Y, z0 + oz * deep]; if (side > 0) s.quad(A, B, C, D, [0, 1, 0], one); else s.quad(B, A, D, C, [0, 1, 0], one);
     }
   }
   if (!s.p.length) return; const g = s.geo(q.x, q.z); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((s.p.length / 3) * 2), 2)); const m = new THREE.Mesh(g, materials().verge); m.receiveShadow = true; group.add(m);
@@ -136,13 +167,21 @@ function sites(q: Square) {
   return out;
 }
 const BEAM = lin(0xe9e4d8);
+const looks = new WeakMap<Square, Map<number[][], Seen>>();
+/** The buildings of a square that were compared with the real ones. */
+function surveyed(q: Square) {
+  let out = looks.get(q); if (out) return out; looks.set(q, (out = new Map()));
+  // A house belongs to the square its middle lies in, so its wall may be seen from the next one.
+  for (const s of SURVEY) if (s[0] > q.x - 200 && s[1] > q.z - 200 && s[0] < q.x + q.size + 200 && s[1] < q.z + q.size + 200) for (const b of q.raw.buildings) if (inside(b[6][0], s[0] * 10, s[1] * 10)) out.set(b[6], s);
+  return out;
+}
 function* buildings(q: Square, group: THREE.Group): Generator<void> {
-  let n = 0; const own = new Set(sites(q).filter(([k]) => SITES[k].whole).map(([, , rings]) => rings));
+  let n = 0; const known = surveyed(q), own = new Set(sites(q).filter(([k]) => SITES[k].whole).map(([, , rings]) => rings));
   const walls = new Map<string, Soup>(), roofs = new Map<string, Soup>(), get = (m: Map<string, Soup>, k: string) => { let s = m.get(k); if (!s) m.set(k, (s = new Soup())); return s; };
-  for (const [h10, m10, st, pitched, , key, rings] of q.raw.buildings) {
+  for (const [h10, m10, style, slope, , key, rings] of q.raw.buildings) {
     if (++n % 120 === 0) yield; if (own.has(rings)) continue;
-    const r0 = rings[0], h = h10 / 10, mh = m10 / 10, r = rng(key + 3), kind = STYLES[st], cx = r0[0] / 10, cz = r0[1] / 10, ck = `${Math.floor(cx / CHUNK)},${Math.floor(cz / CHUNK)}`;
-    const tint = lin(TINT[kind][(r() * TINT[kind].length) | 0]), W = get(walls, `${ck},${st}`), R = get(roofs, ck), seed = Math.floor(r() * 400) + 0.5;
+    const as = known.get(rings), pitched = slope && !as, r0 = rings[0], h = as?.[4] ?? h10 / 10, mh = m10 / 10, r = rng(key + 3), kind = as?.[2] ?? frontOf(style, h, key), st = STYLES.indexOf(kind), cx = r0[0] / 10, cz = r0[1] / 10, ck = `${Math.floor(cx / CHUNK)},${Math.floor(cz / CHUNK)}`;
+    const any = r(), tint = lin(as?.[3] ?? TINT[kind][(any * TINT[kind].length) | 0]), W = get(walls, `${ck},${st}`), R = get(roofs, ck), seed = Math.floor(r() * 400) + 0.5;
     const flat = !pitched, top = h + (flat && h > 5 ? 0.7 : 0);
     // A beam or canopy held up by posts has no windows.
     if (mh > 4 && h - mh < 5) { for (const ring of rings) for (let i = 0, n = ring.length; i < n; i += 2) { const j = (i + 2) % n, ax = ring[i] / 10, az = ring[i + 1] / 10, bx = ring[j] / 10, bz = ring[j + 1] / 10, l = Math.hypot(bx - ax, bz - az); if (l > 0.05) R.quad([ax, mh, az], [ax, top, az], [bx, top, bz], [bx, mh, bz], [(bz - az) / l, 0, -(bx - ax) / l], BEAM); } } else

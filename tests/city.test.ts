@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CityMap, SERVICE } from '../src/world/data';
 import { findRoute } from '../src/world/route';
 import { fetchMapWith, loadSquare, loadStreets } from '../src/world/squares';
+import { Sim } from '../src/sim';
 
 fetchMapWith(async (name) => { new Function('mapFile', readFileSync(`public/map/${name}.js`, 'utf8'))((globalThis as unknown as { mapFile: unknown }).mapFile); });
 let map: CityMap; beforeAll(async () => { map = new CityMap(await loadStreets()); });
@@ -13,6 +14,9 @@ describe('the whole city', () => {
     // Some districts are marked in the middle of a park or a field, away from any street.
     const lost = marks.filter((m) => map.nearest(m.x, m.z, 140, (e) => e.cls !== SERVICE)).filter((m) => !findRoute(map, 0, 120, 0, m.x, m.z) || !findRoute(map, m.x, m.z, 0, 0, 120)); expect(marks.length).toBeGreaterThan(60); expect(lost.map((m) => m.name)).toEqual([]);
   }, 60_000);
+  it('puts a car back where it stood, also in the outer lane of the wide ring', () => {
+    for (const [x, z] of [[0, 120], [120, 0], [0, -120], [-50, 384], [-700, 310]]) { const a = new Sim(map, () => 0.5), at = (s: Sim, x: number, z: number) => { s.command({ do: 'place', x, z }); return [s.car.x, s.car.z]; }, [px, pz] = at(a, x, z), [qx, qz] = at(a, px, pz); expect(Math.hypot(qx - px, qz - pz), `${x},${z}`).toBeLessThan(1); }
+  });
   it('has a square of detail behind every real place', async () => {
     const T = map.city!.tile; for (const v of map.venues) expect(map.exists(Math.floor(v.x / T), Math.floor(v.z / T)), v.name).toBe(true);
     for (const v of map.venues.filter((_, i) => i % 400 === 0)) expect((await loadSquare(Math.floor(v.x / T), Math.floor(v.z / T))).buildings.length, v.name).toBeGreaterThan(0);

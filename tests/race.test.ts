@@ -22,7 +22,8 @@ const finish = (skill: number, seconds = 400) => { const drive = pilot(sim, skil
 describe('the tracks', () => {
   it('are three or more, each on real asphalt all the way round and wide enough to overtake', () => {
     expect(TRACKS.length).toBeGreaterThanOrEqual(3);
-    for (const t of TRACKS) { expect(t.len, t.id).toBeGreaterThan(900); let off = 0; for (let s = 0; s < t.len; s += 5) { const p = t.at(s), q = t.at(s, t.lineAt(s)), { left, right } = t.room(s); for (const o of [p, q]) if (map.surface(o.x, o.z) !== Surf.Road) off++; expect(left + right, `${t.id} ${s}`).toBeGreaterThan(5); } expect(off, t.id).toBeLessThan((t.len / 5) * 0.02); }
+    // Room is where the middle of a car may be: from 2 m on, two cars fit side by side. A divider between the directions leaves 3.5 m at its narrowest.
+    for (const t of TRACKS) { expect(t.len, t.id).toBeGreaterThan(900); let off = 0; for (let s = 0; s < t.len; s += 5) { const p = t.at(s), q = t.at(s, t.lineAt(s)), { left, right } = t.room(s); for (const o of [p, q]) if (map.surface(o.x, o.z) !== Surf.Road) off++; expect(left + right, `${t.id} ${s}`).toBeGreaterThan(3); } expect(off, t.id).toBeLessThan((t.len / 5) * 0.02); }
   });
   it('find a car again where it was put', () => { for (const t of TRACKS) for (const s of [3, t.len / 3, t.len - 4]) { const p = t.at(s, 2), q = t.spot(p.x, p.z, s + 6); expect(q.s).toBeCloseTo(s, 0); expect(q.off).toBeCloseTo(2, 0); } });
 });
