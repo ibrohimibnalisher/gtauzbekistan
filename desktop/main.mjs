@@ -30,15 +30,28 @@ async function report(win, errors) {
   const seen = { version: app.getVersion() }, from = Date.now(), since = () => Math.round((Date.now() - from) / 100) / 10;
   try {
     await until('!!window.__game'); seen.secondsToMenu = since(); await run("document.querySelector('#go').click()"); await until("window.__game.mode === 'drive'"); seen.secondsToDrive = since(); await wait(3000); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'W' });
-    const measure = () => run(`(async () => {
-      const times = []; let last = performance.now(); const end = last + 10000; while (last < end) { await new Promise(requestAnimationFrame); const now = performance.now(); times.push(now - last); last = now; }
-      return { framesPerSecond: Math.round(times.length / 10), longestFrameMs: Math.round(Math.max(...times)), longestFrameAtMs: Math.round(times.slice(0, times.indexOf(Math.max(...times))).reduce((a, b) => a + b, 0)), kmh: Math.round(window.__game.sim.car.kmh), mode: window.__game.mode };
+    const measure = (seconds = 10) => run(`(async () => {
+      const times = []; let last = performance.now(); const end = last + ${seconds * 1000}; while (last < end) { await new Promise(requestAnimationFrame); const now = performance.now(); times.push(now - last); last = now; }
+      return { framesPerSecond: Math.round(times.length / (times.reduce((a, b) => a + b, 0) / 1000)), slowestPercentMs: Math.round([...times].sort((a, b) => b - a)[Math.floor(times.length / 100)]), longestFrameMs: Math.round(Math.max(...times)), longestFrameAtMs: Math.round(times.slice(0, times.indexOf(Math.max(...times))).reduce((a, b) => a + b, 0)), kmh: Math.round(window.__game.sim.car.kmh), mode: window.__game.mode };
     })()`);
     seen.street = await measure();
     Object.assign(seen, await run(`(() => { const gl = window.__game.renderer.getContext(), named = gl.getExtension('WEBGL_debug_renderer_info'); return { card: gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER), visible: document.visibilityState, size: [innerWidth, innerHeight], weather: window.__game.sim.weather }; })()`));
     await mkdir(check, { recursive: true }); await writeFile(join(check, 'check.png'), (await win.webContents.capturePage()).toPNG());
+    // Then for half a minute along the widest streets of the centre at 50 km/h. The car is led by hand here: with only W held it ends at the first lamp post.
+    win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'W' });
+    await run(`(() => {
+      const { sim } = window.__game, { map, car } = sim, hit = map.nearest(car.x, car.z, 200, (e) => e.lanes > 3), been = new Set(); let arc = map.arcsOf[hit.edge.id][0], along = arc.dir ? arc.edge.len - hit.s : hit.s, last = performance.now(); window.__tour = { metres: 0, on: true };
+      const step = (now) => {
+        if (!window.__tour.on) return; const go = Math.min(0.1, (now - last) / 1000) * 14; last = now; along += go; window.__tour.metres += go;
+        while (along > arc.edge.len) { along -= arc.edge.len; been.add(arc.edge.id); const ways = arc.out.filter((o) => Math.hypot(map.nodes[o.to * 2], map.nodes[o.to * 2 + 1]) < 1800); arc = (ways.length ? ways : arc.out).slice().sort((a, b) => been.has(a.edge.id) - been.has(b.edge.id) || b.lanes - a.lanes)[0] ?? arc.twin ?? arc; }
+        const { pts, cum, len } = arc.edge, s = arc.dir ? len - along : along; let i = 1; while (i < cum.length - 1 && cum[i] < s) i++;
+        const x0 = pts[i * 2 - 2], z0 = pts[i * 2 - 1], x1 = pts[i * 2], z1 = pts[i * 2 + 1], t = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1), h = Math.atan2(z1 - z0, x1 - x0) + (arc.dir ? Math.PI : 0), side = arc.edge.oneway ? 0 : arc.edge.width / 4;
+        car.place(x0 + (x1 - x0) * t - Math.sin(h) * side, z0 + (z1 - z0) * t + Math.cos(h) * side, h); car.u = 14; requestAnimationFrame(step);
+      }; requestAnimationFrame(step);
+    })()`);
+    seen.centre = await measure(30); await writeFile(join(check, 'centre.png'), (await win.webContents.capturePage()).toPNG()); seen.centre.metres = Math.round(await run('window.__tour.on = false, window.__tour.metres'));
     // The heaviest thing in the game: a race against as many rivals as there can be.
-    win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'W' }); await run("window.__game.toMenu(); document.querySelector('.race-open').click()"); await until("!!document.querySelector('.race-dialog .go')");
+    await run("window.__game.toMenu(); document.querySelector('.race-open').click()"); await until("!!document.querySelector('.race-dialog .go')");
     await run("[...document.querySelectorAll('.race-dialog [data-value]')].filter((b) => Number(b.dataset.value) > 0).sort((a, b) => b.dataset.value - a.dataset.value)[0].click(); document.querySelector('.race-dialog .go').click()");
     await until("window.__game.sim.modes.race.heat?.clock > 1"); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'W' });
     seen.race = { rivals: await run('window.__game.sim.modes.race.racers.length'), ...await measure() }; await writeFile(join(check, 'race.png'), (await win.webContents.capturePage()).toPNG());
