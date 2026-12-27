@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CityMap, SERVICE } from '../src/world/data';
 import { findRoute } from '../src/world/route';
+import { ALLEY_TREES, inMetro, KIOSKS } from '../src/alley';
 import { fetchMapWith, loadSquare, loadStreets } from '../src/world/squares';
 import { Sim } from '../src/sim';
 
@@ -21,5 +22,10 @@ describe('the whole city', () => {
     const T = map.city!.tile; for (const v of map.venues) expect(map.exists(Math.floor(v.x / T), Math.floor(v.z / T)), v.name).toBe(true);
     for (const v of map.venues.filter((_, i) => i % 400 === 0)) expect((await loadSquare(Math.floor(v.x / T), Math.floor(v.z / T))).buildings.length, v.name).toBeGreaterThan(0);
   }, 60_000);
+  it('has the old trees of Sayilgoh on its paving, and none in the metro entrance', async () => {
+    const q = await loadSquare(-1, -1), east = await loadSquare(0, -1), has = (x: number, z: number) => q.trees.some((_, i) => i % 3 === 0 && Math.abs(q.trees[i] / 10 - x) < 0.1 && Math.abs(q.trees[i + 1] / 10 - z) < 0.1);
+    expect(ALLEY_TREES.every((t) => has(t.x, t.z))).toBe(true); expect(KIOSKS.length).toBeGreaterThan(15);
+    for (let i = 0; i < east.trees.length; i += 3) expect(inMetro(east.trees[i] / 10, east.trees[i + 1] / 10)).toBe(false);
+  });
   it('stays small enough for any web host', () => { expect(existsSync('public/map/city.js')).toBe(true); const files = readdirSync('public/map'); expect(files.length).toBeLessThan(250); for (const f of files) expect(statSync(`public/map/${f}`).size, f).toBeLessThan(25 * 1024 ** 2); });
 });
