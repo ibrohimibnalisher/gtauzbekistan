@@ -7,7 +7,7 @@ import { Sim, type SimEvent } from '../src/sim';
 import { CityMap } from '../src/world/data';
 import { rng } from './rng';
 
-const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', 'utf8')));
+const map = new CityMap(JSON.parse(readFileSync('tests/fixtures/centre.json', 'utf8')));
 const none: Controls = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false };
 const stop: StopReason = { offence: 'speeding', kmh: 90, limit: 60, street: ['', '', ''] };
 /** A game that continues a career in which these things are so. */

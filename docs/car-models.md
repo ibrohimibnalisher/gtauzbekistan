@@ -21,7 +21,7 @@ Hamma 129 ta mashinaning modeli Sketchfab mualliflariniki, [CC BY 4.0](https://c
 | Lochin E | sedan | [2021 Lexus ES350 F Sport](https://sketchfab.com/3d-models/ec3a23f5653d44a68b4b2d5d6c3a582b) | David_Holiday |
 | Lochin G | sedan | [Lexus GS350 F Sport L10 2013](https://sketchfab.com/3d-models/54fd179cb30a414f81eceeb854343bf3) | David_Holiday |
 | Lochin C | sport | [Lexus LC-500](https://sketchfab.com/3d-models/3f6118da005a457a9ce6d737e5d1e37d) | Socksthecat |
-| Lochin L | furgon | [2022 Lexus LM 7 Seater](https://sketchfab.com/3d-models/b9e15c00b66f46019319c533b83e15aa) | Nigger |
+| Lochin L | furgon | [2022 Lexus LM 7 Seater](https://sketchfab.com/3d-models/b9e15c00b66f46019319c533b83e15aa) | muallif (Sketchfab, havolada) |
 | Hilol | jip va pikap | [Toyota Hilux Revo](https://sketchfab.com/3d-models/37c57ebdccbb448e96050f9a75dd0477) | David_Holiday |
 | Hilola | jip va pikap | [Toyota Hilux 2007](https://sketchfab.com/3d-models/0234ebed01ee4b87affed0e58673247e) | David_Holiday |
 | Sahroyi | jip va pikap | [Toyota Land Cruiser J200 2017](https://sketchfab.com/3d-models/374e85a6e18743429f6d9c0e7bbffb3c) | David_Holiday |

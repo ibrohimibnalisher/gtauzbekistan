@@ -8,7 +8,7 @@ import { along, CityMap, laneOffset, SERVICE, Surf } from '../src/world/data';
 import { findRoute } from '../src/world/route';
 import { rng } from './rng';
 
-const raw = JSON.parse(readFileSync('public/tashkent-center.json', 'utf8')), bare = new CityMap(raw), map = new CityMap(raw);
+const raw = JSON.parse(readFileSync('tests/fixtures/centre.json', 'utf8')), bare = new CityMap(raw), map = new CityMap(raw);
 const none: Controls = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false };
 const start = (places?: Place[]) => { const sim = new Sim(map, rng(7), { places }); sim.command({ do: 'traffic', count: 0 }); return sim; };
 const run = (sim: Sim, s: number, c: Partial<Controls> = {}, dt = 1 / 30) => { const ev: SimEvent[] = []; for (let i = 0; i < s / dt; i++) { sim.step(dt, { ...none, ...c }); ev.push(...sim.drain()); } return ev; };

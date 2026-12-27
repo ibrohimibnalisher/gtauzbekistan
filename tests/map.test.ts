@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { along, CityMap, laneOffset, Surf } from '../src/world/data';
 import { findRoute, progress } from '../src/world/route';
-const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', 'utf8')));
+const map = new CityMap(JSON.parse(readFileSync('tests/fixtures/centre.json', 'utf8')));
 
 describe('map', () => {
   it('puts lane centres on asphalt', () => {

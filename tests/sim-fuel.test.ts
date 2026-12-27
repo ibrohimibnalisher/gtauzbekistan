@@ -8,7 +8,7 @@ import { Sim, type SimEvent, type SimOptions } from '../src/sim';
 import { along, CityMap, laneOffset } from '../src/world/data';
 import { rng } from './rng';
 
-const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', 'utf8')));
+const map = new CityMap(JSON.parse(readFileSync('tests/fixtures/centre.json', 'utf8')));
 const none: Controls = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false };
 const start = (o: SimOptions = {}) => { const sim = new Sim(map, rng(7), o); sim.command({ do: 'traffic', count: 0 }); return sim; };
 const run = (sim: Sim, s: number, c: Partial<Controls> = {}, dt = 1 / 30) => { const ev: SimEvent[] = []; for (let i = 0; i < s / dt; i++) { sim.step(dt, { ...none, ...c }); ev.push(...sim.drain()); } return ev; };

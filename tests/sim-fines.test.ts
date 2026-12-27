@@ -5,7 +5,7 @@ import { Sim } from '../src/sim';
 import { CityMap } from '../src/world/data';
 import { rng } from './rng';
 
-const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', 'utf8')));
+const map = new CityMap(JSON.parse(readFileSync('tests/fixtures/centre.json', 'utf8')));
 const fine = (id: number, day: number, amount = 3000): Fine => ({ id, offence: 'speeding', kmh: 90, limit: 60, street: ['A', 'B', 'C'], day, amount, penaltyPoints: 2 });
 /** A parked player on day 40 with this record. */
 const start = (change: Partial<CareerState>) => {

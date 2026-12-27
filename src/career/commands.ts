@@ -3,7 +3,7 @@ import type { PlaceKind } from '../places';
 import type { CarId, FuelKind } from './rules';
 
 /** What the player may ask of the career. */
-export type CareerCommand = { do: 'take'; id: CarId } | { do: 'buy'; id: CarId } | { do: 'rent'; id: CarId } | { do: 'returnCar' } | { do: 'payFine'; id: number } | { do: 'payFines' } | { do: 'refuel'; kind: FuelKind } | { do: 'repair' } | { do: 'paint'; id: CarId; color: number };
+export type CareerCommand = { do: 'take'; id: CarId } | { do: 'buy'; id: CarId } | { do: 'rent'; id: CarId } | { do: 'returnCar' } | { do: 'payFine'; id: number } | { do: 'payFines' } | { do: 'refuel'; kind: FuelKind } | { do: 'repair' } | { do: 'paint'; id: CarId; color: number } | { do: 'spend'; money: number };
 
 const RUN: { [K in CareerCommand['do']]: (career: Career, c: Extract<CareerCommand, { do: K }>) => Result } = {
   take: (career, c) => career.takeCar(c.id),
@@ -14,6 +14,7 @@ const RUN: { [K in CareerCommand['do']]: (career: Career, c: Extract<CareerComma
   payFines: (career) => career.payFines(),
   refuel: (career, c) => career.refuel(c.kind),
   repair: (career) => career.repair(),
+  spend: (career, c) => career.spend(c.money),
   paint: (career, c) => career.paint(c.id, c.color),
 };
 /** Business that is only done while the car stands at a place of this kind. */

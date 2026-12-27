@@ -28,22 +28,29 @@ export function castTraffic(cars: number, rnd: () => number): number[] {
   const cast = [PATROL_CAR], add = (n: number, fits: (k: number) => boolean) => { for (let i = 0; i < n; i++) { const left = CARS.map((_, k) => k).filter((k) => SHARE[k] > 0 && fits(k) && !cast.includes(k)); if (left.length) cast.push(pick(left, rnd())); } };
   add(cars - 1, (k) => !BIG[k]); add(2, (k) => CARS[k].kind === 'bus'); add(2, (k) => CARS[k].kind === 'truck'); return cast;
 }
+/** Cars join within this many metres of the player. */
+const JOIN = 330;
 /** Without a word about it, the everyday cars. */
 const EVERYDAY = ['naqsh', 'gavhar', 'malibor', 'damdor', 'tikan', 'vaz2107', 'niva', 'k5', 'paz', 'townbus', 'kamaz55111', 'dafcf'].map((id) => CARS.findIndex((c) => c.id === id));
 
 /** Traffic rules and movement. Knows nothing about graphics; see traffic-view.ts. */
 export class Traffic {
-  readonly cars: TrafficCar[] = []; target = 40; enabled = true; /** The player stands at the roadside with a patrol: drive round both. */ pass = false; private plan = 0; private turning = false; private streets: Arc[];
+  readonly cars: TrafficCar[] = []; target = 40; enabled = true; /** The player stands at the roadside with a patrol: drive round both. */ pass = false; /** The player on foot in the street. */ walker: { x: number; z: number } | null = null; private plan = 0; private turning = false; /** Where cars may join: streets near the player, looked up again after some way. */ private streets: Arc[] = []; private from = { x: Infinity, z: 0 };
   private small: number[]; private big: number[];
-  constructor(private map: CityMap, private rnd: () => number = Math.random, readonly cast: readonly number[] = EVERYDAY) { this.small = cast.filter((k) => !BIG[k]); this.big = cast.filter((k) => BIG[k]); this.streets = map.arcs.filter((a) => a.edge.cls < 6 && a.edge.len > 12); }
+  constructor(private map: CityMap, private rnd: () => number = Math.random, readonly cast: readonly number[] = EVERYDAY) { this.small = cast.filter((k) => !BIG[k]); this.big = cast.filter((k) => BIG[k]); }
+  private lookRound(x: number, z: number) {
+    if (Math.hypot(x - this.from.x, z - this.from.z) < 40) return; this.from = { x, z };
+    this.streets = this.map.edgesIn(x - JOIN, z - JOIN, x + JOIN, z + JOIN).filter((e) => e.cls < 6 && e.len > 12).flatMap((e) => this.map.arcsOf[e.id]);
+  }
   private choose(a: Arc): Arc | null {
     const h = along(a, a.edge.len).h, o = a.out.filter((b) => b.edge.cls !== SERVICE && b.edge.cls < 6); if (!o.length) return null;
     const w = o.map((b) => { const t = Math.abs(wrap(along(b, 1).h - h)); return (t > 2.2 ? 0.02 : t < 0.4 ? 5 : 1.5) * (b.edge.cls <= a.edge.cls ? 2 : 1); }); let q = this.rnd() * w.reduce((x, y) => x + y, 0); for (let i = 0; i < o.length; i++) if ((q -= w[i]) <= 0) return o[i]; return o[0];
   }
   private spawn(px: number, pz: number, fx: number, fz: number, first: boolean) {
+    this.lookRound(px, pz); if (!this.streets.length) return;
     for (let t = 0; t < 30; t++) {
       const a = this.streets[(this.rnd() * this.streets.length) | 0], s = this.rnd() * a.edge.len, lane = (this.rnd() * a.lanes) | 0, p = along(a, s, laneOffset(a, lane)), dx = p.x - px, dz = p.z - pz, d = Math.hypot(dx, dz);
-      if (d > 330 || d < (first ? 22 : 90)) continue; if (!first && d < 230 && (dx * fx + dz * fz) / d > 0.35) continue; if (Math.abs(p.x) > 1380 || Math.abs(p.z) > 1380) continue; if (this.cars.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 13)) continue;
+      if (d > JOIN || d < (first ? 22 : 90)) continue; if (!first && d < 230 && (dx * fx + dz * fz) / d > 0.35) continue; if (!this.map.holds(p.x, p.z, 20)) continue; if (this.cars.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 13)) continue;
       const big = this.big.length > 0 && a.edge.cls <= 2 && this.rnd() < 0.11 && this.cars.filter((c) => BIG[c.kind]).length < 7, q = this.rnd(), patrol = !big && this.needsPatrol, kind = big ? pick(this.big, q) : patrol ? PATROL_CAR : pick(this.small, q), sp = CARS[kind], shades = sp.colors.length > 1 && !big ? COLORS : sp.colors;
       this.cars.push({ kind, x: p.x, z: p.z, yaw: p.h, v: first ? 6 : 9, vx: 0, vz: 0, spin: 0, stun: 0, arcs: [a], lanes: [big ? 0 : lane], s, color: patrol ? (this.rnd(), 0xf4f4f1) : shades[(this.rnd() * shades.length) | 0], wait: 0, brake: false, turn: 0, cruise: 0.78 + this.rnd() * 0.3, roll: 0, len: sp.length, wid: sp.width, mass: sp.mass, steer: 0, patrol, chase: false, shift: 0 }); return;
     }
@@ -55,9 +62,9 @@ export class Traffic {
   seat(c: TrafficCar, arc: Arc, s: number) { const p = along(arc, s, laneOffset(arc, 0)); Object.assign(c, { x: p.x, z: p.z, yaw: p.h, v: 0, vx: 0, vz: 0, spin: 0, stun: 0, steer: 0, shift: 0, wait: 0, arcs: [arc], lanes: [0], s: Math.max(0, s) }); }
 
   update(dt: number, time: number, me: CarBody) {
-    const fx = Math.cos(me.yaw), fz = Math.sin(me.yaw); if (!this.enabled) this.cars.length = 0;
-    for (let i = this.cars.length - 1; i >= 0; i--) if (!this.cars[i].chase && Math.hypot(this.cars[i].x - me.x, this.cars[i].z - me.z) > 380) this.cars.splice(i, 1);
-    if (this.enabled) { const first = this.cars.length === 0; for (let n = 0; n < (first ? this.target : 1) && this.cars.length < this.target; n++) this.spawn(me.x, me.z, fx, fz, first); }
+    const fx = Math.cos(me.yaw), fz = Math.sin(me.yaw), eye = this.walker ?? me; if (!this.enabled) this.cars.length = 0;
+    for (let i = this.cars.length - 1; i >= 0; i--) if (!this.cars[i].chase && Math.hypot(this.cars[i].x - eye.x, this.cars[i].z - eye.z) > 380) this.cars.splice(i, 1);
+    if (this.enabled) { const first = this.cars.length === 0; for (let n = 0; n < (first ? this.target : 1) && this.cars.length < this.target; n++) this.spawn(eye.x, eye.z, fx, fz, first); }
     for (const c of this.cars) this.drive(c, dt, time, me);
   }
   /** Point on the planned path, `d` metres ahead of the car. */
@@ -108,7 +115,7 @@ export class Traffic {
       const b = this.beside(c, me.x, me.z, reach), on = (me.x - c.x) * Math.cos(c.yaw) + (me.z - c.z) * Math.sin(c.yaw);
       if (on < -2 && on > -60 && Math.cos(me.yaw - c.yaw) > 0.5) want = 0; else if (b && b.d > 0) { const g = Math.max(0.01, b.d - front - me.spec.length / 2 - 3); if (g < gap) { gap = g; other = Math.max(0, me.u); } }
     }
-    test(me.x, me.z, mvx, mvz, 2.0, me.spec.length / 2, true);
+    test(me.x, me.z, mvx, mvz, 2.0, me.spec.length / 2, true); if (this.walker) test(this.walker.x, this.walker.z, 0, 0, 1.7, 0.5, true);
     const dv = c.v - other, s0 = 2.2, star = s0 + Math.max(0, c.v * (c.chase ? 0.6 : 1.15) + (c.v * dv) / (2 * Math.sqrt(c.chase ? 14 : 1.7 * 2.6))); const pull = c.chase ? 3.6 : 1.7; let acc = pull * (1 - Math.pow(c.v / Math.max(0.5, want), 4) - (gap < 900 ? (star / Math.max(0.3, gap)) ** 2 : 0)); acc = Math.max(-8, Math.min(pull, acc));
     c.brake = acc < -0.7 || c.v < 0.2; c.v = Math.max(0, c.v + acc * dt); if (gap < 0.5) c.v = 0; c.wait = c.v < 0.4 ? c.wait + dt : Math.max(0, c.wait - dt * 3);
     c.s += c.v * dt; while (c.arcs.length > 1 && c.s > c.arcs[0].edge.len) { c.s -= c.arcs[0].edge.len; c.arcs.shift(); c.lanes.shift(); }

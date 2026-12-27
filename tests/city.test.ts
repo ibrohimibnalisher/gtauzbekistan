@@ -1,0 +1,21 @@
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { CityMap, SERVICE } from '../src/world/data';
+import { findRoute } from '../src/world/route';
+import { fetchMapWith, loadSquare, loadStreets } from '../src/world/squares';
+
+fetchMapWith(async (name) => { new Function('mapFile', readFileSync(`public/map/${name}.js`, 'utf8'))((globalThis as unknown as { mapFile: unknown }).mapFile); });
+let map: CityMap; beforeAll(async () => { map = new CityMap(await loadStreets()); });
+
+describe('the whole city', () => {
+  it('has a way from the centre to every part of it and back', () => {
+    const marks = map.raw.places.map((p) => ({ name: p[2], x: p[3] / 10, z: p[4] / 10 })), step = Math.max(1, Math.floor(map.venues.length / 60)); marks.push(...map.venues.filter((_, i) => i % step === 0).map((v) => ({ name: v.name, x: v.x, z: v.z })));
+    // Some districts are marked in the middle of a park or a field, away from any street.
+    const lost = marks.filter((m) => map.nearest(m.x, m.z, 140, (e) => e.cls !== SERVICE)).filter((m) => !findRoute(map, 0, 120, 0, m.x, m.z) || !findRoute(map, m.x, m.z, 0, 0, 120)); expect(marks.length).toBeGreaterThan(60); expect(lost.map((m) => m.name)).toEqual([]);
+  }, 60_000);
+  it('has a square of detail behind every real place', async () => {
+    const T = map.city!.tile; for (const v of map.venues) expect(map.exists(Math.floor(v.x / T), Math.floor(v.z / T)), v.name).toBe(true);
+    for (const v of map.venues.filter((_, i) => i % 400 === 0)) expect((await loadSquare(Math.floor(v.x / T), Math.floor(v.z / T))).buildings.length, v.name).toBeGreaterThan(0);
+  }, 60_000);
+  it('stays small enough for any web host', () => { expect(existsSync('public/map/city.js')).toBe(true); const files = readdirSync('public/map'); expect(files.length).toBeLessThan(250); for (const f of files) expect(statSync(`public/map/${f}`).size, f).toBeLessThan(25 * 1024 ** 2); });
+});

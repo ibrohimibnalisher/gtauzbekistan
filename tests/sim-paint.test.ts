@@ -7,7 +7,7 @@ import { Sim } from '../src/sim';
 import { CityMap } from '../src/world/data';
 import { rng } from './rng';
 
-const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', 'utf8')));
+const map = new CityMap(JSON.parse(readFileSync('tests/fixtures/centre.json', 'utf8')));
 /** A game that continues a career in which these things are so. */
 function game(change: Partial<CareerState> = {}) {
   const career = new Career([], { ...structuredClone(new Career([]).state), ...change } as CareerState), sim = new Sim(map, rng(7), { career });

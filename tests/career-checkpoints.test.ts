@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { Career, type CareerEvent } from '../src/career/career';
 import { placeCheckpoints } from '../src/career/checkpoints';
 import { along, CityMap, laneOffset, shownLimit, Surf } from '../src/world/data';
-const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', 'utf8')));
-const all = placeCheckpoints(map);
+const map = new CityMap(JSON.parse(readFileSync('tests/fixtures/centre.json', 'utf8')));
+const all = placeCheckpoints(map), { raw: detail } = map.squares.get(0)!;
 
 const arcOf = (id: string) => map.arcs.find((a) => id.endsWith(`-${a.edge.id}-${a.dir}`))!;
 /** Even-odd test over the outlines of every building that reaches the ground. */
-const indoors = (x: number, z: number) => [...map.raw.buildings.filter((b) => !b[1]).map((b) => b[6][0]), ...Object.values(map.raw.special).map((s) => s.foot)].some((r) => { let inside = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const [ax, az, bx, bz] = [r[i] / 10, r[i + 1] / 10, r[j] / 10, r[j + 1] / 10]; if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside; } return inside; });
+const indoors = (x: number, z: number) => [...detail.buildings.filter((b) => !b[1]).map((b) => b[6][0]), ...Object.values(detail.special).map((s) => s.foot)].some((r) => { let inside = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const [ax, az, bx, bz] = [r[i] / 10, r[i + 1] / 10, r[j] / 10, r[j + 1] / 10]; if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside; } return inside; });
 
 describe('checkpoints on the real map', () => {
   it('puts both kinds on the asphalt, each on a named street or a main road', () => {
