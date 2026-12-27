@@ -13,7 +13,7 @@ npm test         # fizika, xarita, tirbandlik va o'yin yadrosi
 npm run build    # tayyor o'yin dist/ papkasida
 npm run single   # internet va serversiz ochiladigan bitta fayl: release/
 npm run smoke    # tayyor o'yinni brauzerda sinaydi (Playwright kerak)
-node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha haydashni hisoblaydi
+node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha haydashni va taksi daromadini hisoblaydi
 ```
 
 `dist/` ni istalgan oddiy veb-server beradi. Ikki marta bosib ochiladigan nusxa kerak bo'lsa, `npm run single` ni ishlating.
@@ -25,6 +25,8 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/career/`: pul, jarima, daraja va garaj qoidalari, narxlar (`rules.ts`), saqlash
 - `src/checkpoint-view.ts`: kamera va radar ustunlari, chaqnashi
 - `src/patrol.ts`, `src/pursuit.ts`, `src/patrol-view.ts`: patrul nimani ko'radi, qanday to'xtatadi va quvadi, chizilishi
+- `src/modes/`: haydash ustiga qo'shiladigan rejimlar uchun umumiy ulanish joyi
+- `src/taxi/`, `src/taxi-scene.ts`, `src/ui/taxi-*.ts`: taksi va yetkazib berish qoidalari (`rules.ts`), bekatlar, reyting, yo'lovchi ko'rinishi, buyurtma kartasi va xizmatlar oynasi
 - `src/places.ts`, `src/place-view.ts`, `src/place-kinds.ts`: yo'l bo'yidagi shoxobcha, ustaxona va avtosalon joylari, binolari, belgilari va tugmalari
 - `src/ui/showroom.ts`, `src/car-pictures.ts`: avtosalon jadvali va undagi mashina rasmlari
 - `src/ui/paint-row.ts`: bosh menyuda mashinani bo'yash

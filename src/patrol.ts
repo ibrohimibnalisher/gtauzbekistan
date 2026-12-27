@@ -38,7 +38,7 @@ export class Patrol {
     const seen = this.look(dt, me);
     if (this.stop) return this.carryOn(dt, me, this.stop);
     if (this.traffic.pass && (me.kmh > 5 || !this.traffic.cars.some((c) => c.patrol && Math.hypot(c.x - me.x, c.z - me.z) < 40))) this.traffic.pass = false;
-    if (!seen.length || this.rest > 0) return [];
+    if (!seen.length || this.rest > 0 || this.career.training) return [];
     if (ranRed && this.redCited <= 0) return this.signal(seen, me, { offence: 'redLight', kmh: me.kmh, limit: ranRed.limit, street: ranRed.street });
     if (this.over < PATROL.speeding || this.cited || this.flagged) return [];
     return this.signal(seen.filter((c) => this.watched.get(c)! >= PATROL.watch), me, { offence: 'speeding', kmh: me.kmh, limit: me.limit, street: me.street });

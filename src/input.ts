@@ -2,8 +2,8 @@ import type { Controls } from './car/physics';
 import { PLACE_KINDS, PLACE_LOOKS } from './place-kinds';
 import type { PlaceKind } from './places';
 /** A kind of place as an action leads to the nearest one. */
-export type Action = 'camera' | 'cabin' | 'map' | 'left' | 'right' | 'hazard' | 'lights' | 'high' | 'reset' | 'cruise' | 'pause' | PlaceKind;
-const KEYS: Record<string, Action> = { KeyC: 'camera', KeyV: 'cabin', KeyM: 'map', KeyZ: 'left', KeyB: 'right', KeyX: 'hazard', KeyL: 'lights', KeyF: 'high', KeyR: 'reset', KeyI: 'cruise', Escape: 'pause', ...Object.fromEntries(PLACE_KINDS.map((k) => [`Key${PLACE_LOOKS[k].letter}`, k])) };
+export type Action = 'camera' | 'cabin' | 'map' | 'left' | 'right' | 'hazard' | 'lights' | 'high' | 'reset' | 'cruise' | 'pause' | 'taxi' | 'accept' | 'another' | PlaceKind;
+const KEYS: Record<string, Action> = { KeyC: 'camera', KeyV: 'cabin', KeyM: 'map', KeyZ: 'left', KeyB: 'right', KeyX: 'hazard', KeyL: 'lights', KeyF: 'high', KeyR: 'reset', KeyI: 'cruise', KeyP: 'taxi', KeyY: 'accept', KeyN: 'another', Escape: 'pause', ...Object.fromEntries(PLACE_KINDS.map((k) => [`Key${PLACE_LOOKS[k].letter}`, k])) };
 const PAD: [number, Action][] = [[3, 'camera'], [2, 'lights'], [4, 'left'], [5, 'right'], [8, 'map'], [9, 'pause'], [12, 'cabin'], [13, 'reset'], ...PLACE_KINDS.flatMap((k): [number, Action][] => { const { pad } = PLACE_LOOKS[k]; return pad === undefined ? [] : [[pad, k]]; })];
 /** Keyboard and gamepad. Actions fire once per press; held keys are read every frame. */
 export class Input {

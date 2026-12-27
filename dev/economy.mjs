@@ -32,4 +32,15 @@ for (const [name, d] of Object.entries(DRIVERS)) {
   const runs = Array.from({ length: 9 }, (_, i) => play(d, i * 7919 + 1)), mid = (k) => median(runs.map((r) => r[k] ?? Infinity)), hourly = (k) => Math.round(median(runs.map((r) => (r[k] / r.minutes) * 60)));
   rows[name] = { 'naqsh, min': Math.round(mid('naqsh')), 'malibor, h': +(mid('malibor') / 60).toFixed(1), 'clean/h': hourly('clean'), 'salary/h': hourly('salary'), 'fuel/h': hourly('fuel'), 'repair/h': hourly('repair'), 'fines paid/h': hourly('fines'), 'unpaid at end': Math.round(mid('owed')), 'no licence %': Math.round(mid('noLicence') * 100) };
 }
-console.table(rows); await vite.close();
+console.table(rows);
+
+// The same drivers at work for each service: what an hour brings, clean kilometres and salary included, before fuel and fines.
+const { SERVICES, STARS, STOP, TRIP_XP } = await vite.ssrLoadModule('/src/taxi/rules.ts'), { CLEAN_KM, SALARY } = await vite.ssrLoadModule('/src/career/rules.ts');
+/** Kilometres to the pickup and with the passenger, as test drives through the city gave them, and the mood a driver usually leaves behind. */
+const TRIP = { pickup: 1.1, way: 2.1 }, MOOD = { careful: 95, average: 75, careless: 50, reckless: 20 }, work = {};
+for (const [name, d] of Object.entries(DRIVERS)) {
+  const free = (d.kmh * CLEAN_KM.money) + (SALARY.money * 3600) / DAY_SECONDS, row = (work[name] = { 'driving only/h': Math.round(free) }), { stars, tip } = STARS.find((r) => MOOD[name] >= r.mood);
+  for (const [id, s] of Object.entries(SERVICES)) { const fare = s.base + s.perKm * TRIP.way, seconds = ((TRIP.pickup + TRIP.way) / d.kmh) * 3600 + (s.wait[0] + s.wait[1]) / 2 + 2 * STOP.seconds + 12; row[id] = Math.round(free + (3600 / seconds) * fare * (1 + (tip[0] + tip[1]) / 2)); }
+  row.stars = stars; row['xp/order'] = Math.round(TRIP_XP.base + TRIP_XP.perKm * TRIP.way);
+}
+console.table(work); await vite.close();

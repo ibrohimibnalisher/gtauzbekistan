@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Career } from '../src/career/career';
 import { loadCareer, saveCareer } from '../src/career/save';
+import { standing } from '../src/taxi/record';
 import { crash, drive } from './career-helpers';
 
 /** localStorage keeps strings and gives null for what it does not have. */
@@ -52,6 +53,13 @@ describe('saving', () => {
     const { career, status } = loadCareer(storage({ [KEY]: fixture(5) }), []);
     expect(status).toBe('loaded'); expect(career.settleStop()).toMatchObject([{ fine: { offence: 'speeding', amount: 3000 } }, { fine: { offence: 'ignoredStop', amount: 10_000 } }, { type: 'pointsWarning' }]);
   });
+  it('opens a save written by version 5 as one of a player who has never driven a taxi', () => {
+    expect(loadCareer(storage({ [KEY]: fixture(5) }), []).career.state.taxi).toEqual({ practised: false, services: {} });
+  });
+  it('opens a save written by version 6, with the taxi reviews', () => {
+    const { career, status } = loadCareer(storage({ [KEY]: fixture(6) }), []);
+    expect(status).toBe('loaded'); expect(standing(career.state.taxi, 'toychoq')).toEqual({ rating: 4.75, reviews: 4, trips: 4, rank: 1 });
+  });
   it('carries colours over that were still free settings, but only ones the car can have', () => {
     const colors = (text?: string) => { const { cars } = loadCareer(storage({ [KEY]: fixture(3), ...(text && { [SETTINGS]: text }) }), []).career.state; return [cars.mitti!.color, cars.naqsh!.color]; };
     expect(colors('{"lang":"ru","colors":{"mitti":3116934,"naqsh":7020324}}')).toEqual([0x2f8f86, 0x6b1f24]);
@@ -72,6 +80,8 @@ describe('saving', () => {
     ['a car without marks', readFileSync('tests/fixtures/career-v3.json', 'utf8').replace('"left":0.25,', '')],
     ['a car without a colour', fixture(4).replace('"color":2574431,', '')],
     ['a patrol stop without its state', fixture(5).replace(',"refusing":true', '')],
+    ['a taxi review that is not a grade', fixture(6).replace('[5,4,5,5]', '[5,9]')],
+    ['a taxi service nobody knows', fixture(6).replace('"xurjun"', '"yoq"')],
     ['a fine without an amount', V1.replace('"amount":4000,', '')],
   ])('sets aside %s instead of crashing or losing it', (_, text) => {
     const s = storage({ [KEY]: text }), { career, status } = loadCareer(s, []);

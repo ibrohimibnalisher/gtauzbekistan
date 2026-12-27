@@ -5,6 +5,7 @@ import { placeCheckpoints } from './career/checkpoints';
 import { DONE_AT, isCareerCommand, runCareerCommand, type CareerCommand, type CareerView, type Refusal } from './career/commands';
 import { DAY_SECONDS } from './career/rules';
 import { buildPlaces, placeNear, PLACES, type Place, type PlaceEvent, type PlaceKind } from './places';
+import { isModeCommand, Modes, type ModeCommand, type ModeEvent } from './modes/modes';
 import { Patrol, type PatrolEvent } from './patrol';
 import { Traffic, type Hit } from './traffic';
 import { along, laneOffset, SERVICE, shownLimit, Surf, type CityMap } from './world/data';
@@ -17,12 +18,13 @@ import { findRoute, progress, wrap, type Route } from './world/route';
  */
 export type SimCommand =
   | CareerCommand
+  | ModeCommand
   | { do: 'place'; x: number; z: number }
   | { do: 'route'; x: number; z: number }
   | { do: 'routeTo'; kind: PlaceKind }
   | { do: 'traffic'; count: number }
   | { do: 'clearRoute' | 'left' | 'right' | 'hazard' | 'lights' | 'high' | 'cruise' | 'reset' | 'halt' };
-export type SimEvent = { type: 'crash'; speed: number } | { type: 'arrived' | 'rerouted' | 'noRoute' | 'backOnRoad' } | CareerEvent | PlaceEvent | PatrolEvent | Refusal;
+export type SimEvent = { type: 'crash'; speed: number } | { type: 'arrived' | 'rerouted' | 'noRoute' | 'backOnRoad' } | CareerEvent | PlaceEvent | PatrolEvent | ModeEvent | Refusal;
 /** `at` is where the car stood when the player left. */
 export interface SimOptions { career?: Career; places?: Place[]; at?: { x: number; z: number } }
 export interface Lamps { on: boolean; high: boolean; left: boolean; right: boolean; hazard: boolean }
@@ -32,7 +34,7 @@ const HEIGHT: Record<Surf, number> = { [Surf.Yard]: 0.1, [Surf.Road]: 0, [Surf.W
 const EDGE = 1385;
 
 export class Sim {
-  car: CarBody; readonly traffic: Traffic; readonly patrol: Patrol; time = 0;
+  car: CarBody; readonly traffic: Traffic; readonly patrol: Patrol; readonly modes: Modes; time = 0;
   route: Route | null = null;
   /** Distance covered along the route, and the next turn. */
   at = 0; turn: { dist: number; angle: number } | null = null;
@@ -46,6 +48,7 @@ export class Sim {
   constructor(readonly map: CityMap, rnd: () => number = Math.random, { career, places = PLACES, at }: SimOptions = {}) {
     this.record = career ?? new Career(placeCheckpoints(map)); this.places = places; buildPlaces(map, places);
     this.car = new CarBody(carById(this.record.state.current)); this.traffic = new Traffic(map, rnd); this.patrol = new Patrol(map, this.traffic, this.record); this.place(0, 120);
+    this.modes = new Modes({ map, career: this.record, rnd, way: (from, to) => findRoute(map, from.x, from.z, from.yaw, to.x, to.z), lead: (to) => this.lead(to), route: () => this.route && { to: { x: this.route.tx, z: this.route.tz }, left: this.route.len - this.at } });
     // Closing the game during a stop ended it, but not the fines.
     this.events.push(...this.record.settleStop());
     if (at && Math.abs(at.x) < EDGE && Math.abs(at.z) < EDGE) this.place(at.x, at.z);
@@ -55,9 +58,10 @@ export class Sim {
 
   command(c: SimCommand) {
     if (isCareerCommand(c)) return this.business(c);
+    if (isModeCommand(c)) { this.events.push(...this.modes.command(c)); return; }
     const l = this.lamps;
     switch (c.do) {
-      case 'place': this.events.push(...this.patrol.leave()); this.place(c.x, c.z); this.route = null; this.traffic.reset(); break;
+      case 'place': this.events.push(...this.patrol.leave()); this.place(c.x, c.z); this.route = null; this.traffic.reset(); this.events.push(...this.modes.moved()); break;
       case 'route': this.follow(this.wayTo(c)); break;
       case 'routeTo': this.follow(this.places.filter((p) => p.kind === c.kind).map((p) => this.wayTo(p)).reduce((best, r) => (r && (!best || r.len < best.len) ? r : best), null)); break;
       case 'traffic': this.traffic.target = c.count; this.traffic.enabled = c.count > 0; if (this.traffic.cars.length > c.count) this.traffic.cars.length = c.count; break;
@@ -74,13 +78,15 @@ export class Sim {
   }
   private wayTo(to: { x: number; z: number }) { return findRoute(this.map, this.car.x, this.car.z, this.car.yaw, to.x, to.z); }
   private follow(r: Route | null) { if (r) { this.route = r; this.off = 0; this.navigate(); } else this.events.push({ type: 'noRoute' }); }
+  /** A mode shows the way: without a word when there is none. */
+  private lead(to: { x: number; z: number } | null) { const r = to && this.wayTo(to); this.route = r; this.turn = null; this.off = this.at = 0; if (r) this.navigate(); return !!r; }
   private business(c: CareerCommand) {
     // Asked anew: `near` still holds while the car creeps, and knows nothing of a jump across the map.
     const needs = DONE_AT[c.do], { x, z, u, v } = this.car;
     if (needs && placeNear(this.places, null, x, z, Math.hypot(u, v) * 3.6)?.kind !== needs) { this.events.push({ type: 'refused', command: c.do, reason: 'place' }); return; }
     const r = runCareerCommand(this.record, c), o = this.car, id = this.record.state.current;
     if (!r.ok) this.events.push({ type: 'refused', command: c.do, reason: r.reason });
-    if (id !== o.spec.id) { this.car = new CarBody(carById(id)); this.car.place(o.x, o.z, o.yaw); this.cruise = null; }
+    if (id !== o.spec.id) { this.car = new CarBody(carById(id)); this.car.place(o.x, o.z, o.yaw); this.cruise = null; this.events.push(...this.modes.moved()); }
   }
   /** Everything that happened since the last call. */
   drain(): SimEvent[] { const e = this.events; this.events = []; return e; }
@@ -118,7 +124,8 @@ export class Sim {
     const c = this.car, kmh = Math.hypot(c.u, c.v) * 3.6, half = c.spec.length / 2, nose = { x: c.x + Math.cos(c.yaw) * half, z: c.z + Math.sin(c.yaw) * half };
     const light = (group: number, phase: number) => signalColor(group, phase, this.time);
     const booked = this.record.advance({ seconds: dt, days: dt / DAY_SECONDS }, { x: c.x, z: c.z, nose, kmh, impact: this.hit?.jolt ?? 0, side: this.hit?.side, effort: { throttle: c.gear < 0 ? this.controls.brake : this.controls.throttle, nitro: c.nitroOn } }, light);
-    this.events.push(...booked, ...this.patrol.update(dt, { x: c.x, z: c.z, yaw: c.yaw, nose, kmh, limit: this.limit, street: this.map.raw.names[this.street] ?? ['', '', ''] }, light, booked));
+    const news: SimEvent[] = [...booked, ...this.patrol.update(dt, { x: c.x, z: c.z, yaw: c.yaw, nose, kmh, limit: this.limit, street: this.map.raw.names[this.street] ?? ['', '', ''] }, light, booked)];
+    this.events.push(...news, ...this.modes.step({ dt, x: c.x, z: c.z, yaw: c.yaw, nose, kmh, jolt: this.hit?.jolt ?? 0, ax: c.ax, ay: c.ay, slip: c.slip, nitro: c.nitroOn, limit: this.limit, signal: light, events: news }));
     const near = placeNear(this.places, this.near, c.x, c.z, kmh); if (near === this.near) return;
     if (this.near) this.events.push({ type: 'placeLeft', place: this.near });
     if (near) this.events.push({ type: 'placeEntered', place: near });

@@ -1,4 +1,5 @@
 import { carById } from '../car/specs';
+import { newTaxiRecord, type TaxiRecord } from '../taxi/record';
 import { LineWatch, type Checkpoint, type LocalName, type ReadSignal } from './checkpoints';
 import {
   BAD_DAMAGE, CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_GRIP_LOSS, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, DRIVING_STYLE, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, HIT_PAUSE, IGNORED_STOP, LICENCE_RETURN_DAYS, LOW_FUEL_KM, MAX_LEVEL, PAINT_SHARE, PARKED_KM, POINTS_LIMIT,
@@ -35,6 +36,8 @@ export interface CareerState {
   stop: PendingStop | null;
   /** Kilometres since the last fine, crash or reward, and since the last salary. */
   cleanKm: number; salaryKm: number;
+  /** Reviews and orders of taxi work. */
+  taxi: TaxiRecord;
 }
 export type CareerEvent =
   /** `checkpoint` names the camera or radar that saw it. */
@@ -62,11 +65,13 @@ const unmarked = (): OwnedCar['marks'] => ({ front: 0, rear: 0, left: 0, right: 
 const harm = (impact: number) => (impact > SOFT_HIT ? DAMAGE_RATE * (impact - SOFT_HIT) ** 2 : 0);
 const carsAt = (level: number) => (Object.keys(CAR_COSTS) as CarId[]).filter((id) => CAR_COSTS[id].level === level);
 const newCar = (id: CarId): OwnedCar => ({ color: carById(id).colors[0], fuel: tankSize(id, 'petrol'), fuelKind: 'petrol', damage: 0, marks: unmarked() });
-const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, day: 0, penaltyPoints: 0, licence: true, settledOn: null, fines: [], nextFine: 1, stop: null, cleanKm: 0, salaryKm: 0 });
+const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, day: 0, penaltyPoints: 0, licence: true, settledOn: null, fines: [], nextFine: 1, stop: null, cleanKm: 0, salaryKm: 0, taxi: newTaxiRecord() });
 
 /** The player's money, record and garage. Knows nothing about graphics, sound or the browser. */
 export class Career {
   private data: CareerState;
+  /** While the player practises, driving costs and brings nothing: no fines, no wear, no rewards, and no game day passes. */
+  training = false;
   private clock = 0;
   /** The hit going on now: its hardest moment, and when it was last felt. */
   private hit = { peak: 0, at: -Infinity };
@@ -95,6 +100,8 @@ export class Career {
     const events: CareerEvent[] = [];
     const km = (motion.kmh / 3600) * elapsed.seconds;
     this.clock += elapsed.seconds;
+    // The lines are still followed, so that the first step after the practice is not a jump.
+    if (this.training) { this.watch.step(elapsed.seconds, motion, signal); return events; }
     this.wear(km, motion, events);
     this.passCheckpoints(elapsed, motion, signal, events);
     this.reward(km, motion.impact, events);

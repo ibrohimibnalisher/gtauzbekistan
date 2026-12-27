@@ -46,8 +46,31 @@ _Avoid_: XP, ochko
 **O'yin kuni** tugaganda, guvohnoma bor va kuniga belgilangan masofa yurilgan bo'lsa, beriladigan pul.
 _Avoid_: oylik, ish haqi
 
+**Xizmat**:
+Buyurtma beradigan taksi yoki yetkazib berish kompaniyasi. Har birining haqi, talabi va **Reyting**i alohida. Toychoq, Yo'rg'a, G'irot va Xurjun nomlari o'zimizniki.
+_Avoid_: servis, agregator
+
+**Buyurtma**:
+Bitta yo'lovchini yoki taomni bir joydan boshqa joyga olib borish ishi.
+_Avoid_: zakaz, topshiriq
+
+**Kayfiyat**:
+Yo'lovchi yo'lda qanchalik mamnunligi, 0 dan 100 gacha. Baho va **Choychaqa** shunga bog'liq. Ovqat yetkazishda o'rnida taom holati turadi.
+_Avoid_: jon, sabr
+
+**Choychaqa**:
+Yo'lovchi haqdan tashqari beradigan pul.
+
+**Unvon**:
+Haydovchining bitta **Xizmat**dagi mavqei: buyurtmalar soni va **Reyting** bilan oshadi, choychaqani ko'paytiradi.
+_Avoid_: daraja
+
+**Mashq buyurtmasi**:
+Har bir qadami tushuntiriladigan **Buyurtma**. Jarima yozilmaydi, pul va yoqilg'i sarflanmaydi.
+_Avoid_: trening, tutorial
+
 **Reyting**:
-**Taksi** haydovchisiga yo'lovchilar bergan baho.
+**Taksi** haydovchisiga bitta **Xizmat** mijozlari bergan oxirgi 50 bahoning o'rtachasi.
 _Avoid_: daraja, ball
 
 **Jarima bali**:
