@@ -12,6 +12,7 @@
     "exe": "npm run build && npm --prefix desktop install && node desktop/pack.mjs",
     "smoke": "node tests/smoke.mjs",
     "smoke:race": "node tests/smoke-race.mjs && node tests/smoke-race.mjs phone",
+    "smoke:exam": "node tests/smoke-exam.mjs && node tests/smoke-exam.mjs phone",
     "smoke:phone": "node tests/smoke-phone.mjs",
     "typecheck": "tsc --noEmit"
   },

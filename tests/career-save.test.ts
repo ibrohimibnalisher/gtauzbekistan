@@ -69,6 +69,14 @@ describe('saving', () => {
     const { career, status } = loadCareer(storage({ [KEY]: fixture(8) }), []); expect(status).toBe('loaded'); expect(career.state.races).toEqual({}); expect(career.state.money).toBe(48250);
     const s = storage(); career.finishRace('square', true, 41.5); career.finishRace('square', false, 43); saveCareer(s, career); expect(loadCareer(s, []).career.state.races).toEqual({ square: { runs: 2, wins: 1, bestLap: 41.5 } });
   });
+  it('opens a save written by version 9, with no exams yet, and keeps those passed since', () => {
+    const { career, status } = loadCareer(storage({ [KEY]: fixture(9) }), []); expect(status).toBe('loaded'); expect(career.state.races.square?.runs).toBe(3); expect(career.state.exam).toEqual(new Career([]).state.exam); expect(career.state.licence).toBe(true); expect('settledOn' in career.state).toBe(false);
+    const s = storage(); career.finishTheory(19); career.finishYard(20); career.practised('hill'); saveCareer(s, career); expect(loadCareer(s, []).career.state.exam).toEqual({ theory: true, yard: true, bestTheory: 19, bestYard: 20, practised: ['hill'], earned: true });
+  });
+  it('gives the licence to a player of version 9 who had paid everything and was waiting for it', () => {
+    const away = (settledOn: number | null) => { const save = JSON.parse(fixture(9)); Object.assign(save.state, { licence: false, penaltyPoints: 12, settledOn, fines: [] }); return loadCareer(storage({ [KEY]: JSON.stringify(save) }), []).career.state; };
+    expect(away(9)).toMatchObject({ licence: true, penaltyPoints: 0 }); expect(away(null)).toMatchObject({ licence: false, penaltyPoints: 12 });
+  });
   it('brings back a rented car, and refuses a rent for a car that is not there', () => {
     const s = storage(), c = new Career([]); c.earn({ money: 1e5, xp: 0 }); expect(c.rentCar('naqsh').ok).toBe(true); saveCareer(s, c);
     const back = loadCareer(s, []); expect(back.status).toBe('loaded'); expect(back.career.rents('naqsh')).toBe(true);
@@ -103,6 +111,7 @@ describe('saving', () => {
     ['a patrol stop without its state', fixture(5).replace(',"refusing":true', '')],
     ['a taxi review that is not a grade', fixture(6).replace('[5,4,5,5]', '[5,9]')],
     ['a taxi service nobody knows', fixture(6).replace('"xurjun"', '"yoq"')],
+    ['an exercise nobody knows', JSON.stringify({ version: 10, state: { ...new Career([]).state, exam: { ...new Career([]).state.exam, practised: ['flying'] } } })],
     ['a fine without an amount', V1.replace('"amount":4000,', '')],
   ])('sets aside %s instead of crashing or losing it', (_, text) => {
     const s = storage({ [KEY]: text }), { career, status } = loadCareer(s, []);

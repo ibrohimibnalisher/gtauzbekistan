@@ -37,16 +37,12 @@ describe('paying fines', () => {
 
 describe('getting the licence back', () => {
   const taken = { licence: false, penaltyPoints: 12 };
-  it('starts the wait only when the last fine is paid', () => {
-    const sim = start({ ...taken, fines: [fine(1, 38), fine(2, 38)] }); expect(sim.career.licenceBackIn).toBeNull();
-    sim.command({ do: 'payFine', id: 1 }); expect(sim.career.licenceBackIn).toBeNull();
-    sim.command({ do: 'payFine', id: 2 }); expect(sim.career.licenceBackIn).toBe(1);
+  it('gives it back with the last fine to a player who has passed both exams', () => {
+    const exam = { ...new Career([]).state.exam, theory: true, yard: true, earned: true }, sim = start({ ...taken, exam, fines: [fine(1, 38), fine(2, 38)] });
+    sim.command({ do: 'payFine', id: 1 }); expect(sim.career.state.licence).toBe(false);
+    sim.command({ do: 'payFine', id: 2 }); expect(sim.drain()).toContainEqual({ type: 'licenceReturned' }); expect(sim.career.state).toMatchObject({ licence: true, penaltyPoints: 0 });
   });
-  it('returns it with a clean record after one game day, ten minutes of play', () => {
-    const sim = start({ ...taken, fines: [fine(1, 38)] }); sim.command({ do: 'payFines' });
-    expect(park(sim, 300)).toEqual([]); expect(sim.career.licenceBackIn).toBeCloseTo(0.5, 2); expect(sim.career.state.licence).toBe(false);
-    expect(park(sim, 301)).toContainEqual({ type: 'licenceReturned' }); expect(sim.career.state).toMatchObject({ licence: true, penaltyPoints: 0 }); expect(sim.career.licenceBackIn).toBeNull();
-  });
+  it('does not bring it back by waiting', () => { const sim = start({ ...taken, fines: [fine(1, 38)] }); sim.command({ do: 'payFines' }); park(sim, 700); expect(sim.career.state.licence).toBe(false); });
   it('lets the player drive without it but pays no salary', () => {
     const sim = start({ ...taken, salaryKm: 5, fines: [fine(1, 38)] }), { x, z } = sim.car;
     for (let i = 0; i < 20; i++) sim.step(0.1, { throttle: 1, brake: 0, steer: 0, handbrake: false, nitro: false });

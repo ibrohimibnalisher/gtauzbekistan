@@ -29,10 +29,10 @@ function levelPart(c: CareerView) {
     h('h3', { class: 'cars' }, t('carsByLevel')), h('ul', {}, ...Array.from({ length: MAX_LEVEL }, (_, i) => i + 1).map((level) => { const cars = BY_LEVEL.filter((id) => CAR_COSTS[id].level === level), open = c.level >= level; return h('li', { class: open ? 'open' : '' }, h('div', {}, h('b', {}, `${t('level')}: ${level}`), h('span', {}, cars.map((id) => carById(id).name).join(', '))), h('em', {}, open ? t('open') : t('locked'))); })), h('p', { class: 'note' }, t('whereSold')));
 }
 function salaryPart(c: CareerView) {
-  const { km: driven, enoughKm, licence, daysLeft } = c.salary, away = licence === 'away';
+  const { km: driven, enoughKm, licence, daysLeft } = c.salary, away = !licence;
   return h('section', {}, h('h3', {}, t('salaryToday'), h('b', {}, `+${sum(SALARY.money)}`)),
     h('p', { class: `status ${away ? 'bad' : enoughKm ? 'good' : ''}` }, away ? t('salaryNoLicence') : enoughKm ? fill('salaryComes', { time: minutes(daysLeft) }) : fill('salaryNeedsKm', { km: toGo(SALARY.minKm - driven) })), meter(driven / SALARY.minKm),
-    h('dl', {}, fact(t('driven'), `${done(driven)} / ${km(SALARY.minKm)}`, enoughKm ? 'good' : ''), fact(t('licence'), licence === 'held' ? t('licenceHeld') : licence === 'returning' ? t('licenceReturning') : t('away'), away ? 'bad' : 'good'), fact(t('dayEnds'), minutes(daysLeft))),
+    h('dl', {}, fact(t('driven'), `${done(driven)} / ${km(SALARY.minKm)}`, enoughKm ? 'good' : ''), fact(t('licence'), t(away ? 'away' : 'licenceHeld'), away ? 'bad' : 'good'), fact(t('dayEnds'), minutes(daysLeft))),
     ...(away ? [h('p', {}, t('licenceHow'))] : []), h('p', { class: 'note' }, fill('dayMeaning', { n: DAY_MINUTES })));
 }
 function cleanPart(c: CareerView) {

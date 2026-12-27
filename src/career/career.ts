@@ -1,9 +1,12 @@
 import { carById } from '../car/specs';
+import { newExamRecord, notePractised, noteTheory, noteYard, type ExamRecord } from '../exam/record';
+import type { ExerciseId } from '../exam/ids';
+import { EXAM_REWARD } from '../exam/rules';
 import { newRaceRecord, noteRace, type RaceRecord } from '../race/record';
 import { newTaxiRecord, type TaxiRecord } from '../taxi/record';
 import { LineWatch, type Checkpoint, type LocalName, type ReadSignal } from './checkpoints';
 import {
-  BAD_DAMAGE, CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_GRIP_LOSS, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, DRIVING_STYLE, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, HIT_PAUSE, IGNORED_STOP, LICENCE_RETURN_DAYS, LOW_FUEL_KM, MAX_LEVEL, PAINT_SHARE, PARKED_KM, POINTS_LIMIT, RENT_LEVELS_AHEAD, RENT_SHARE, RENT_WARNING_DAYS,
+  BAD_DAMAGE, CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_GRIP_LOSS, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, DRIVING_STYLE, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, HIT_PAUSE, IGNORED_STOP, LOW_FUEL_KM, MAX_LEVEL, PAINT_SHARE, PARKED_KM, POINTS_LIMIT, RENT_LEVELS_AHEAD, RENT_SHARE, RENT_WARNING_DAYS,
   POINTS_WARNING, RED_LIGHT, REPAIR_SHARE, SALARY, SOFT_HIT, SPEEDING, START_MONEY, xpForLevel, type CarId, type FuelKind, type Offence,
 } from './rules';
 
@@ -32,8 +35,6 @@ export interface CareerState {
   /** Game days since the career began. */
   day: number;
   penaltyPoints: number; licence: boolean;
-  /** Day the last open fine was paid while the licence was away. */
-  settledOn: number | null;
   fines: Fine[]; nextFine: number;
   /** A patrol has signalled and the player has not settled it yet. Saved, so that closing the game is no way out. */
   stop: PendingStop | null;
@@ -43,6 +44,8 @@ export interface CareerState {
   taxi: TaxiRecord;
   /** Races driven to the end, by track. */
   races: RaceRecord;
+  /** Exams passed and exercises practised at the exam centre. */
+  exam: ExamRecord;
 }
 export type CareerEvent =
   /** `checkpoint` names the camera or radar that saw it. */
@@ -50,6 +53,8 @@ export type CareerEvent =
   | { type: 'pointsWarning'; penaltyPoints: number }
   | { type: 'licenceTaken' }
   | { type: 'licenceReturned' }
+  /** The first licence that the player earned at the exam centre, and the reward for it. */
+  | { type: 'licenceEarned'; money: number; xp: number }
   /** `first`: the player has never earned experience before, so the reward needs explaining. */
   | { type: 'cleanKm'; money: number; xp: number; first: boolean }
   | { type: 'salary'; money: number }
@@ -76,7 +81,7 @@ const unmarked = (): OwnedCar['marks'] => ({ front: 0, rear: 0, left: 0, right: 
 const harm = (impact: number) => (impact > SOFT_HIT ? DAMAGE_RATE * (impact - SOFT_HIT) ** 2 : 0);
 const carsAt = (level: number) => (Object.keys(CAR_COSTS) as CarId[]).filter((id) => CAR_COSTS[id].level === level);
 const newCar = (id: CarId): OwnedCar => ({ color: carById(id).colors[0], fuel: tankSize(id, 'petrol'), fuelKind: 'petrol', damage: 0, marks: unmarked() });
-const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, rent: null, day: 0, penaltyPoints: 0, licence: true, settledOn: null, fines: [], nextFine: 1, stop: null, cleanKm: 0, salaryKm: 0, taxi: newTaxiRecord(), races: newRaceRecord() });
+const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, rent: null, day: 0, penaltyPoints: 0, licence: true, fines: [], nextFine: 1, stop: null, cleanKm: 0, salaryKm: 0, taxi: newTaxiRecord(), races: newRaceRecord(), exam: newExamRecord() });
 
 /** The player's money, record and garage. Knows nothing about graphics, sound or the browser. */
 export class Career {
@@ -150,15 +155,9 @@ export class Career {
   }
   /** What paying every open fine today costs. */
   get finesDue(): number { return this.data.fines.reduce((all, f) => all + this.fineDue(f.id), 0); }
-  /** Game days until a taken licence returns; null while the player has it or still owes fines. */
-  get licenceBackIn(): number | null { const { settledOn, day } = this.data; return settledOn === null ? null : Math.max(0, settledOn + LICENCE_RETURN_DAYS - day); }
-  /**
-   * Today's way to the salary, which is paid as the game day ends. `licence` tells whether the player will hold one
-   * then: it is with them, comes back in time, or stays away too long.
-   */
-  get salary(): { km: number; enoughKm: boolean; licence: 'held' | 'returning' | 'away'; daysLeft: number } {
-    const { day, salaryKm: km, licence } = this.data, daysLeft = Math.floor(day) + 1 - day, back = this.licenceBackIn;
-    return { km, enoughKm: km >= SALARY.minKm, licence: licence ? 'held' : back !== null && back < daysLeft ? 'returning' : 'away', daysLeft };
+  /** Today's way to the salary, which is paid as the game day ends to a player who holds a licence. */
+  get salary(): { km: number; enoughKm: boolean; licence: boolean; daysLeft: number } {
+    const { day, salaryKm: km, licence } = this.data; return { km, enoughKm: km >= SALARY.minKm, licence, daysLeft: Math.floor(day) + 1 - day };
   }
   payFine(id: number): Result {
     if (!this.data.fines.some((f) => f.id === id)) return { ok: false, reason: 'unknown' };
@@ -166,16 +165,28 @@ export class Career {
     if (due > this.data.money) return { ok: false, reason: 'money' };
     this.data.money -= due;
     this.data.fines = this.data.fines.filter((f) => f.id !== id);
-    if (!this.data.licence && !this.data.fines.length) this.data.settledOn = this.data.day;
-    return { ok: true };
+    return { ok: true, events: this.issueLicence() };
   }
 
   /** Pays every open fine, or none when the money does not cover them all. */
   payFines(): Result {
     if (!this.data.fines.length) return { ok: false, reason: 'unknown' };
     if (this.finesDue > this.data.money) return { ok: false, reason: 'money' };
-    for (const { id } of this.data.fines) this.payFine(id);
-    return { ok: true };
+    const events: CareerEvent[] = []; for (const { id } of this.data.fines) { const r = this.payFine(id); if (r.ok) events.push(...(r.events ?? [])); }
+    return { ok: true, events };
+  }
+
+  /** Notes a theory exam taken to the end. */
+  finishTheory(right: number): { passed: boolean; events: CareerEvent[] } { const passed = noteTheory(this.data.exam, right); return { passed, events: this.issueLicence() }; }
+  /** Notes a driving exam and its penalty points; null when it was not driven to the end. */
+  finishYard(points: number | null): { passed: boolean; events: CareerEvent[] } { const passed = noteYard(this.data.exam, points); return { passed, events: this.issueLicence() }; }
+  practised(id: ExerciseId) { notePractised(this.data.exam, id); }
+  /** With both exams passed the player gets the licence; one that was taken also waits until every fine is paid. */
+  private issueLicence(): CareerEvent[] {
+    const d = this.data, { exam } = d, events: CareerEvent[] = []; if (!exam.theory || !exam.yard) return events;
+    if (!d.licence) { if (d.fines.length) return events; d.licence = true; d.penaltyPoints = 0; events.push({ type: 'licenceReturned' }); }
+    if (!exam.earned) { exam.earned = true; events.push({ type: 'licenceEarned', ...EXAM_REWARD }, ...this.earn(EXAM_REWARD)); }
+    return events;
   }
 
   /** Notes a race driven to the end, and tells whether its best lap is the best ever on this track. */
@@ -337,9 +348,6 @@ export class Career {
       else if (d.salaryKm > PARKED_KM) events.push({ type: 'noSalary', reason: d.licence ? 'distance' : 'licence' });
       d.salaryKm = 0;
     }
-    if (d.settledOn !== null && d.day - d.settledOn >= LICENCE_RETURN_DAYS) {
-      d.licence = true; d.penaltyPoints = 0; d.settledOn = null; events.push({ type: 'licenceReturned' });
-    }
   }
   private passCheckpoints(elapsed: Elapsed, m: Motion, signal: ReadSignal, events: CareerEvent[]) {
     const before = this.data.penaltyPoints, { stop } = this.data;
@@ -359,12 +367,12 @@ export class Career {
   private fine(offence: Offence, { amount, penaltyPoints }: typeof RED_LIGHT, at: { kmh: number; limit: number; street: LocalName }, events: CareerEvent[], checkpoint?: string) {
     const d = this.data;
     const fine: Fine = { id: d.nextFine++, offence, kmh: Math.round(at.kmh), limit: at.limit, street: at.street, day: d.day, amount, penaltyPoints };
-    d.fines.push(fine); d.settledOn = null; d.cleanKm = 0; events.push({ type: 'fined', fine, ...(checkpoint !== undefined && { checkpoint }) });
+    d.fines.push(fine); d.cleanKm = 0; events.push({ type: 'fined', fine, ...(checkpoint !== undefined && { checkpoint }) });
     d.penaltyPoints = Math.min(POINTS_LIMIT, d.penaltyPoints + penaltyPoints);
   }
   private checkLicence(events: CareerEvent[]) {
     const d = this.data;
-    if (d.penaltyPoints >= POINTS_LIMIT) { if (d.licence) { d.licence = false; events.push({ type: 'licenceTaken' }); } }
+    if (d.penaltyPoints >= POINTS_LIMIT) { if (d.licence) { d.licence = d.exam.theory = d.exam.yard = false; events.push({ type: 'licenceTaken' }); } }
     else if (d.penaltyPoints >= POINTS_WARNING) events.push({ type: 'pointsWarning', penaltyPoints: d.penaltyPoints });
   }
 }
