@@ -115,6 +115,19 @@ export function facadeTexture(kind: Facade) {
 export function brickTexture() {
   return tex(canvas(256, 256, (g) => { const r = rng(77), rows = 26, h = 256 / rows, w = 32; g.fillStyle = '#e4ddd0'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < rows; y++) for (let x = -1; x < 8; x++) { const l = 88 + r() * 9; g.fillStyle = `hsl(${38 + r() * 8},${8 + r() * 8}%,${l}%)`; g.fillRect(x * w + (y % 2) * (w / 2) + 1, y * h + 1, w - 2, h - 2); } }));
 }
+/** Glazed tiles: stars of eight points above, chains of stepped squares in the middle, a band of white scrolls below. */
+export function mosaicTexture() {
+  return tex(canvas(512, 512, (g) => {
+    const NAVY = '#1d3f7c', SKY = '#3aa3b4', WHITE = '#eef0ea', GOLD = '#c79a45', RED = '#8e2f2a', r = rng(41), line = (w: number, col: string, ...p: number[]) => { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
+    g.fillStyle = NAVY; g.fillRect(0, 0, 512, 512); g.save(); g.beginPath(); g.rect(0, 0, 512, 256); g.clip();
+    const star = (x: number, y: number, R: number, col: string, k = 0.62) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8, d = i % 2 ? R * k : R; g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); } g.closePath(); g.fill(); };
+    for (let x = 0; x <= 512; x += 64) for (let y = 0; y <= 256; y += 64) { star(x, y, 30, WHITE); star(x, y, 26, SKY); star(x, y, 16, WHITE); star(x, y, 13, NAVY); star(x, y, 5, GOLD, 0.5); star(x + 32, y + 32, 19, WHITE, 0.5); star(x + 32, y + 32, 15, NAVY, 0.5); star(x + 32, y + 32, 6, SKY, 0.6); line(2.5, WHITE, x + 29, y, x + 35, y); }
+    g.restore();
+    g.fillStyle = SKY; g.fillRect(0, 256, 512, 128); g.fillStyle = WHITE; g.fillRect(0, 268, 512, 104); for (let k = 0; k < 4; k++) { const x = 64 + k * 128, y = 320; for (const [R, col] of [[50, NAVY], [40, WHITE], [32, RED], [22, WHITE], [13, NAVY]] as const) { g.fillStyle = col; for (let i = -5; i <= 5; i++) { const h = R - Math.abs(i) * (R / 5.5); g.fillRect(x + i * (R / 5) - R / 10, y - h, R / 5 + 0.5, h * 2); } } g.fillStyle = NAVY; for (const s of [-1, 1]) g.fillRect(x + s * 64 - 5, y - 24, 10, 48); }
+    g.fillStyle = SKY; g.fillRect(0, 384, 512, 128); g.fillStyle = NAVY; g.fillRect(0, 394, 512, 108); g.lineCap = 'round'; for (let x = 6; x < 506; x += 17) { const h = 30 + r() * 44; line(5, WHITE, x, 482, x + 2, 482 - h); if (r() < 0.6) { g.beginPath(); g.arc(x + 9, 470, 9, 0, Math.PI); g.stroke(); } if (r() < 0.4) { g.fillStyle = WHITE; g.fillRect(x + 6, 406 + r() * 20, 5, 5); } }
+    for (let x = 32; x < 512; x += 64) { g.lineWidth = 2.5; g.strokeStyle = GOLD; g.beginPath(); g.arc(x, 446, 20, Math.PI, 0); g.stroke(); }
+  }));
+}
 export function leafTexture(hue: number) {
   return tex(canvas(256, 256, (g) => { const r = rng(hue * 9 + 1); for (let i = 0; i < 900; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 116 * (0.74 + 0.26 * Math.sin(a * 5 + hue) * Math.cos(a * 3)), x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, l = 24 + (i / 900) * 14 + r() * 11; g.fillStyle = `hsl(${hue + r() * 14 - 2},${40 + r() * 14}%,${l}%)`; g.save(); g.translate(x, y); g.rotate(r() * 6.28); g.beginPath(); g.moveTo(0, -8); g.quadraticCurveTo(7, 0, 0, 9); g.quadraticCurveTo(-7, 0, 0, -8); g.fill(); g.restore(); } }), true, false);
 }

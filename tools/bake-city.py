@@ -10,6 +10,7 @@ import numpy as np, pyarrow.parquet as pq, shapely
 from shapely.geometry import Point, Polygon, LineString, box
 from shapely.ops import unary_union, substring
 from shapely.strtree import STRtree
+import byhand
 
 RAW, OUT = sys.argv[1].rstrip('/') + '/', sys.argv[2].rstrip('/') + '/'
 ONLY = {tuple(map(int, a.split(','))) for a in sys.argv[3:]}
@@ -137,6 +138,8 @@ for e in big:
 # ---------------------------------------------------------------- buildings
 cols = ['id', 'names', 'class', 'height', 'num_floors', 'roof_shape', 'is_underground']
 blds = [b for b in load('building', cols) if not b['is_underground'] and b['class'] != 'roof' and b['g'].geom_type in ('Polygon', 'MultiPolygon') and AREA.intersects(b['g'])]
+CLEARED = unary_union([Polygon(p).buffer(0) for p in byhand.PAVE])                  # a house without a known height there is one of those pulled down
+blds = [b for b in blds if b['height'] or b['num_floors'] or not CLEARED.contains(b['g'].centroid)]
 bfoot = list(shapely.buffer(np.array([b['g'] for b in blds]), 0))
 BT = STRtree(bfoot); say('buildings', len(blds))
 for e in edges:                                   # narrow lanes squeezed between houses
@@ -293,6 +296,7 @@ L_paved = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pedestrian',
 L_foot = Layer([s['g'].buffer({'pedestrian': 3.5, 'steps': 1.3}.get(s['class'], 1.25), cap_style='round', quad_segs=3) for s in seg])
 GREEN = ('park', 'grass', 'garden', 'flowerbed', 'recreation_ground', 'farmland', 'orchard', 'meadow', 'vineyard', 'allotments', 'cemetery', 'green', 'fairway')
 L_park = Layer([r['g'] for r in lu if areal(r) and r['class'] in GREEN] + [r['g'] for r in land if areal(r) and r['subtype'] in ('forest', 'grass', 'shrub', 'wetland')])
+L_pave, L_bed, L_pool = (Layer([Polygon(p).buffer(0) for p in q]) for q in (byhand.PAVE, byhand.LAWN, byhand.POOL))
 L_pitch = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pitch', 'track', 'playground', 'stadium')])
 # Lawn between the pavement of a main street and the houses behind it.
 wide_ = np.array([e['c'] in ('trunk', 'primary', 'secondary') and not e['lk'] for e in edges])
@@ -303,6 +307,7 @@ L_garden = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('park', 'orc
 # Around the square every fence is the low one with red-brown posts.
 fences = [[*r['g'].coords[0], flat(r['g'].simplify(.2).coords) + [4 if r['class'] == 'fence' and r['g'].distance(Point(0, 0)) < 260 else 0 if r['class'] == 'fence' else 1 if r['class'] == 'wall' else 2]]
           for r in infra if r['class'] in ('fence', 'wall', 'hedge') and r['g'].geom_type == 'LineString' and AREA.contains(r['g']) and not len(L_main.t.query(r['g'], 'intersects'))]
+fences += [[*l[0], flat(l) + [2]] for l in byhand.HEDGE]
 furn = [[r['class'], r['g']] for r in infra if r['class'] in ('bench', 'bus_stop', 'waste_basket') and r['g'].geom_type == 'Point' and AREA.contains(r['g'])]
 furniture = []
 for (c, p), ok in zip(furn, clear_of_roads([p.x for _, p in furn], [p.y for _, p in furn], 0)):
@@ -420,7 +425,8 @@ for e in edges:
     if not e['lk']:
         for sd in (1, -1) if not e['ow'] else (1,):
             # Old planes and oaks whose crowns meet over the main streets, a second row behind the pavement, smaller trees elsewhere.
-            s = 4
+            # Every street has dice of its own: a change in one place must not replant the whole city.
+            random.seed(dm(e['g'].coords[0][0])*100003 + dm(e['g'].coords[0][1])*17 + sd); s = 4
             while s < ln: todo.append((s, sd, e['w']/2 + (2.1 if big_ else 1.7), 3 if big_ else 2)); s += random.uniform(8.5, 12.5) if big_ else random.uniform(8, 12) * (2.4 if lane_ else 1)
             s = 8
             while big_ and s < ln: todo.append((s, sd, e['w']/2 + 8.6 + random.uniform(-.6, .8), 4 if random.random() < .16 else 2)); s += random.uniform(12, 20)
@@ -443,7 +449,7 @@ class Spread:
         if any(math.hypot(a-x, b-z) < self.r for u in (-1, 0, 1) for v in (-1, 0, 1) for a, b in self.c.get((i+u, j+v), ())): return False
         self.c[i, j].append((x, z)); return True
 sp = Spread(17); lamps = [l for l in middle if sp.add(l[0], l[1])] + [l for l in standing(cl, .35).tolist() if sp.add(l[0], l[1])]
-plane = [(p[0], p[1], int(p[3])) for p in standing(cp[~open_to_street(cp[:, 0], cp[:, 1])], 1).tolist() if random.random() < .92]
+plane = [(p[0], p[1], int(p[3])) for p in standing(cp[~open_to_street(cp[:, 0], cp[:, 1])], 1).tolist() if (dm(p[0])*73856093 ^ dm(p[1])*19349663) % 97 < 89]
 say('lamps', len(lamps), 'street trees', len(plane))
 wild = [(r['g'].x, r['g'].y) for r in land if r['class'] == 'tree' and r['g'].geom_type == 'Point']
 for r in land:
@@ -516,11 +522,11 @@ def bake(tile):
     road = within(both(*[Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area > 14]) for p in polys(road)]), T)   # no slivers of pavement inside junctions
     near = BT.query(W, 'intersects'); bun = both(*[bfoot[k] for k in near]); foot = L_foot.near(W)
     cars = less(L_cars.near(W), road, bun, L_wat.near(W), L_walk.near(W)); cars = both(*[p for p in polys(areas(cars.buffer(-.7, quad_segs=2)).buffer(.7, quad_segs=2)) if p.area > 30]); cars = less(cars, road, bun); lot = within(cars, T).simplify(.05)
-    wat = within(less(L_wat.near(W), road, bun), T)
-    walk = within(less(both(L_walk.near(W), L_paved.near(W), foot), road, wat, cars).simplify(.08), T)
+    pave, bed = L_pave.near(W), L_bed.near(W); wat = within(less(both(less(L_wat.near(W), pave), L_pool.near(W)), road, bun), T)
+    walk = within(less(both(L_walk.near(W), L_paved.near(W), foot, pave), road, wat, cars, bed).simplify(.08), T)
     walk = both(*[p for p in polys(walk) if p.area > 3])
     pitch = less(L_pitch.near(T), road, walk, wat, lot)
-    park = less(both(L_park.near(T), less(L_lawn.near(T), bun)), road, walk, wat, pitch, lot).simplify(.1)
+    park = less(both(L_park.near(T), within(bed, T), less(L_lawn.near(T), bun)), road, walk, wat, pitch, lot).simplify(.1)
     yard = less(T, road, walk, wat, park, pitch, lot).simplify(.1)
     ground = {k: tri(v) for k, v in dict(road=road, walk=walk, park=park, yard=yard, water=wat, pitch=pitch, lot=lot).items()}
     kerbs, inner = [], T.buffer(-.05)
@@ -536,6 +542,14 @@ def bake(tile):
         if a.is_empty: continue
         x0, z0, x1, z1 = a.bounds; n = int((x1-x0)*(z1-z0)/each); x, z = np.array([[rnd.uniform(x0, x1), rnd.uniform(z0, z1)] for _ in range(n)]).reshape(-1, 2).T
         ok = shapely.contains_xy(a, x, z); spots += [(p, q, 3 if rnd.random() < .14 else 1 if rnd.random() < .4 else 0, True) for p, q in zip(x[ok].tolist(), z[ok].tolist())]
+    for a in (within(Polygon(p).buffer(-1.5), T) for p in byhand.GROVE):
+        if a.is_empty: continue
+        x0, z0, x1, z1 = a.bounds
+        for _ in range(int((x1-x0)*(z1-z0)/45)):
+            x, z = rnd.uniform(x0, x1), rnd.uniform(z0, z1)
+            if a.contains(Point(x, z)): spots.append((x, z, 3 if rnd.random() < .4 else 1, False))
+    for a, b, step in byhand.ROWS:
+        n = int(math.dist(a, b)//step); spots += [(x, z, 1, False) for x, z in ((a[0] + (b[0]-a[0])*q/n, a[1] + (b[1]-a[1])*q/n) for q in range(n + 1)) if i*TILE <= x < (i+1)*TILE and j*TILE <= z < (j+1)*TILE]
     trees, lamps = [], [l[:] for l in T_lamps[tile]]
     pl = Spread(27); [pl.add(l[0], l[1]) for l in lamps]
     for pg in polys(park):                          # lamps along the park paths
@@ -548,7 +562,7 @@ def bake(tile):
                 if pl.add(x, z): t = foot.boundary.interpolate(foot.boundary.project(q)); lamps.append([x, z, math.atan2(t.y-z, t.x-x), 0])
     if spots:
         X, Z = np.array([s[0] for s in spots]), np.array([s[1] for s in spots]); chk = np.array([s[3] for s in spots]); P = shapely.points(X, Z)
-        nogo = unary_union([road.buffer(.5), wat, foot, lot]); shapely.prepare(nogo); shapely.prepare(road)
+        nogo = unary_union([road.buffer(.5), wat, foot, lot, pave]); shapely.prepare(nogo); shapely.prepare(road)
         ok = ~shapely.contains(road, P) & ~(chk & shapely.contains(nogo, P)) & ~in_lot(X, Z)
         q, _ = BT.query(P, 'dwithin', 1.2); hit = np.zeros(len(P), bool); hit[q] = True; ok &= ~(hit & chk)
         gap, post = Spread(3.4), STRtree(shapely.points([l[0] for l in lamps], [l[1] for l in lamps])) if lamps else None
