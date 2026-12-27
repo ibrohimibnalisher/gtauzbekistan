@@ -5,13 +5,16 @@ import { Soup } from './city';
 import { city, lit } from './light';
 import { signalColor } from './signals';
 import { Standing } from './standing';
+import { paint } from './painted';
 import { glowTexture, leafTexture, rng } from './textures';
 
 const Std = THREE.MeshStandardMaterial;
 const bare = (g: THREE.BufferGeometry) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; };
 
+/** The foot of a trunk is painted with lime against insects. */
+const LIME = 0xc9c5ba, BARK = [0x574a3c, 0x6b6050];
 function treeGeometry(kind: number, fine: boolean) {
-  const r = rng(kind * 53 + 11), H = kind ? 9.2 : 7.4, cr = kind ? 2.7 : 2.9, ch = kind ? 3.3 : 2.6, cy = H - ch * 0.95, pos: number[] = [], nor: number[] = [], uv: number[] = [], n = fine ? 74 : 15, size = fine ? 1.75 : 3.7;
+  const r = rng(kind * 53 + 11), H = kind ? 12.5 : 10, cr = kind ? 3.2 : 3.6, ch = kind ? 4.6 : 3.7, cy = H - ch * 0.95, pos: number[] = [], nor: number[] = [], uv: number[] = [], n = fine ? 110 : 18, size = fine ? 2 : 4.6;
   const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), c = new THREE.Vector3(), o = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     const a = i * 2.39996, y = 1 - (2 * (i + 0.5)) / n, k = Math.sqrt(1 - y * y), d = fine ? 0.62 + r() * 0.38 : 0.55 + r() * 0.12; c.set(Math.cos(a) * k * cr * d, y * ch * d, Math.sin(a) * k * cr * d); o.copy(c).divide(v.set(cr, ch, cr)).normalize();
@@ -20,8 +23,8 @@ function treeGeometry(kind: number, fine: boolean) {
     for (const t of [0, 1, 2, 0, 2, 3]) { const p = P[t]; pos.push(p[0], p[1] + cy, p[2]); const nx = o.x + (p[0] - c.x) * 0.12, ny = o.y + sh, nz = o.z + (p[2] - c.z) * 0.12, l = Math.hypot(nx, ny, nz); nor.push(nx / l, ny / l, nz / l); uv.push(t === 0 || t === 3 ? 0 : 1, t < 2 ? 0 : 1); }
   }
   const leaves = new THREE.BufferGeometry(); leaves.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); leaves.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); leaves.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  const parts = [bare(new THREE.CylinderGeometry(0.13, 0.24, cy + 0.4, fine ? 9 : 5, 1, true).translate(0, (cy + 0.4) / 2, 0))];
-  if (fine) for (let i = 0; i < 6; i++) { const a = i * 1.05 + r(), l = 1.7 + r() * 0.8, g = new THREE.CylinderGeometry(0.04, 0.1, l, 5, 1, true); g.translate(0, l / 2, 0); g.rotateZ(0.55 + r() * 0.4); g.rotateY(a); g.translate(0, cy - 0.7 + r() * 0.8, 0); parts.push(bare(g)); }
+  const parts = [paint(new THREE.CylinderGeometry(0.15, 0.27, cy + 0.4, fine ? 9 : 5, 1, true).translate(0, (cy + 0.4) / 2, 0), BARK[kind]), paint(new THREE.CylinderGeometry(0.272, 0.29, 0.95, fine ? 9 : 5, 1, true).translate(0, 0.47, 0), LIME)];
+  if (fine) for (let i = 0; i < 6; i++) { const a = i * 1.05 + r(), l = 1.7 + r() * 0.8, g = new THREE.CylinderGeometry(0.04, 0.1, l, 5, 1, true); g.translate(0, l / 2, 0); g.rotateZ(0.55 + r() * 0.4); g.rotateY(a); g.translate(0, cy - 1.4 + r() * 1.2, 0); parts.push(paint(g, BARK[kind])); }
   return { leaves, trunk: mergeGeometries(parts)! };
 }
 
@@ -32,8 +35,8 @@ export class Trees {
   readonly group = new THREE.Group(); private readonly data = new Map<Square, Tree[]>();
   private near: THREE.InstancedMesh[][] = []; private far: THREE.InstancedMesh[][] = []; private at = new THREE.Vector3(1e9, 0, 0); private look = new THREE.Vector3();
   constructor(public reach: number, public nearR: number) {
-    const bark = [0x5d5042, 0xb3a78f].map((c) => lit(new Std({ color: c, roughness: 0.95 }), { reach: 12 })), leaf = [84, 74].map((h) => { const m = lit(new Std({ map: leafTexture(h), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85, color: 0xf2f4e6 }), { reach: 13, sway: true }); m.shadowSide = THREE.DoubleSide; return m; });
-    for (const fine of [true, false]) for (let k = 0; k < 2; k++) { const g = treeGeometry(k, fine), cap = fine ? FINE : PLAIN; const set = [new THREE.InstancedMesh(g.leaves, leaf[k], cap), new THREE.InstancedMesh(g.trunk, bark[k], cap)]; set[0].setColorAt(0, new THREE.Color(1, 1, 1)); for (const m of set) { m.frustumCulled = false; m.count = 0; m.castShadow = fine; m.receiveShadow = true; this.group.add(m); } (fine ? this.near : this.far)[k] = set; }
+    const bark = lit(new Std({ vertexColors: true, roughness: 0.95 }), { reach: 12 }), leaf = [92, 86].map((h) => { const m = lit(new Std({ map: leafTexture(h), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85, color: 0xf2f4e6 }), { reach: 13, sway: true }); m.shadowSide = THREE.DoubleSide; return m; });
+    for (const fine of [true, false]) for (let k = 0; k < 2; k++) { const g = treeGeometry(k, fine), cap = fine ? FINE : PLAIN; const set = [new THREE.InstancedMesh(g.leaves, leaf[k], cap), new THREE.InstancedMesh(g.trunk, bark, cap)]; set[0].setColorAt(0, new THREE.Color(1, 1, 1)); for (const m of set) { m.frustumCulled = false; m.count = 0; m.castShadow = fine; m.receiveShadow = true; this.group.add(m); } (fine ? this.near : this.far)[k] = set; }
   }
   add(q: Square) {
     const t = q.raw.trees, r = rng(3 + q.x * 7 + q.z), at: Tree[] = [];
@@ -56,6 +59,7 @@ export class Trees {
 
 const B = (l: number, h: number, w: number, x: number, y: number, z: number) => bare(new THREE.BoxGeometry(l, h, w).translate(x, y, z));
 type Spot = [x: number, z: number, heading: number];
+const GRANITE = [0.21, 0.085, 0.055];
 /** What one square adds to the street: lamps, traffic lights, benches, fences. It is thrown away with the square. */
 interface Lot { group: THREE.Group; own: { dispose(): void }[]; still: Standing[]; heads: { g: number; p: number; i: number }[]; bulbs: THREE.InstancedMesh | null; last: string }
 
@@ -67,7 +71,7 @@ export class Props {
     const pole = (h: number, arm: number) => mergeGeometries([bare(new THREE.CylinderGeometry(0.07, 0.13, h, 8).translate(0, h / 2, 0)), bare(new THREE.CylinderGeometry(0.17, 0.2, 0.9, 8).translate(0, 0.45, 0)), bare(new THREE.CylinderGeometry(0.045, 0.06, arm, 6).rotateZ(-Math.PI / 2 + 0.12).translate(arm / 2, h + 0.03, 0))])!;
     const head = (h: number, o: number) => new THREE.BoxGeometry(0.75, 0.11, 0.28).translate(o, h, 0);
     this.mat = {
-      metal: lit(new Std({ color: 0x4b5256, roughness: 0.5, metalness: 0.6 }), { reach: 14 }), head: new Std({ color: 0xd9d6cc, emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.4 }), box: new Std({ color: 0x15181a, roughness: 0.6 }), bulb: new THREE.MeshBasicMaterial({ toneMapped: false }),
+      metal: lit(new Std({ color: 0x8d9599, roughness: 0.55, metalness: 0.35 }), { reach: 14 }), head: new Std({ color: 0xd9d6cc, emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.4 }), box: new Std({ color: 0x15181a, roughness: 0.6 }), bulb: new THREE.MeshBasicMaterial({ toneMapped: false }),
       glow: new THREE.PointsMaterial({ map: glowTexture(), size: 4.6, color: 0xffb867, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: true }),
       wood: lit(new Std({ color: 0x8a5d39, roughness: 0.8 })), bin: lit(new Std({ color: 0x2d6b62, roughness: 0.6 })), pane: new Std({ color: 0xa8d4d8, transparent: true, opacity: 0.32, roughness: 0.05 }),
       fence: lit(new Std({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide })), rim: lit(new Std({ color: 0xcfc6b4, roughness: 0.6 })),
@@ -105,10 +109,16 @@ export class Props {
     stand(geo.bench, mat.wood, list('bench')); stand(geo.bin, mat.bin, list('waste_basket')); stand(geo.stop, mat.metal, stop); stand(geo.pane, mat.pane, stop, false);
 
     // Fences, walls and hedges.
-    const fs = new Soup(); for (const f of raw.fences) { const t = f[f.length - 1], h = t === 0 ? 1.5 : t === 1 ? 2.1 : 1, col = t === 0 ? [0.12, 0.2, 0.19] : t === 1 ? [0.62, 0.54, 0.42] : [0.09, 0.17, 0.05], w = t === 2 ? 0.35 : t === 1 ? 0.13 : 0.02;
-      for (let i = 0; i + 4 < f.length; i += 2) { const ax = f[i] / 10, az = f[i + 1] / 10, bx = f[i + 2] / 10, bz = f[i + 3] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.1) continue; const dx = (bx - ax) / l, dz = (bz - az) / l, nx = dz * w, nz = -dx * w;
-        const slab = (u0: number, u1: number, y0: number, y1: number) => { const P = (u: number, s: number, y: number) => [ax + dx * u + nx * s, y, az + dz * u + nz * s]; for (const s of [1, -1]) fs.quad(P(u0, s, y0), P(u0, s, y1), P(u1, s, y1), P(u1, s, y0), [dz * s, 0, -dx * s], col); fs.quad(P(u0, 1, y1), P(u0, -1, y1), P(u1, -1, y1), P(u1, 1, y1), [0, 1, 0], col); };
-        if (t) slab(0, l, 0, h); else { slab(0, l, 0.25, 0.31); slab(0, l, h - 0.15, h - 0.09); for (let u = 0; u < l; u += 0.4) { const X = (q: number, y: number) => [ax + dx * q, y, az + dz * q]; fs.quad(X(u, 0.1), X(u, h), X(u + 0.05, h), X(u + 0.05, 0.1), [dz, 0, -dx], col); } } } }
+    const fs = new Soup(); for (const f of raw.fences) { const t = f[f.length - 1], h = t === 0 ? 1.5 : t === 1 ? 2.1 : t === 3 ? 1.15 : 1, col = t === 3 ? [0.02, 0.022, 0.025] : t === 0 ? [0.12, 0.2, 0.19] : t === 1 ? [0.62, 0.54, 0.42] : [0.09, 0.17, 0.05], w = t === 2 ? 0.35 : t === 1 ? 0.13 : 0.02;
+      for (let i = 0; i + 4 < f.length; i += 2) { const ax = f[i] / 10, az = f[i + 1] / 10, bx = f[i + 2] / 10, bz = f[i + 3] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.1) continue; const dx = (bx - ax) / l, dz = (bz - az) / l;
+        const slab = (u0: number, u1: number, y0: number, y1: number, tint = col, wide = w) => {
+          const P = (u: number, s: number, y: number) => [ax + dx * u + dz * wide * s, y, az + dz * u - dx * wide * s]; for (const s of [1, -1]) fs.quad(P(u0, s, y0), P(u0, s, y1), P(u1, s, y1), P(u1, s, y0), [dz * s, 0, -dx * s], tint); fs.quad(P(u0, 1, y1), P(u0, -1, y1), P(u1, -1, y1), P(u1, 1, y1), [0, 1, 0], tint);
+          if (wide > 0.2) for (const [u, k] of [[u0, -1], [u1, 1]]) fs.quad(P(u, 1, y0), P(u, 1, y1), P(u, -1, y1), P(u, -1, y0), [dx * k, 0, dz * k], tint);
+        };
+        if (t === 3) { // granite posts with a ball on top and a scrolled iron rail between them
+          slab(0, l, 0.02, 0.24, GRANITE, 0.14); slab(0, l, 0.32, 0.37); slab(0, l, h - 0.1, h - 0.04); for (let u = 0.25; u < l; u += 0.34) { const X = (o: number, y: number) => [ax + dx * o, y, az + dz * o]; fs.quad(X(u, 0.32), X(u + 0.17, h), X(u + 0.22, h), X(u + 0.05, 0.32), [dz, 0, -dx], col); fs.quad(X(u + 0.17, 0.32), X(u, h), X(u + 0.05, h), X(u + 0.22, 0.32), [dz, 0, -dx], col); }
+          const n = Math.max(1, Math.round(l / 5.5)); for (let k = 0; k <= n; k++) { const u = (k / n) * l; slab(u - 0.24, u + 0.24, 0, h + 0.2, GRANITE, 0.24); slab(u - 0.3, u + 0.3, h + 0.2, h + 0.3, GRANITE, 0.3); slab(u - 0.13, u + 0.13, h + 0.3, h + 0.54, GRANITE, 0.13); }
+        } else if (t) slab(0, l, 0, h); else { slab(0, l, 0.25, 0.31); slab(0, l, h - 0.15, h - 0.09); for (let u = 0; u < l; u += 0.4) { const X = (q: number, y: number) => [ax + dx * q, y, az + dz * q]; fs.quad(X(u, 0.1), X(u, h), X(u + 0.05, h), X(u + 0.05, 0.1), [dz, 0, -dx], col); } } } }
     if (fs.p.length) { const g = fs.geo(q.x, q.z), fm = new THREE.Mesh(g, mat.fence); fm.castShadow = this.fine; fm.receiveShadow = true; lot.group.add(fm); lot.own.push(g); }
 
     // Fountains.

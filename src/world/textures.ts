@@ -19,12 +19,12 @@ function pixels(n: number, f: (i: number, x: number, y: number) => RGB) { return
 
 export function groundTextures() {
   const n = 512, a = noise(n, 8, 5, 1), b = noise(n, 64, 3, 2), r = rng(5), sp = Float32Array.from({ length: n * n }, r);
-  const asphalt = pixels(n, (i) => { const v = 96 + (a[i] - 0.5) * 34 + (b[i] - 0.5) * 26 + (sp[i] > 0.93 ? 26 : sp[i] < 0.07 ? -16 : 0); return [v * 1.01, v, v * 0.985]; });
-  const grass = pixels(n, (i) => { const v = (a[i] - 0.5) * 60 + (b[i] - 0.5) * 70 + (sp[i] - 0.5) * 26; return [88 + v * 0.8, 112 + v, 52 + v * 0.5]; });
+  const asphalt = pixels(n, (i) => { const v = 116 + (a[i] - 0.5) * 26 + (b[i] - 0.5) * 20 + (sp[i] > 0.93 ? 22 : sp[i] < 0.07 ? -16 : 0); return [v * 1.03, v, v * 0.95]; });
+  const grass = pixels(n, (i) => { const v = (a[i] - 0.5) * 60 + (b[i] - 0.5) * 70 + (sp[i] - 0.5) * 26; return [82 + v * 0.7, 118 + v * 0.9, 44 + v * 0.4]; });
   const dirt = pixels(n, (i) => { const v = (a[i] - 0.5) * 46 + (b[i] - 0.5) * 26 + (sp[i] - 0.5) * 12; return [158 + v, 150 + v, 136 + v * 0.95]; });
   const paver = canvas(n, n, (g) => {
-    const q = rng(9), W = 64, H = 32; g.fillStyle = '#7d776c'; g.fillRect(0, 0, n, n);
-    for (let y = 0; y < n / H; y++) for (let x = -1; x < n / W; x++) { const seed = rng(y * 97 + ((x + 8) % 8) * 13)(); const v = 168 + seed * 30; g.fillStyle = `rgb(${v},${v * 0.965},${v * 0.9})`; g.fillRect(x * W + (y % 2) * 32 + 1.5, y * H + 1.5, W - 3, H - 3); }
+    const q = rng(9), W = 64; g.fillStyle = '#8d8981'; g.fillRect(0, 0, n, n);
+    for (let y = 0; y < n / W; y++) for (let x = 0; x < n / W; x++) { const k = q(), v = k < 0.3 ? 122 : k < 0.62 ? 176 : 204; g.fillStyle = `rgb(${v},${v * 0.985},${v * 0.95})`; g.fillRect(x * W + 1, y * W + 1, W - 2, W - 2); }
     for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${q() > 0.5 ? '255,250,235' : '40,36,30'},${q() * 0.13})`; g.fillRect(q() * n, q() * n, 2, 2); }
   });
   const macro = pixels(256, (() => { const m = noise(256, 4, 6, 11); return (i: number): RGB => { const v = m[i] * 255; return [v, v, v]; }; })());
@@ -89,6 +89,6 @@ export function facadeTexture(kind: Facade) {
   const t = tex(c); t.premultiplyAlpha = false; return t;
 }
 export function leafTexture(hue: number) {
-  return tex(canvas(256, 256, (g) => { const r = rng(hue * 9 + 1); for (let i = 0; i < 520; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 108, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, l = 24 + r() * 22; g.fillStyle = `hsl(${hue + r() * 22 - 8},${36 + r() * 16}%,${l}%)`; g.save(); g.translate(x, y); g.rotate(r() * 6.28); g.beginPath(); g.moveTo(0, -11); g.quadraticCurveTo(9, 0, 0, 12); g.quadraticCurveTo(-9, 0, 0, -11); g.fill(); g.restore(); } }), true, false);
+  return tex(canvas(256, 256, (g) => { const r = rng(hue * 9 + 1); for (let i = 0; i < 900; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 116 * (0.74 + 0.26 * Math.sin(a * 5 + hue) * Math.cos(a * 3)), x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, l = 17 + (i / 900) * 11 + r() * 9; g.fillStyle = `hsl(${hue + r() * 14 - 2},${40 + r() * 14}%,${l}%)`; g.save(); g.translate(x, y); g.rotate(r() * 6.28); g.beginPath(); g.moveTo(0, -8); g.quadraticCurveTo(7, 0, 0, 9); g.quadraticCurveTo(-7, 0, 0, -8); g.fill(); g.restore(); } }), true, false);
 }
 export function glowTexture() { return tex(canvas(128, 128, (g) => { const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.12, 'rgba(255,255,255,.55)'); q.addColorStop(0.4, 'rgba(255,255,255,.12)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }), true, false); }

@@ -104,3 +104,15 @@ _Avoid_: arenda, prokat
 **Holat**:
 Mashinaning butunligi, foizda: 100% butun. Shikast oshgani sari kamayadi, quvvat va yo'lni tutish ham shunga qarab pasayadi.
 _Avoid_: jon, HP
+
+**Bo'lak**:
+Shaharning 700 metrli kvadrati. O'yinchi yaqinlashganda yuklanadi, uzoqlashganda o'chadi.
+_Avoid_: chunk, sektor
+
+**Joy**:
+Haqiqiy do'kon, kafe, bank yoki boshqa jamoat joyi, o'zining haqiqiy o'rnida va nomi bilan. Ichiga kirsa bo'ladi. Yo'l bo'yidagi **Shoxobcha**, **Ustaxona** va **Avtosalon** bunga kirmaydi.
+_Avoid_: nuqta, obyekt
+
+**Kuch**:
+Piyoda yurganda yugurishga yetadigan quvvat. Yugurganda kamayadi, dam olganda va ovqatdan ko'payadi.
+_Avoid_: stamina, energiya

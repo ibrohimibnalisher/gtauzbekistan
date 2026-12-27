@@ -1,6 +1,6 @@
 # Toshkent Ko'chalari
 
-Toshkent markazida mashina haydash haqidagi brauzer o'yini. Kod, ovozlar, shahar va odamlar o'zimizniki, mashina modellari tayyor olingan (pastda). Atamalar [GLOSSARY.md](GLOSSARY.md) da, qarorlar [docs/adr](docs/adr) da.
+Butun Toshkent bo'ylab mashina haydash, piyoda yurish va do'konlarga kirish haqidagi brauzer o'yini. Kod, ovozlar, shahar va odamlar o'zimizniki, mashina modellari tayyor olingan (pastda). Atamalar [GLOSSARY.md](GLOSSARY.md) da, qarorlar [docs/adr](docs/adr) da.
 
 ## Ishga tushirish
 
@@ -11,7 +11,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm test         # fizika, xarita, tirbandlik va o'yin yadrosi
 npm run build    # tayyor o'yin dist/ papkasida
-npm run single   # internet va serversiz ochiladigan fayl va yonidagi cars papkasi: release/
+npm run single   # internet va serversiz ochiladigan fayl va yonidagi cars va map papkalari: release/
 npm run exe      # Windows dasturi: release/exe/ (pastda)
 npm run smoke    # tayyor o'yinni brauzerda sinaydi (Playwright kerak)
 npm run smoke:phone  # xuddi shuni telefon ekranida, barmoqlar bilan
@@ -22,7 +22,7 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 
 ## Windows dasturi
 
-`npm run exe` `dist/` ni yig'ib, Electron oynasiga joylaydi: `release/exe/Toshkent Kochalari-win32-x64/`. Buyruq Linuxda ham ishlaydi. O'sha papka to'liq ko'chiriladi, chunki `.exe` yonidagi fayllarsiz ochilmaydi. O'yin yangilanganda faqat `resources/app.asar` o'zgaradi (Electron versiyasi o'sha bo'lsa).
+`npm run exe` `dist/` ni yig'ib, Electron oynasiga joylaydi: `release/exe/Toshkent Kochalari-win32-x64/`. Buyruq Linuxda ham ishlaydi. O'sha papka to'liq ko'chiriladi, chunki `.exe` yonidagi fayllarsiz ochilmaydi. O'yin yangilanganda ikkita fayl o'zgaradi va birga almashtiriladi: `.exe` (ichida `app.asar` nazorat summasi bor) va `resources/app.asar` (Electron versiyasi o'sha bo'lsa).
 
 - Dastur kuchli videokartani so'raydi. F11 butun ekran, Alt+F4 yopish.
 - Saqlangan o'yin `%APPDATA%/Toshkent Kochalari` da turadi, brauzerdagisidan alohida.
@@ -50,11 +50,22 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/car/catalog.ts`: hamma mashinalar ro'yxati, nomi, narxi va kuchi; o'lchamlari `measured.json` da
 - `src/car/ready.ts`, `public/cars/`: tayyor modellar, har biri kerak bo'lganda yuklanadi; `src/car/cockpit.ts` salonsiz modelga oddiy haydovchi joyini qo'yadi
 - `tools/cars/`: yuklab olingan modellarni qismlarga ajratib, `public/cars/` ga joylaydi
-- `tools/`: xaritani yuklab olish va `public/tashkent-center.json` ga aylantirish
+- `src/walk/`: mashinadan tushish, piyoda yurish (`walker.ts`), bino ichi (`room.ts`), sotiladigan narsalar (`goods.ts`) va chizilishi
+- `src/world/town.ts`, `src/world/squares.ts`: shahar bo'laklarini o'yinchi atrofida yuklash
+- `src/world/venues.ts`, `src/world/shopfronts.ts`: haqiqiy do'kon va kafelar, ularning peshtaxtasi
+- `src/world/landmarks.ts`: mashhur binolar
 
 ## Xarita
 
-© OpenStreetMap contributors, ODbL. Ma'lumot Overture Maps 2026-12-16 nashridan olingan.
+© OpenStreetMap contributors, ODbL. Ma'lumot Overture Maps 2026-12-16 nashridan olingan. Xaritani qayta yasash, shu tartibda:
+
+```
+python tools/fetch-map.py <xom>
+python tools/bake-city.py <xom> <natija>
+python tools/bake-venues.py <xom> <natija>
+node tools/bake-roadside.mjs <natija>
+node tools/pack-city.mjs <natija>         # public/map/ ga joylaydi
+```
 
 ## Mashina modellari
 

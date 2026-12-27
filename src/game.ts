@@ -26,6 +26,7 @@ import { castTraffic } from './traffic';
 import { TrafficView } from './traffic-view';
 import { careerNotice, isCareerEvent } from './ui/career-notices';
 import { engaged } from './ui/taxi-look';
+import { walkNotice } from './ui/walk-panel';
 import { isTaxiEvent, taxiNotices } from './ui/taxi-notices';
 import type { Host, Settings, UI } from './ui/ui';
 import type { CityMap } from './world/data';
@@ -37,6 +38,8 @@ import { wrap } from './world/route';
 import { Sky } from './world/sky';
 import { Rainfall } from './world/rainfall';
 import { Town } from './world/town';
+import { FIRST_COAT, WalkView } from './walk/walk-view';
+import type { Walker } from './walk/walker';
 import { tashkentWeather, WEATHER, type Weather } from './weather';
 
 type Mode = 'menu' | 'drive' | 'pause';
@@ -58,6 +61,7 @@ const V = THREE.Vector3;
 export class Game implements Host {
   readonly sim: Sim; readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(58, 1, 0.1, 4000); readonly sky: Sky;
   mode: Mode = 'menu'; viewed: CarId; tried: number | null = null; view: (typeof VIEWS)[number] = 'near'; private lastOutside: (typeof VIEWS)[number] = 'near';
+  /** What the player wears and where they look on foot. */ private stroll = new WalkView(); private gaze = 0; private fresh = false; private lens3d = new RenderPass(this.scene, this.camera);
   private composer: EffectComposer; private bloom: UnrealBloomPass; private props!: Props; private town!: Town; /** The city at a new place is still on its way. */ private away = false; private trees!: Trees; private cars!: TrafficView; private fx!: Effects; private posts!: CheckpointView; private lots!: PlaceView; private patrols = new PatrolView(); private riders = new TaxiScene(); private falling = new Rainfall(TOUCH ? 1400 : 5000); private askWait = 0; /** Tashkent's weather: undefined until the answer, null when there is none. */ private outside: Weather | null | undefined; private model!: CarModel; private models = new Map<string, CarModel>(); private pictures: CarPictures; /** The kinds of car on the road in this game. */ private cast = castTraffic(TOUCH ? 8 : 13, Math.random); private beam = new THREE.SpotLight(0xffeccb, 0, 95, 0.62, 0.75, 1.6);
   private audio = new Audio(); private input = new Input(); private running = false; private ratio = 1; private frames = 0; private spent = 0; private ceiling = 9; private hold = 0; private last = 0; private clock = 0; private orbit = 0.72; private camYaw = 0; private look = { yaw: 0, pitch: 0, idle: 0, on: false }; private shake = 0; private spin = 0; private horn = false; private lens = 58; private hudWait = 0; private pull = 1;
   constructor(readonly map: CityMap, canvas: HTMLCanvasElement, private ui: UI, readonly settings: Settings, private save: () => void, career: Career, private autosave: Autosave) {
@@ -67,7 +71,7 @@ export class Game implements Host {
     this.sky = new Sky(r, this.scene, LOOKS[settings.quality].shadow || 1024, TOUCH ? SIGHT.haze : 0); this.scene.add(this.beam, this.beam.target);
     if (TOUCH) this.camera.far = SIGHT.city;
     this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.3, 0.55, 1); this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.3, 0.55, 1); this.composer.addPass(this.lens3d); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
   }
   /** Builds the scene in steps, so that the progress bar can move. */
   async build(step: (v: number) => Promise<void>) {
@@ -75,7 +79,7 @@ export class Game implements Host {
     this.town = new Town(this.map, this.props, this.trees, TOUCH ? SIGHT.squares : CITY_REACH, lotLights(this.sim.places).map((l) => ({ ...l, power: 1 })), TOUCH); this.scene.add(this.town.group); await step(0.4); await this.town.open(x, z, (done) => step(0.4 + 0.42 * Math.min(1, done)));
     // One missing car does not keep the game from starting.
     const road = new Map<number, ReadyCar>(); let come = 0; await Promise.all([this.setCar(), loadCar('malibor', 'light').catch(() => {}), ...this.cast.map((k) => loadCar(CARS[k].id, 'light').then((car) => { road.set(k, car); }, () => {}).then(() => step(0.82 + 0.08 * (++come / this.cast.length))))]);
-    this.cars = new TrafficView(Math.max(...TRAFFIC), road, !TOUCH); this.fx = new Effects(); this.posts = new CheckpointView(this.career.checkpoints); this.lots = new PlaceView(this.sim.places); this.scene.add(this.lots.group, this.cars.group, this.patrols.group, this.riders.group, this.fx.group, this.posts.group, this.falling.group); await step(0.92);
+    this.cars = new TrafficView(Math.max(...TRAFFIC), road, !TOUCH); this.fx = new Effects(); this.posts = new CheckpointView(this.career.checkpoints); this.lots = new PlaceView(this.sim.places); this.scene.add(this.stroll.group, this.lots.group, this.cars.group, this.patrols.group, this.riders.group, this.fx.group, this.posts.group, this.falling.group); await step(0.92);
     this.sim.command({ do: 'traffic', count: TRAFFIC[this.settings.traffic] }); this.quality(); this.sky.setTime(this.settings.time); this.applyWeather(); this.audio.muted = !this.settings.sound; this.resize(); this.camYaw = this.sim.car.yaw;
     this.bind(); this.frame(0); await step(1);
   }
@@ -134,7 +138,7 @@ export class Game implements Host {
   clearRoute() { this.sim.command({ do: 'clearRoute' }); }
   /** The city has to be there first: without its houses the car could be set down in one. */
   async teleport(x: number, z: number) { this.away = true; try { await this.town.open(x, z); } finally { this.away = false; } this.sim.command({ do: 'place', x, z }); this.camYaw = this.sim.car.yaw; this.trees.refresh(); this.keep(); }
-  me() { return this.sim.car; }
+  me() { const w = this.walker; return w ? { ...this.sim.standing, yaw: w.yaw } : this.sim.car; }
   get fingers() { return this.input.fingers; }
   currentRoute() { return this.sim.route; }
   get career() { return this.sim.career; }
@@ -165,16 +169,17 @@ export class Game implements Host {
     if (this.mode !== 'drive') return;
     if (a === 'map') { this.mode = 'pause'; this.ui.map(); } else if (a === 'camera') { this.view = VIEWS[(VIEWS.indexOf(this.view) + 1) % VIEWS.length]; } else if (a === 'cabin') { if (this.view === 'cabin') this.view = this.lastOutside; else { this.lastOutside = this.view; this.view = 'cabin'; } }
     else if (a === 'taxi') this.chooseWork(); else if (a === 'accept') { if (this.taxi.shift?.phase === 'offer') this.acceptOrder(); } else if (a === 'another') this.skipOrder();
+    else if (a === 'door') { this.sim.command({ do: 'door' }); this.happen(); }
     else if (isPlaceKind(a)) { if (!this.routeTo(a)) this.ui.toast(t('noRoute')); }
     else { this.sim.command({ do: a }); if (a === 'reset') this.camYaw = this.sim.car.yaw; }
   }
   private bind() {
-    this.input.on = (a) => this.act(a); addEventListener('resize', () => this.resize());
+    this.input.on = (a) => this.act(a); this.input.digit = (n) => { if (this.mode === 'drive') this.ui.pickGood(n); }; addEventListener('resize', () => this.resize());
     // A phone may take the graphics memory away while another app is open. The light of the sky is drawn there and has to be made anew.
     this.renderer.domElement.addEventListener('webglcontextrestored', () => { this.sky.setTime(this.settings.time); this.trees.refresh(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (this.mode === 'drive') this.act('pause'); this.keep(); }); addEventListener('pagehide', () => this.keep());
     const cv = this.renderer.domElement; let id = -1, px = 0, py = 0; cv.addEventListener('pointerdown', (e) => { if (id >= 0 && this.look.on) return; id = e.pointerId; px = e.clientX; py = e.clientY; cv.setPointerCapture(id); this.look.on = true; }); const up = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; this.look.on = false; this.look.idle = 0; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    cv.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const mx = e.clientX - px, my = e.clientY - py; px = e.clientX; py = e.clientY; if (this.mode === 'menu') { this.orbit -= mx * 0.006; this.look.idle = -4; } else { this.look.yaw = wrap(this.look.yaw - mx * 0.005 * (this.view === 'cabin' ? -1 : 1)); this.look.pitch = THREE.MathUtils.clamp(this.look.pitch + my * 0.003, -0.5, 0.7); } });
+    cv.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const mx = e.clientX - px, my = e.clientY - py; px = e.clientX; py = e.clientY; if (this.walker && this.mode === 'drive') { this.gaze = wrap(this.gaze + mx * 0.006); this.look.pitch = THREE.MathUtils.clamp(this.look.pitch + my * 0.003, -0.35, 0.7); } else if (this.mode === 'menu') { this.orbit -= mx * 0.006; this.look.idle = -4; } else { this.look.yaw = wrap(this.look.yaw - mx * 0.005 * (this.view === 'cabin' ? -1 : 1)); this.look.pitch = THREE.MathUtils.clamp(this.look.pitch + my * 0.003, -0.5, 0.7); } });
   }
 
   // ── one frame ──
@@ -186,6 +191,8 @@ export class Game implements Host {
       else if (e.type === 'crash') { this.audio.crash(e.speed); this.shake = Math.min(1, this.shake + e.speed * 0.05); this.fx.puff(c.x, 0.5, c.z, Math.min(10, e.speed)); }
       else if (e.type === 'patrolDone') this.ui.toast(t('patrolDone'));
       else if (isTaxiEvent(e)) { taxiNotices(e).forEach((n) => this.ui.notices.push(n)); if (e.type === 'taxiOffer') this.audio.chime([[880, 0], [1175, 0.14], [880, 0.28]]); else if (e.type === 'taxiBoarded') this.audio.chime([[520, 0]]); else if (e.type === 'taxiMood') this.audio.chime([[330, 0], [262, 0.12]]); else if (e.type === 'taxiPaid') { if (e.rankUp === null) this.audio.chime(); else this.audio.fanfare(); } else if (e.type === 'taxiPractised') this.audio.fanfare(); }
+      else if (e.type === 'leftCar' || e.type === 'gotIn' || e.type === 'wentIn' || e.type === 'wentOut') { const w = this.walker; this.gaze = !w ? c.yaw : e.type === 'leftCar' ? c.yaw : w.yaw; this.camYaw = c.yaw; this.look.yaw = this.look.pitch = 0; this.pull = 1; this.fresh = true; this.audio.chime([[e.type === 'gotIn' || e.type === 'leftCar' ? 180 : 420, 0]]); }
+      else if (e.type === 'tooFast' || e.type === 'doorsBlocked' || e.type === 'bought') { this.ui.notices.push(walkNotice(e)!); if (e.type === 'bought') { this.audio.chime(); if (e.good.coat !== undefined) this.settings.coat = e.good.coat; this.keep(); } }
       else if (e.type === 'arrived') { const goal = this.taxi.goal; this.audio.chime(); this.ui.toast(t(goal && Math.hypot(goal.x - c.x, goal.z - c.z) < 40 ? 'stopAtMark' : 'arrived')); }
       else if (e.type === 'rerouted') this.ui.toast(t('rerouted'));
       else if (e.type === 'backOnRoad') this.ui.toast(t('back'));
@@ -198,22 +205,27 @@ export class Game implements Host {
     if (all.some((e) => isCareerEvent(e) || e.type === 'patrolSignal' || e.type === 'taxiPaid' || e.type === 'taxiDropped' || e.type === 'taxiPractised')) this.keep();
     return all;
   }
+  /** The view from the car; on foot the car is only looked at from outside. */
+  private get seen() { return this.walker ? 'near' : this.view; }
+  get walker() { return this.sim.walker; }
+  get chance() { return this.sim.chance; }
+  buyGood(id: string) { this.sim.command({ do: 'purchase', good: id }); const no = this.happen().find((e) => e.type === 'refused'); this.ui.careerFrame(); return no?.reason ?? null; }
   frame(dt: number) {
     const sim = this.sim; this.clock += dt; let lookX = 0, back = false;
     if (this.mode === 'drive' && !this.away) {
-      const i = this.input.read(); this.horn = i.horn; lookX = i.lookX; back = i.back; sim.step(dt, i); this.autosave.tick(dt); this.happen();
+      const i = this.input.read(); this.horn = i.horn; lookX = i.lookX; back = i.back; if (this.walker) this.gaze = wrap(this.gaze + i.lookX * dt * 2.6); const a = this.gaze, l = Math.max(1, Math.hypot(i.ahead, i.aside)); sim.step(dt, i, { x: (Math.cos(a) * i.ahead - Math.sin(a) * i.aside) / l, z: (Math.sin(a) * i.ahead + Math.cos(a) * i.aside) / l, run: i.nitro }); if (this.walker && Math.abs(i.aside) > 0.1 && i.ahead > -0.3 && !this.look.on) this.gaze = wrap(this.gaze + i.aside * dt * 0.9); this.autosave.tick(dt); this.happen();
     } else { this.input.read(); this.horn = false; if (this.mode === 'menu') sim.idle(dt); }
-    if (!this.away) this.town.update(dt, sim.car.x, sim.car.z, this.camera.position);
+    const me = this.mode === 'menu' ? sim.car : sim.standing, room = this.mode === 'menu' ? null : this.walker?.inside ?? null; if (!this.away) this.town.update(dt, me.x, me.z, this.camera.position);
     this.askWeather(dt); if (this.mode !== 'pause') this.ui.notices.tick(dt);
     const c = sim.car, [vx, vz] = c.worldVelocity(), x = c.x + vx * c.pending, z = c.z + vz * c.pending, yaw = c.yaw + c.r * c.pending;
-    this.drawCar(x, z, yaw, this.mode === 'drive' ? dt : 0); this.place(x, z, yaw, dt, lookX, back);
-    const dir = this.camera.getWorldDirection(new V()), f = new V(x, 0, z).addScaledVector(new V(dir.x, 0, dir.z).normalize(), this.view === 'cabin' || this.view === 'hood' ? 45 : 32);
-    this.sky.update(dt, this.mode === 'menu' ? new V(x, 0, z) : f); this.renderer.toneMappingExposure = 0.92 + this.sky.night * 0.35; this.bloom.strength = 0.1 + this.sky.night * 0.3;
+    this.drawCar(x, z, yaw, this.mode === 'drive' ? dt : 0); this.stroll.update(this.mode === 'drive' ? dt : 0, this.mode === 'menu' ? null : this.walker, sim.footing, this.settings.coat ?? FIRST_COAT); if (this.walker && this.mode !== 'menu') this.follow(this.walker, dt, back); else this.place(x, z, yaw, dt, lookX, back);
+    const dir = this.camera.getWorldDirection(new V()), f = new V(x, 0, z).addScaledVector(new V(dir.x, 0, dir.z).normalize(), this.seen === 'cabin' || this.seen === 'hood' ? 45 : 32);
+    this.sky.update(dt, this.mode === 'menu' ? new V(x, 0, z) : this.walker ? new V(me.x, 0, me.z).addScaledVector(new V(dir.x, 0, dir.z).normalize(), 22) : f); this.renderer.toneMappingExposure = 0.92 + this.sky.night * 0.35; this.bloom.strength = 0.1 + this.sky.night * 0.3;
     this.props.update(sim.time); if (TOUCH) this.props.near(this.camera.position, SIGHT.props); this.trees.update(this.camera.position, dir); this.lots.update(this.camera.position, this.clock, this.mode !== 'menu'); this.cars.update(sim.traffic.cars, TOUCH ? { at: this.camera.position, dir, reach: SIGHT.cars } : undefined); this.patrols.update(sim.traffic.cars, sim.time); this.riders.update(this.mode === 'drive' ? dt : 0, this.taxi, sim.car, this.model, this.camera.position, this.mode !== 'menu'); this.fx.update(dt, sim, this.mode === 'drive'); if (this.mode !== 'pause') this.posts.update(dt, this.camera.position);
-    this.falling.update(this.mode === 'pause' ? 0 : dt, this.camera.position, this.view === 'cabin' && this.mode !== 'menu' ? 2.6 : 0.5, this.sky.fog.color);
-    const blink = this.blink(), k = sim.controls, inside = this.view === 'cabin'; this.audio.frame({ rpm: c.rpm, throttle: c.gear < 0 ? k.brake : k.throttle, speed: Math.hypot(c.u, c.v), slip: c.slip, horn: this.horn, blink: blink.any, nitro: c.nitroOn, inside, idle: this.mode !== 'drive', siren: this.siren(), rain: sim.weather === 'rain' ? 1 : 0 });
-    if (this.mode !== 'menu' && (this.hudWait -= dt) <= 0) { this.hudWait = 1 / 40; this.ui.careerFrame(); this.ui.taxiFrame(); this.ui.patrolFrame(sim.patrol.stop); const l = sim.lamps; this.ui.frame({ x, z, yaw, kmh: Math.hypot(c.u, c.v) * 3.6, rpm: c.rpm, redline: c.spec.redline, gear: this.gear(), nitro: c.nitro, limit: sim.limit, street: sim.street >= 0 ? this.map.raw.names[sim.street][li()] : '', route: sim.route, at: sim.at, turn: sim.turn, tells: { left: blink.left, right: blink.right, hazard: l.hazard && blink.phase, lights: l.on, high: l.high }, cruise: sim.cruise, cars: sim.traffic.cars }); }
-    this.pictures.update(); if (TOUCH && !this.bloom.enabled) this.renderer.render(this.scene, this.camera); else this.composer.render(dt);
+    this.falling.update(this.mode === 'pause' ? 0 : dt, this.camera.position, this.seen === 'cabin' && this.mode !== 'menu' ? 2.6 : 0.5, this.sky.fog.color);
+    const blink = this.blink(), k = sim.controls, inside = this.seen === 'cabin' || !!this.walker?.inside; this.audio.frame({ rpm: c.rpm, throttle: c.gear < 0 ? k.brake : k.throttle, speed: Math.hypot(c.u, c.v), slip: c.slip, horn: this.horn, blink: blink.any, nitro: c.nitroOn, inside, idle: this.mode !== 'drive' || !!this.walker, siren: this.siren(), rain: sim.weather === 'rain' ? 1 : 0 });
+    if (this.mode !== 'menu' && (this.hudWait -= dt) <= 0) { this.hudWait = 1 / 40; this.ui.careerFrame(); this.ui.taxiFrame(); this.ui.patrolFrame(sim.patrol.stop); this.ui.walkFrame(1 / 40, c.kmh); const w = this.walker; const l = sim.lamps; this.ui.frame({ x: w ? me.x : x, z: w ? me.z : z, yaw: w ? (w.inside ? w.inside.venue.heading + Math.PI : w.yaw) : yaw, kmh: w ? 0 : Math.hypot(c.u, c.v) * 3.6, rpm: c.rpm, redline: c.spec.redline, gear: this.gear(), nitro: c.nitro, limit: sim.limit, street: sim.street >= 0 ? this.map.raw.names[sim.street][li()] : '', route: sim.route, at: sim.at, turn: sim.turn, tells: { left: blink.left, right: blink.right, hazard: l.hazard && blink.phase, lights: l.on, high: l.high }, cruise: sim.cruise, cars: sim.traffic.cars }); }
+    this.lens3d.scene = room ? this.stroll.room : this.scene; this.pictures.update(); if (TOUCH && !this.bloom.enabled) this.renderer.render(this.lens3d.scene, this.camera); else this.composer.render(dt);
   }
   /** Loudness of the siren of a patrol that is stopping the player. It falls silent once both stand. */
   private siren() { const s = this.sim.patrol.stop; return s && s.phase !== 'writing' ? 1 / (1 + (Math.hypot(s.car.x - this.sim.car.x, s.car.z - this.sim.car.z) / 25) ** 2) : 0; }
@@ -224,8 +236,15 @@ export class Game implements Host {
     m.group.position.set(x, (g[0] + g[1] + g[2] + g[3]) / 4, z); m.group.rotation.set(-(g[1] + g[3] - g[0] - g[2]) / 2 / s.track, -yaw, (g[0] + g[1] - g[2] - g[3]) / 2 / s.wheelbase);
     const soft = s.mass > 1400 ? 0.8 : 1; m.body.rotation.set(-c.ay * 0.0095 * soft, 0, c.ax * 0.006 * soft); m.body.position.y = Math.sin(this.clock * 42) * 0.0006;
     this.spin -= (c.u * dt) / s.wheelRadius; m.spinners.forEach((o) => (o.rotation.z = this.spin)); m.wheels[0].rotation.y = m.wheels[1].rotation.y = menu ? -0.42 : -c.steer; m.steering.rotation.z = -c.steer * 7;
-    const st: LightState = { low: on, high: l.high, brake: c.gear < 0 ? k.throttle > 0 : k.brake > 0 && !menu, reverse: c.gear < 0, left: b.left, right: b.right }; m.lights(st, n); m.damage.show(this.career.state.cars[s.id]?.marks); m.gauges(c.kmh, menu ? 0 : c.rpm, this.gear(), 0.8, st, n > 0.3 || l.on); const inside = this.view === 'cabin' && !menu; m.cabinView(inside, this.view === 'hood' && !menu);
+    const st: LightState = { low: on, high: l.high, brake: c.gear < 0 ? k.throttle > 0 : k.brake > 0 && !menu, reverse: c.gear < 0, left: b.left, right: b.right }; m.lights(st, n); m.damage.show(this.career.state.cars[s.id]?.marks); m.gauges(c.kmh, menu ? 0 : c.rpm, this.gear(), 0.8, st, n > 0.3 || l.on); const inside = this.seen === 'cabin' && !menu; m.cabinView(inside, this.seen === 'hood' && !menu);
     const cs = Math.cos(yaw), sn = Math.sin(yaw), nose = s.length / 2 - 0.1; this.beam.position.set(x + cs * nose, 0.75, z + sn * nose); this.beam.target.position.set(x + cs * (nose + 20), l.high ? 0.1 : -0.9, z + sn * (nose + 20)); this.beam.intensity = on ? [0.35, 0.65, 1][m.damage.headlamps] * (l.high ? 1300 : 480) * (0.1 + n * 0.9) * (menu ? 0.45 : 1) : 0;
+  }
+  /** Behind the shoulder of the player on foot, in the street and inside. */
+  private follow(w: Walker, dt: number, back: boolean) {
+    const cam = this.camera, a = this.gaze + (back ? Math.PI : 0), at = w.inside, up = at ? 0 : this.sim.footing, pt = 0.2 + this.look.pitch, d = at ? 2.7 : 3.4, dx = -Math.cos(a) * d * Math.cos(pt), dz = -Math.sin(a) * d * Math.cos(pt); let k = 1;
+    if (at) { const e = 0.25, { width, depth } = at.room, lim = (p: number, v: number, lo: number, hi: number) => (v < 0 ? (lo - p) / v : v > 0 ? (hi - p) / v : 1); k = Math.max(0.12, Math.min(1, lim(w.x, dx, -width / 2 + e, width / 2 - e), lim(w.z, dz, e, depth - e))); } else { const see = this.map.sight(w.x, w.z, w.x + dx * 1.08, w.z + dz * 1.08); k = see < 1 ? Math.max(0.12, see * 0.9) : 1; }
+    this.pull = k < this.pull || this.fresh ? k : this.pull + (k - this.pull) * Math.min(1, dt * 4); this.fresh = false; const y = up + 1.62 + Math.sin(pt) * d * Math.max(0.35, this.pull) + (1 - this.pull) * 0.35;
+    cam.position.set(w.x + dx * this.pull, Math.max(up + 0.4, at ? Math.min(at.room.height - 0.3, y) : y), w.z + dz * this.pull); cam.lookAt(w.x + Math.cos(a) * 1.5, up + 1.45, w.z + Math.sin(a) * 1.5); this.zoom(at ? 64 : 58, dt);
   }
   private place(x: number, z: number, yaw: number, dt: number, lookX: number, back: boolean) {
     const cam = this.camera, c = this.sim.car, m = this.model, s = this.mode === 'menu' ? m.spec : c.spec, up = this.sim.ground.reduce((a, b) => a + b) / 4; let lens = 58;

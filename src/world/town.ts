@@ -3,6 +3,7 @@ import { buildSquare, plain } from './city';
 import type { CityMap, Square } from './data';
 import { LampMap, lampPools, type Pool } from './light';
 import type { Props, Trees } from './props';
+import { Shopfronts } from './shopfronts';
 import { loadSquare } from './squares';
 
 /** Squares farther away than the view by this much are let go, so that turning back at a border does not load them again. */
@@ -13,10 +14,10 @@ interface Piece { i: number; j: number; square: Square | null; group: THREE.Grou
 
 /** The city around the player: brings its squares in on the way and lets those behind go. */
 export class Town {
-  readonly group = new THREE.Group(); private readonly pieces = new Map<string, Piece>(); private readonly ground = plain(); private readonly lamps: LampMap; private coming = 0; private missed = new Map<string, number>(); private clock = 0;
+  readonly group = new THREE.Group(); private readonly pieces = new Map<string, Piece>(); private readonly ground = plain(); private readonly lamps: LampMap; private readonly shops: Shopfronts; private coming = 0; private missed = new Map<string, number>(); private clock = 0;
   /** `reach` is how far the player sees, `lights` are pools of light that belong to no square. */
   constructor(private readonly map: CityMap, private readonly props: Props, private readonly trees: Trees, public reach: number, lights: readonly Pool[], small: boolean) {
-    this.lamps = new LampMap(() => this.pools(lights), small ? 900 : 1500, small ? 512 : 1024); this.group.add(this.ground, props.group, trees.group);
+    this.lamps = new LampMap(() => this.pools(lights), small ? 900 : 1500, small ? 512 : 1024); this.shops = new Shopfronts(map, map.venues, small ? 0.5 : 1); this.group.add(this.shops.group, this.ground, props.group, trees.group);
   }
   private *pools(more: readonly Pool[]) { yield* more; for (const p of this.pieces.values()) yield* p.pools; }
   private away(i: number, j: number, x: number, z: number) { const T = this.map.city!.tile; return Math.hypot(Math.max(i * T - x, 0, x - (i + 1) * T), Math.max(j * T - z, 0, z - (j + 1) * T)); }
@@ -34,9 +35,9 @@ export class Town {
     } catch (e) { console.warn(String(e)); if (!p.gone) this.pieces.delete(key); this.missed.set(key, this.clock + 5); } // the next try comes later
     finally { this.coming--; }
   }
-  private *build(p: Piece, q: Square): Iterator<void> { this.group.add(p.group); yield* buildSquare(this.map, q, p.group); yield; this.props.add(q); yield; this.trees.add(q); this.lamps.stale(); }
+  private *build(p: Piece, q: Square): Iterator<void> { this.group.add(p.group); yield* buildSquare(this.map, q, p.group); yield; this.props.add(q); yield; this.shops.add(q); yield; this.trees.add(q); this.lamps.stale(); }
   private drop(key: string, p: Piece) {
-    p.gone = true; this.pieces.delete(key); if (!p.square) return; this.map.detach(p.i, p.j); this.props.remove(p.square); this.trees.remove(p.square); this.group.remove(p.group); p.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    p.gone = true; this.pieces.delete(key); if (!p.square) return; this.map.detach(p.i, p.j); this.props.remove(p.square); this.shops.remove(p.square); this.trees.remove(p.square); this.group.remove(p.group); p.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
   }
   /** Everything in sight of a place, before the player gets there. `step` hears how much is done, 0 to 1. */
   async open(x: number, z: number, step: (done: number) => Promise<void> = async () => {}) {
@@ -49,6 +50,6 @@ export class Town {
   update(dt: number, x: number, z: number, eye: THREE.Vector3) {
     this.clock += dt; this.ground.position.x = eye.x; this.ground.position.z = eye.z; this.sweep(x, z);
     if (this.coming < 2) { const [next] = this.wanted(x, z, this.reach); if (next) void this.bring(next.i, next.j); }
-    this.construct(BUDGET); this.lamps.update(x, z);
+    this.shops.update(); this.construct(BUDGET); this.lamps.update(x, z);
   }
 }

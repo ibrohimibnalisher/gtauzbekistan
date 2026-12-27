@@ -35,7 +35,7 @@ const EVERYDAY = ['naqsh', 'gavhar', 'malibor', 'damdor', 'tikan', 'vaz2107', 'n
 
 /** Traffic rules and movement. Knows nothing about graphics; see traffic-view.ts. */
 export class Traffic {
-  readonly cars: TrafficCar[] = []; target = 40; enabled = true; /** The player stands at the roadside with a patrol: drive round both. */ pass = false; private plan = 0; private turning = false; /** Where cars may join: streets near the player, looked up again after some way. */ private streets: Arc[] = []; private from = { x: Infinity, z: 0 };
+  readonly cars: TrafficCar[] = []; target = 40; enabled = true; /** The player stands at the roadside with a patrol: drive round both. */ pass = false; /** The player on foot in the street. */ walker: { x: number; z: number } | null = null; private plan = 0; private turning = false; /** Where cars may join: streets near the player, looked up again after some way. */ private streets: Arc[] = []; private from = { x: Infinity, z: 0 };
   private small: number[]; private big: number[];
   constructor(private map: CityMap, private rnd: () => number = Math.random, readonly cast: readonly number[] = EVERYDAY) { this.small = cast.filter((k) => !BIG[k]); this.big = cast.filter((k) => BIG[k]); }
   private lookRound(x: number, z: number) {
@@ -62,9 +62,9 @@ export class Traffic {
   seat(c: TrafficCar, arc: Arc, s: number) { const p = along(arc, s, laneOffset(arc, 0)); Object.assign(c, { x: p.x, z: p.z, yaw: p.h, v: 0, vx: 0, vz: 0, spin: 0, stun: 0, steer: 0, shift: 0, wait: 0, arcs: [arc], lanes: [0], s: Math.max(0, s) }); }
 
   update(dt: number, time: number, me: CarBody) {
-    const fx = Math.cos(me.yaw), fz = Math.sin(me.yaw); if (!this.enabled) this.cars.length = 0;
-    for (let i = this.cars.length - 1; i >= 0; i--) if (!this.cars[i].chase && Math.hypot(this.cars[i].x - me.x, this.cars[i].z - me.z) > 380) this.cars.splice(i, 1);
-    if (this.enabled) { const first = this.cars.length === 0; for (let n = 0; n < (first ? this.target : 1) && this.cars.length < this.target; n++) this.spawn(me.x, me.z, fx, fz, first); }
+    const fx = Math.cos(me.yaw), fz = Math.sin(me.yaw), eye = this.walker ?? me; if (!this.enabled) this.cars.length = 0;
+    for (let i = this.cars.length - 1; i >= 0; i--) if (!this.cars[i].chase && Math.hypot(this.cars[i].x - eye.x, this.cars[i].z - eye.z) > 380) this.cars.splice(i, 1);
+    if (this.enabled) { const first = this.cars.length === 0; for (let n = 0; n < (first ? this.target : 1) && this.cars.length < this.target; n++) this.spawn(eye.x, eye.z, fx, fz, first); }
     for (const c of this.cars) this.drive(c, dt, time, me);
   }
   /** Point on the planned path, `d` metres ahead of the car. */
@@ -115,7 +115,7 @@ export class Traffic {
       const b = this.beside(c, me.x, me.z, reach), on = (me.x - c.x) * Math.cos(c.yaw) + (me.z - c.z) * Math.sin(c.yaw);
       if (on < -2 && on > -60 && Math.cos(me.yaw - c.yaw) > 0.5) want = 0; else if (b && b.d > 0) { const g = Math.max(0.01, b.d - front - me.spec.length / 2 - 3); if (g < gap) { gap = g; other = Math.max(0, me.u); } }
     }
-    test(me.x, me.z, mvx, mvz, 2.0, me.spec.length / 2, true);
+    test(me.x, me.z, mvx, mvz, 2.0, me.spec.length / 2, true); if (this.walker) test(this.walker.x, this.walker.z, 0, 0, 1.7, 0.5, true);
     const dv = c.v - other, s0 = 2.2, star = s0 + Math.max(0, c.v * (c.chase ? 0.6 : 1.15) + (c.v * dv) / (2 * Math.sqrt(c.chase ? 14 : 1.7 * 2.6))); const pull = c.chase ? 3.6 : 1.7; let acc = pull * (1 - Math.pow(c.v / Math.max(0.5, want), 4) - (gap < 900 ? (star / Math.max(0.3, gap)) ** 2 : 0)); acc = Math.max(-8, Math.min(pull, acc));
     c.brake = acc < -0.7 || c.v < 0.2; c.v = Math.max(0, c.v + acc * dt); if (gap < 0.5) c.v = 0; c.wait = c.v < 0.4 ? c.wait + dt : Math.max(0, c.wait - dt * 3);
     c.s += c.v * dt; while (c.arcs.length > 1 && c.s > c.arcs[0].edge.len) { c.s -= c.arcs[0].edge.len; c.arcs.shift(); c.lanes.shift(); }

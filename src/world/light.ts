@@ -29,7 +29,7 @@ export class LampMap {
     this.t.needsUpdate = true;
   }
 }
-interface Opts { ground?: number; facade?: boolean; reach?: number; sway?: boolean; /** Share of what faces the sky that snow covers. */ snow?: number }
+interface Opts { ground?: number; facade?: boolean; reach?: number; sway?: boolean; /** Grass grows over parts of it. */ lawn?: boolean; /** Share of what faces the sky that snow covers. */ snow?: number }
 export function lit<T extends THREE.MeshStandardMaterial>(m: T, o: Opts = {}): T {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uNight: city.night, uLampMap: city.lampMap, uLampSpan: city.lampSpan, uLampAt: city.lampAt, uMacro: city.macro, uTime: city.time, uWet: city.wet, uSnow: city.snow });
@@ -49,7 +49,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(m: T, o: Opts = {}): T
       vec2 gp = vCity.xz / ${o.ground.toFixed(2)};
       vec4 gt = texture2D(map, gp);
       float m1 = texture2D(uMacro, vCity.xz/97.).r, m2 = texture2D(uMacro, vCity.zx/13.7).r;
-      diffuseColor.rgb *= gt.rgb * (.68 + .4*m1 + .24*m2);`);
+      diffuseColor.rgb *= gt.rgb * (.68 + .4*m1 + .24*m2);${o.lawn ? '\n float lawn = smoothstep(.44, .56, m1 * .8 + m2 * .2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .15, .035) * (.55 + gt.g + .4 * m2), lawn);' : ''}`);
     if (o.ground) f = f.replace('#include <color_fragment>', `#include <color_fragment>
       float pud = smoothstep(.5, .72, m2) * uWet;
       diffuseColor.rgb *= 1. - .38*uWet;
@@ -73,7 +73,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(m: T, o: Opts = {}): T
       vec2 luv = (vCity.xz - uLampAt) / uLampSpan + .5;
       float lamp = texture2D(uLampMap, luv).r * uNight * smoothstep(${(o.reach ?? 9).toFixed(1)}, 3., vCity.y);
       totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .78, .5) * lamp * 1.15;
-      ${o.facade ? `vec2 cell = floor(vBay) + vec2(vSeed*17., vSeed*3.); float hr = h21(cell); float on = step(fl < .5 ? .45 : .66, hr) * uNight;
+      ${o.facade ? `float wall = floor(vSeed*100. + .5); vec2 cell = floor(vBay) + vec2(mod(wall, 509.)*.37, mod(wall, 251.)*.73); float hr = h21(cell); float on = step(fl < .5 ? .45 : .66, hr) * uNight;
       vec3 room = mix(vec3(1.,.56,.2), vec3(.9,.86,.7), step(.94, hr)) * (.45 + .75*h21(cell+7.));
       totalEmissiveRadiance += glassK * on * room * (.55 + .45*fract(vBay.y)) * .62;` : ''}`);
   };
