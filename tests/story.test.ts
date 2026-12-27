@@ -110,7 +110,7 @@ describe('playing the story', () => {
   describe('a race of the story', () => {
     const toRace = () => { setUp({ story: { done: 7, step: 0 } }); command({ do: 'storyStart', episode: 7 }); jump((s) => s.do === 'race'); expect(play().phase).toBe('race'); };
     it('is held on the closed track, and is nobody else’s business', () => {
-      toRace(); const { race } = sim.modes, { step } = play(); expect(race.racers).toHaveLength(3); expect(sim.car.spec.id).toBe('gaz24'); tick(); expect(sim.route).toBe(race.route); command({ do: 'raceEnd' }); command({ do: 'raceRestart' }); command({ do: 'door' }); expect(race.on).toBe(true); expect(sim.walker).toBeNull(); expect(sim.chance).toBeNull();
+      toRace(); const { race } = sim.modes, { step } = play(); expect(race.racers).toHaveLength(3); expect(sim.car.spec.id).toBe('gaz24'); for (let i = 0; i < 10; i++) tick(); expect(sim.route).toBe(race.route); command({ do: 'raceEnd' }); command({ do: 'raceRestart' }); command({ do: 'door' }); expect(race.on).toBe(true); expect(sim.walker).toBeNull(); expect(sim.chance).toBeNull();
       command({ do: 'storyLeave' }); expect(race.on).toBe(false); expect(race.racers).toHaveLength(0); expect(sim.car.spec.id).toBe('tikan'); expect(state().story).toEqual({ done: 7, step });
     });
     it('has to be won: whoever is beaten drives it again, and it brings no prize of its own', () => {
