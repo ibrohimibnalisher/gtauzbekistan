@@ -596,7 +596,7 @@ def bake(tile):
     # every ten metres or so a drive crosses the garden to a gate
     if not garth.is_empty:
         cuts = [Point(x, z).buffer(1.9, quad_segs=1) for x in np.arange(i*TILE, (i+1)*TILE, 13.) for z in np.arange(j*TILE, (j+1)*TILE, 13.)]
-        cuts = shapely.union_all(cuts); walk = both(walk, less(shapely.intersection(garth, cuts), wat, pitch, lot)); garth = less(garth, walk, wat, pitch, lot).simplify(.15); garth = both(*[p for p in polys(garth) if p.area > 4]); park = both(park, garth)
+        cuts = shapely.union_all(cuts); walk = both(walk, less(within(garth, cuts), wat, pitch, lot)); garth = less(garth, walk, wat, pitch, lot).simplify(.15); garth = both(*[p for p in polys(garth) if p.area > 4]); park = both(park, garth)
     court, walls, rooms = quarter(T, W, near, both(road, main, L_serv.near(W)), held, rnd)
     # a rough edge between trodden ground and grass is enough, it lies behind the walls
     trod, zone = court, court.buffer(9, quad_segs=1).buffer(-5, quad_segs=1).simplify(3); yard = less(T, road, walk, wat, park, pitch, lot).simplify(.1)
