@@ -16,7 +16,7 @@ export const SURVEY: readonly Seen[] = [
   // Amir Temur avenue, south
   [-7.9, 387.1, 'white', 0xffffff], [-89, 380.7, 'blue', 0xeceae2, 21],
   // Mustaqillik avenue
-  [290.6, -202.4, 'ribs', 0xeeeeea], [409.9, -273.2, 'blue', 0xf3f4f2, 22], [414.7, -278.1, 'blue', 0xf3f4f2, 22], [764.2, -385.9, 'panel', 0xf1eee4], [804.5, -409.2, 'panel', 0xf1eee4], [737.8, -394.4, 'shop', 0xe8e8e6, 6],
+  [290.6, -202.4, 'ribs', 0xeeeeea], [764.2, -385.9, 'panel', 0xf1eee4], [804.5, -409.2, 'panel', 0xf1eee4],
   // Shahrisabz street
   [591, 265.6, 'panel', 0xe9c9b2], [284.2, 644.3, 'blue', 0xc9d6de], [328.1, 661.8, 'blue', 0xc9d6de], [301.1, 666.3, 'ribs', 0xb7b5ae], [380.4, 381.8, 'panel', 0xf2f3f4], [363.1, 351.7, 'plaster', 0xe3d6bd], [319.2, 330.7, 'plaster', 0xe3d6bd], [370.9, -595.7, 'ribs', 0xf8f8f6, 14],
   // Sodiq Azimov and Mahtumquli streets

@@ -1,3 +1,4 @@
+import { Rail } from '../yards';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { along, Surf, type CityMap, type Square } from './data';
@@ -67,7 +68,7 @@ export class Trees {
 
 const B = (l: number, h: number, w: number, x: number, y: number, z: number) => bare(new THREE.BoxGeometry(l, h, w).translate(x, y, z));
 type Spot = [x: number, z: number, heading: number];
-const GRANITE = [0.21, 0.085, 0.055], POST = [0.32, 0.115, 0.075];
+const GRANITE = [0.21, 0.085, 0.055], POST = [0.32, 0.115, 0.075], PLINTH = [0.3, 0.13, 0.1], BRICKS = [0.6, 0.42, 0.24];
 /** The square lattice mast of the traffic lights over a wide street and its arm, one metre long before it is stretched. */
 function truss() {
   const bar = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r = 0.035) => { const d = new THREE.Vector3(x1 - x0, y1 - y0, z1 - z0), l = d.length(); return bare(new THREE.CylinderGeometry(r, r, l, 4).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)); }, out = [];
@@ -130,7 +131,7 @@ export class Props {
     stand(geo.bench, mat.wood, list('bench')); stand(geo.bin, mat.bin, list('waste_basket')); stand(geo.stop, mat.metal, stop); stand(geo.pane, mat.pane, stop, false);
 
     // Fences, walls and hedges.
-    const rows = new Map<string, Soup>(); for (const f of raw.fences) { const t = f[f.length - 1], h = t === 0 ? 1.5 : t === 1 ? 2.1 : t === 3 ? 1.15 : 1, iron = t >= 3, col = iron ? [0.02, 0.022, 0.025] : t === 0 ? [0.035, 0.04, 0.042] : t === 1 ? [0.62, 0.54, 0.42] : [0.09, 0.17, 0.05], w = t === 2 ? 0.35 : t === 1 ? 0.13 : 0.02;
+    const rows = new Map<string, Soup>(); for (const f of raw.fences) { const t = f[f.length - 1], timber = t === Rail.Timber, boards = t === Rail.Boards || timber, h = timber ? 2.2 : boards ? 2.6 : t === Rail.Spears ? 2.3 : t === 0 ? 1.5 : t === 1 ? 2.1 : t === 3 ? 1.15 : 1, iron = t >= 3 && !boards, col = timber ? [0.2, 0.065, 0.035] : boards ? [0.74, 0.72, 0.68] : iron ? [0.02, 0.022, 0.025] : t === 0 ? [0.035, 0.04, 0.042] : t === 1 ? [0.62, 0.54, 0.42] : [0.09, 0.17, 0.05], w = t === 2 ? 0.35 : t === 1 || boards ? 0.13 : 0.02;
       for (let i = 0; i + 4 < f.length; i += 2) { const ax = f[i] / 10, az = f[i + 1] / 10, bx = f[i + 2] / 10, bz = f[i + 3] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.1) continue; const dx = (bx - ax) / l, dz = (bz - az) / l, key = `${Math.floor((ax + bx) / 2 / ROW)},${Math.floor((az + bz) / 2 / ROW)},${iron || !t ? 0 : 1}`; let fs = rows.get(key)!; if (!fs) rows.set(key, (fs = new Soup()));
         const slab = (u0: number, u1: number, y0: number, y1: number, tint = col, wide = w) => {
           const P = (u: number, s: number, y: number) => [ax + dx * u + dz * wide * s, y, az + dz * u - dx * wide * s]; for (const s of [1, -1]) fs.quad(P(u0, s, y0), P(u0, s, y1), P(u1, s, y1), P(u1, s, y0), [dz * s, 0, -dx * s], tint); fs.quad(P(u0, 1, y1), P(u0, -1, y1), P(u1, -1, y1), P(u1, 1, y1), [0, 1, 0], tint);
@@ -142,7 +143,13 @@ export class Props {
         } else if (t === 3) { // granite posts with a ball on top and a scrolled iron rail between them
           slab(0, l, 0.02, 0.24, GRANITE, 0.14); slab(0, l, 0.32, 0.37); slab(0, l, h - 0.1, h - 0.04); for (let u = 0.25; u < l; u += 0.34) { const X = (o: number, y: number) => [ax + dx * o, y, az + dz * o]; fs.quad(X(u, 0.32), X(u + 0.17, h), X(u + 0.22, h), X(u + 0.05, 0.32), [dz, 0, -dx], col); fs.quad(X(u + 0.17, 0.32), X(u, h), X(u + 0.05, h), X(u + 0.22, 0.32), [dz, 0, -dx], col); }
           const n = Math.max(1, Math.round(l / 5.5)); for (let k = 0; k <= n; k++) { const u = (k / n) * l; slab(u - 0.24, u + 0.24, 0, h + 0.2, GRANITE, 0.24); slab(u - 0.3, u + 0.3, h + 0.2, h + 0.3, GRANITE, 0.3); slab(u - 0.13, u + 0.13, h + 0.3, h + 0.54, GRANITE, 0.13); }
-        } else if (t) slab(0, l, 0, h); else { slab(0, l, 0.25, 0.31); slab(0, l, h - 0.15, h - 0.09); for (let u = 0; u < l; u += 0.4) { const X = (q: number, y: number) => [ax + dx * q, y, az + dz * q]; fs.quad(X(u, 0.1), X(u, h), X(u + 0.05, h), X(u + 0.05, 0.1), [dz, 0, -dx], col); } } } }
+        } else if (t === Rail.Forged) { // pillars of yellow brick on a plinth of red stone, and curls of iron under a sagging rail
+          slab(0, l, 0, 0.5, PLINTH, 0.2); const n = Math.max(1, Math.round(l / 5)); for (let k = 0; k <= n; k++) { const u = (k / n) * l; slab(u - 0.3, u + 0.3, 0, 1.85, BRICKS, 0.3); slab(u - 0.38, u + 0.38, 1.85, 1.98, BRICKS, 0.38); }
+          slab(0, l, 0.6, 0.64); slab(0, l, 1.2, 1.24); const X = (o: number, y: number) => [ax + dx * o, y, az + dz * o]; for (let u = 0.45; u < l; u += 0.3) { const top = 1.24 + 0.28 * Math.abs(Math.sin((u / l) * n * Math.PI)); fs.quad(X(u, 0.6), X(u, top), X(u + 0.03, top), X(u + 0.03, 0.6), [dz, 0, -dx], col); fs.quad(X(u, 0.64), X(u + 0.27, 1.2), X(u + 0.31, 1.2), X(u + 0.04, 0.64), [dz, 0, -dx], col); }
+        } else if (t === Rail.Spears) { // tall black railings with pointed bars and square posts
+          slab(0, l, 0, 0.16, PLINTH, 0.12); slab(0, l, 0.35, 0.4); slab(0, l, 1.75, 1.8); slab(0, l, 2, 2.04); const X = (o: number, y: number) => [ax + dx * o, y, az + dz * o]; for (let u = 0.1; u < l; u += 0.2) fs.quad(X(u, 0.16), X(u + 0.01, 2.25), X(u + 0.02, 2.25), X(u + 0.03, 0.16), [dz, 0, -dx], col);
+          const n = Math.max(1, Math.round(l / 3.2)); for (let k = 0; k <= n; k++) { const u = (k / n) * l; slab(u - 0.09, u + 0.09, 0, 2.5, col, 0.09); }
+        } else if (timber) { slab(0, l, 0, 0.6, GRANITE, 0.2); slab(0, l, 0.6, h); } else if (t) slab(0, l, 0, h); else { slab(0, l, 0.25, 0.31); slab(0, l, h - 0.15, h - 0.09); for (let u = 0; u < l; u += 0.4) { const X = (q: number, y: number) => [ax + dx * q, y, az + dz * q]; fs.quad(X(u, 0.1), X(u, h), X(u + 0.05, h), X(u + 0.05, 0.1), [dz, 0, -dx], col); } } } }
     // Thin bars throw no shadow worth its price; walls and hedges do.
     for (const [key, s] of rows) if (s.p.length) { const g = s.geo(q.x, q.z), mesh = new THREE.Mesh(g, mat.fence), [i, j, solid] = key.split(',').map(Number); mesh.castShadow = this.fine && !!solid; mesh.receiveShadow = true; lot.group.add(mesh); lot.own.push(g); if (!solid) lot.fences.push({ mesh, x: (i + 0.5) * ROW, z: (j + 0.5) * ROW }); }
 

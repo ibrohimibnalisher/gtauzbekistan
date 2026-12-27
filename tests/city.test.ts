@@ -1,8 +1,9 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CityMap, SERVICE } from '../src/world/data';
+import { CityMap, SERVICE, Surf } from '../src/world/data';
 import { findRoute } from '../src/world/route';
-import { ALLEY_TREES, inMetro, KIOSKS } from '../src/alley';
+import { ALLEY_TREES, GATE, inMetro, KIOSKS, METROS } from '../src/alley';
+import { YARDS } from '../src/yards';
 import { fetchMapWith, loadSquare, loadStreets } from '../src/world/squares';
 import { Sim } from '../src/sim';
 
@@ -27,5 +28,13 @@ describe('the whole city', () => {
     expect(ALLEY_TREES.every((t) => has(t.x, t.z))).toBe(true); expect(KIOSKS.length).toBeGreaterThan(15);
     for (let i = 0; i < east.trees.length; i += 3) expect(inMetro(east.trees[i] / 10, east.trees[i + 1] / 10)).toBe(false);
   });
+  it('has the fences seen in the panoramas, and no low one before the palace', async () => {
+    const fences = [...(await loadSquare(-1, 0)).fences, ...(await loadSquare(-1, -1)).fences, ...(await loadSquare(0, -1)).fences], kinds = new Set(fences.map((f) => f[f.length - 1]));
+    for (const { kind } of YARDS) expect(kinds.has(kind)).toBe(true); expect(fences.some((f) => f[f.length - 1] === 4 && f[0] > -250 && f[0] < -150 && f[1] > 3000 && f[1] < 3600)).toBe(false);
+  });
   it('stays small enough for any web host', () => { expect(existsSync('public/map/city.js')).toBe(true); const files = readdirSync('public/map'); expect(files.length).toBeLessThan(250); for (const f of files) expect(statSync(`public/map/${f}`).size, f).toBeLessThan(25 * 1024 ** 2); });
+  it('keeps the ways down to the metro and the arches of the city off the road', () => {
+    for (const m of METROS) for (const u of [0, m.length]) for (const v of [0, m.width]) { const X = m.x + m.dx * u - m.dz * v, Z = m.z + m.dz * u + m.dx * v; expect(map.surface(X, Z), `${X}, ${Z}`).not.toBe(Surf.Road); }
+    for (let u = 0; u <= GATE.length; u += 1) expect(map.surface(GATE.x + GATE.dx * u, GATE.z + GATE.dz * u), `arch ${u}`).not.toBe(Surf.Road);
+  });
 });
