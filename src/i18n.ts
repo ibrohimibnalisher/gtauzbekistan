@@ -10,12 +10,13 @@ import { SHOWROOM_TEXTS } from './texts/showroom';
 import { TAXI_TEXTS } from './texts/taxi';
 import { TOUCH_TEXTS } from './texts/touch';
 import { RENT_TEXTS } from './texts/rent';
+import { WALK_TEXTS } from './texts/walk';
 import { WEATHER_TEXTS } from './texts/weather';
 
 export type Lang = 'uz' | 'ru' | 'en';
 /** Texts of the shell. Each feature keeps its own in src/texts/ and joins here. */
 export const T = {
-  ...CAREER_TEXTS, ...CREDIT_TEXTS, ...FINE_TEXTS, ...FUEL_TEXTS, ...INCOME_TEXTS, ...PAINT_TEXTS, ...PATROL_TEXTS, ...REPAIR_TEXTS, ...SHOWROOM_TEXTS, ...TAXI_TEXTS, ...TOUCH_TEXTS, ...RENT_TEXTS, ...WEATHER_TEXTS,
+  ...CAREER_TEXTS, ...CREDIT_TEXTS, ...FINE_TEXTS, ...FUEL_TEXTS, ...INCOME_TEXTS, ...PAINT_TEXTS, ...PATROL_TEXTS, ...REPAIR_TEXTS, ...SHOWROOM_TEXTS, ...TAXI_TEXTS, ...TOUCH_TEXTS, ...RENT_TEXTS, ...WALK_TEXTS, ...WEATHER_TEXTS,
   tagline: ['Toshkent markazida haydang yoki taksida ishlang', 'Катайтесь по центру Ташкента или работайте в такси', 'Drive around central Tashkent or work as a taxi'],
   start: ['Haydash', 'Поехали', 'Drive'], resume: ['Davom etish', 'Продолжить', 'Resume'], menu: ['Bosh menyu', 'Главное меню', 'Main menu'], pause: ['Pauza', 'Пауза', 'Paused'],
   car: ['Mashina', 'Машина', 'Car'], color: ['Rang', 'Цвет', 'Paint'], from: ['Qayerdan', 'Откуда', 'Start at'], time: ['Vaqt', 'Время', 'Time of day'], traffic: ['Tirbandlik', 'Движение', 'Traffic'],

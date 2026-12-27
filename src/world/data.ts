@@ -1,6 +1,7 @@
 import type { Checkpoint, Line } from '../career/checkpoints';
 import type { Place } from '../places';
 import type { Stop } from '../taxi/stops';
+import { readVenues, type RawVenue, type Venue } from './venues';
 
 export type Mesh2 = { v: number[]; i: number[] };
 /** What stands and lies in one piece of the city. x = east, z = south, decimetres from the centre of Amir Temur square. */
@@ -28,6 +29,8 @@ export interface Squares {
   lots: Place[];
   /** Outlines for the map on the screen, coarser than the ground itself. */
   cover: { park: number[][]; water: number[][] };
+  /** Real shops, cafés and other public places, from tools/bake-venues.py. */
+  venues: RawVenue[];
   checkpoints: Checkpoint[]; lines: Line[]; stops: Stop[]; cafes: Stop[];
 }
 export type RawMap = Streets & (Detail | Squares);
@@ -93,7 +96,7 @@ export class CityMap {
   /** The pieces that are there now. */
   readonly squares = new Map<number, Square>();
   /** Set when the detail comes in squares. */
-  readonly city: Squares | null; private readonly known = new Set<number>();
+  readonly city: Squares | null; readonly venues: readonly Venue[]; private readonly known = new Set<number>();
   private readonly extra = new Solids(); private readonly streets: { x: number; z: number; w: number; h: number; from: Uint32Array; ids: Uint32Array };
   constructor(readonly raw: RawMap) {
     this.half = raw.half; this.nodes = Float32Array.from(raw.nodes, (v) => v / 10);
@@ -109,7 +112,7 @@ export class CityMap {
     });
     for (const a of this.arcs) a.out = from[a.to].filter((o) => o.edge !== a.edge);
     for (const [e, d, s, group, phase] of raw.signals) { const a = this.arcsOf[e]?.[d]; if (a) a.signal = { s: s / 10, group, phase }; }
-    this.streets = this.index();
+    this.streets = this.index(); this.venues = 'venues' in raw ? readVenues(raw.venues) : [];
     if ('tile' in raw) { this.city = raw; for (let i = 0; i < raw.tiles.length; i += 2) this.known.add(slot(raw.tiles[i], raw.tiles[i + 1])); }
     else { this.city = null; this.squares.set(0, new Square(raw, -raw.half, -raw.half, raw.half * 2)); }
   }

@@ -176,6 +176,8 @@ export class Career {
   }
 
   /** Pay or reward from a mode. */
+  /** Pays for something small, such as food. */
+  spend(money: number): Result { if (!(money > 0)) return { ok: false, reason: 'unknown' }; if (money > this.data.money) return { ok: false, reason: 'money' }; this.data.money -= money; return { ok: true }; }
   earn({ money, xp }: { money: number; xp: number }): CareerEvent[] {
     const before = this.level;
     this.data.money += money; this.data.xp += xp;

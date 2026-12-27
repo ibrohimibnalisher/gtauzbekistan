@@ -1,8 +1,8 @@
 /** A phone or a tablet: played with the fingers, and with a weaker graphics chip than a computer's. */
 export const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
 /** What the fingers hold down on the driving screen. */
-export interface Fingers { steer: number; gas: boolean; brake: boolean; handbrake: boolean; nitro: boolean; horn: boolean }
-export const released = (): Fingers => ({ steer: 0, gas: false, brake: false, handbrake: false, nitro: false, horn: false });
+export interface Fingers { steer: number; gas: boolean; brake: boolean; handbrake: boolean; nitro: boolean; horn: boolean; /** On foot: which way the round pad is pushed, -1 to 1 each. */ stick: { x: number; y: number } }
+export const released = (): Fingers => ({ steer: 0, gas: false, brake: false, handbrake: false, nitro: false, horn: false, stick: { x: 0, y: 0 } });
 
 /** How far off its middle the pad still means straight on, and where the wheel is fully over. Shares of the pad's half. */
 const STRAIGHT = 0.1, FULL = 0.8, LEAST = 0.3;

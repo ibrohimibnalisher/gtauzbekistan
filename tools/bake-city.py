@@ -312,6 +312,12 @@ src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../src/plac
 lots = [dict(id=i, kind=k, x=float(x), z=float(z), heading=float(h)) for i, k, x, z, h in re.findall(r"\{ id: '([^']+)', kind: '(\w+)', x: ([-\d.]+), z: ([-\d.]+), heading: ([-\d.]+) \}", src)]
 assert len(lots) == 16
 GAPS = {'station': 1500, 'workshop': 2300, 'showroom': 3600}
+# The square of Amir Temur has a low fence of its own, open wherever a path leads in.
+square = max((g for r in lu if r['g'].geom_type in ('Polygon', 'MultiPolygon') and r['class'] == 'park' and r['g'].contains(Point(0, 0)) for g in polys(r['g'])), key=lambda g: g.area, default=None)
+if square is not None:
+    paths = shapely.union_all([s['g'].buffer(3) for s in seg if s['g'].intersects(square.boundary)]); rail = square.buffer(-.6).exterior.simplify(.4).difference(paths)
+    for g in getattr(rail, 'geoms', [rail]):
+        if g.length > 4: fences.append([*g.coords[0], flat(g.coords) + [3]])
 hard = STRtree([f for f in [LineString(np.array(f[2][:-1]).reshape(-1, 2)/10) for f in fences]])
 cand = [j for j, e in enumerate(edges) if e['c'] in ('primary', 'secondary', 'tertiary') and not e['lk'] and e['g'].length > 60]
 random.shuffle(cand)
