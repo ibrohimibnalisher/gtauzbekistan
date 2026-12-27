@@ -106,7 +106,15 @@ export class Game implements Host {
     this.bind(); this.frame(0); await step(1);
   }
   /** Draws the drive once behind the loading screen, so that the graphics chip prepares its materials there and not in the first seconds on the road. */
-  warm() { this.mode = 'drive'; this.camera.clearViewOffset(); this.rehearse(); this.frame(0); this.mode = 'menu'; this.frame(0); }
+  warm() { this.mode = 'drive'; this.camera.clearViewOffset(); this.rehearse(); this.frame(0); this.all(); this.mode = 'menu'; this.frame(0); }
+  /** Draws once also what stands behind the camera or is not near yet, or the first turn of the wheel would stop the picture. */
+  private all() {
+    const back: (() => void)[] = []; this.town.group.traverse((o) => {
+      const { visible, frustumCulled } = o; if (visible && !frustumCulled) return; const many = o instanceof THREE.InstancedMesh ? o : null, count = many?.count ?? 0; if (many && !count) { if (!many.instanceMatrix.count) return; many.count = 1; }
+      o.visible = true; o.frustumCulled = false; back.push(() => { o.visible = visible; o.frustumCulled = frustumCulled; if (many) many.count = count; });
+    });
+    this.composer.render(); for (const f of back) f();
+  }
   private rehearsal: OwnedCar['marks'] | null = null;
   /** Dents the car once, unseen, and mends it again: the first crash would otherwise stop the picture for half a second. */
   private rehearse() { const d = this.model.damage; if (d.ready) return; this.rehearsal = { front: 0.4, rear: 0.4, left: 0.3, right: 0.3 }; this.frame(0); this.rehearsal = null; d.forget(); this.frame(0); }

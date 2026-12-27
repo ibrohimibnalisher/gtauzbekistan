@@ -1,7 +1,7 @@
 import type { Detail } from './world/data';
 
 /** Kinds of fence that the map does not know: a hedge, brick pillars with forged iron between them, tall black railings, and the boards around a building site. Numbers as in `Detail.fences`. */
-export const Rail = { Hedge: 2, Forged: 5, Spears: 6, Boards: 7 } as const;
+export const Rail = { Hedge: 2, Forged: 5, Spears: 6, Boards: 7, /** Brown boards on a foot of pale stone. */ Timber: 8 } as const;
 /** Fences and walls looked at in street panoramas, end to end, in metres. Gaps are where a drive leads in. */
 export const YARDS: readonly { kind: number; line: [number, number][] }[] = [
   // Sayilgoh 10, along the street and along the drive of the restaurant beside it
@@ -12,6 +12,10 @@ export const YARDS: readonly { kind: number; line: [number, number][] }[] = [
   { kind: Rail.Hedge, line: [[-214.3, 65.2], [-247.2, 53.4]] },
   // Mustaqillik 5A, which is being rebuilt
   { kind: Rail.Boards, line: [[123.4, -123], [120.5, -119.4], [136.6, -107.6], [153, -112.7], [162.8, -118.9], [174.4, -131.8], [162.6, -151.2], [134.3, -134.6]] },
+  // The pool between it and the school, behind a brown fence on a stone foot
+  { kind: Rail.Timber, line: [[74, -240], [57, -200], [107, -168], [139, -213], [74, -240]] },
+  // Between the palace of trade unions and the shop on Buxoro street
+  { kind: Rail.Spears, line: [[-150, 278], [-181, 268.5]] },
 ];
 /** No low fence stands along the pavement before the palace. */
 const bare = (x: number, z: number) => { const east = x + 26.3 + 0.18 * (z - 259.8); return z > 262 && z < 398 && east > 0 && east < 14; };

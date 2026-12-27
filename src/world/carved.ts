@@ -15,14 +15,16 @@ export interface Front {
   /** Flat pillars between the bays; `cut` ones are built of blocks with grooves. */
   pier?: { every: number; w: number; cut?: boolean; col?: number; /** Height at which they begin, where not at the foot. */ from?: number };
 }
+/** A roof of sheet metal: its colour, how far it rises in the end, how steep it is, and the solar panels on it. */
+export interface Metal { col: number; rise?: number; pitch?: number; /** Where it begins, if below the top of the highest wall. */ from?: number; solar?: boolean; /** White skylights in a row. */ lights?: boolean }
 /** Everything one carved building is made of, by material. */
 export class Carving {
   readonly wall = new Soup(); readonly plain = new Soup(); readonly pane = new Soup(); readonly bright = new Soup(); private windows = 0;
   /** Goes round an outline in decimetres; `pick` tells which front each wall has. */
-  round(ring: number[], pick: (length: number, i: number) => Front) {
+  round(ring: number[], pick: (length: number, i: number) => Front, roof?: Metal) {
     const n = ring.length / 2; let top = 0;
     for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = [ring[2 * i] / 10, ring[2 * i + 1] / 10], b = [ring[2 * j] / 10, ring[2 * j + 1] / 10], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.05) continue; const f = pick(l, i); top = Math.max(top, f.height); new Side(this, a, b, l).build(f); }
-    capRing(this.plain, [ring], top - 0.7, lin(0x8d8a80));
+    if (roof) slopes(this.plain, ring, roof.from ?? top - 0.05, roof); else capRing(this.plain, [ring], top - 0.7, lin(0x8d8a80));
   }
   side(a: number[], b: number[]) { return new Side(this, a, b, Math.hypot(b[0] - a[0], b[1] - a[1])); }
   /** A block with fronts of its own that stands `out` of a wall and reaches `back` behind it. */
@@ -118,4 +120,42 @@ export class Side {
     const s = this.c.plain, n = 14, at = (i: number): [number, number] => { const t = (i / n) * 2 - 1; return [u0 + ((u1 - u0) * i) / n, y + rise * Math.sqrt(1 - t * t * 0.86) - rise * Math.sqrt(0.14)]; };
     for (let i = 0; i < n; i++) { const [a, ya] = at(i), [b, yb] = at(i + 1); s.quad(this.at(a, y, d1), this.at(a, ya, d1), this.at(b, yb, d1), this.at(b, y, d1), this.out, col); s.quad(this.at(a, ya + 0.22, d1 + 0.25), this.at(a, ya + 0.22, d0), this.at(b, yb + 0.22, d0), this.at(b, yb + 0.22, d1 + 0.25), [0, 1, 0], edge); s.quad(this.at(a, ya - 0.1, d1 + 0.25), this.at(a, ya + 0.22, d1 + 0.25), this.at(b, yb + 0.22, d1 + 0.25), this.at(b, yb - 0.1, d1 + 0.25), this.out, edge); }
   }
+}
+
+type Spot = [number, number];
+const PANEL = 0x26344c, GLOSS = 0xe6edf0;
+/**
+ * A pitched roof over any outline (decimetres). The outline shrinks inwards at an even pace: an edge that runs out makes
+ * a hip, a corner that meets the far wall makes a valley and leaves two smaller outlines. Above `rise` the roof is flat.
+ */
+export function slopes(s: Soup, ring: number[], y: number, { col, rise = 4.5, pitch = 0.36, solar, lights }: Metal) {
+  const tone = lin(col), flat = tone.map((v) => v * 0.92), whole: Spot[] = []; for (let i = 0; i < ring.length; i += 2) whole.push([ring[i] / 10, ring[i + 1] / 10]);
+  const far = (a: Spot, b: Spot) => Math.hypot(b[0] - a[0], b[1] - a[1]), area = (p: Spot[]) => p.reduce((t, a, i) => { const b = p[(i + 1) % p.length]; return t + a[0] * b[1] - b[0] * a[1]; }, 0) / 2, turn = Math.sign(area(whole)) || 1;
+  /** Drops corners that no longer turn, and spikes. */
+  const tidy = (p: Spot[]) => { for (let again = true; again && p.length > 2;) { again = false; for (let i = 0; i < p.length; i++) { const a = p[(i + p.length - 1) % p.length], b = p[i], c = p[(i + 1) % p.length], l = far(a, b), m = far(b, c); if (l < 0.02 || m < 0.02 || Math.abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) < 0.004 * l * m) { p.splice(i, 1); again = true; break; } } } return p; };
+  const step = (p: Spot[], h: number, depth: number) => {
+    p = tidy(p); const n = p.length; if (n < 3 || area(p) * turn < 0.05) return; const left = (rise - h) / pitch;
+    const cap = () => capRing(s, [p.flat()], y + h, flat, 1); if (left < 0.02 || depth > 80) return cap();
+    const dir = p.map((a, i): Spot => { const b = p[(i + 1) % n], l = far(a, b); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }), into = dir.map(([x, z]): Spot => [-z * turn, x * turn]);
+    const go = p.map((_, i): Spot => { const a = into[(i + n - 1) % n], b = into[i], k = 1 + a[0] * b[0] + a[1] * b[1]; return [(a[0] + b[0]) / k, (a[1] + b[1]) / k]; }); if (go.some(([x, z]) => Math.hypot(x, z) > 60)) return cap();
+    const at = (i: number, t: number): Spot => [p[i][0] + go[i][0] * t, p[i][1] + go[i][1] * t]; let t = left, split: [number, number] | null = null;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, k = (go[i][0] - go[j][0]) * dir[i][0] + (go[i][1] - go[j][1]) * dir[i][1]; if (k > 1e-6) { const q = far(p[i], p[j]) / k; if (q < t) { t = q; split = null; } }
+      const b = dir[(i + n - 1) % n], c = dir[i]; if ((b[0] * c[1] - b[1] * c[0]) * turn > -1e-6) continue;
+      for (let e = 0; e < n; e++) { if (e === i || (e + 1) % n === i) continue; const d = (p[i][0] - p[e][0]) * into[e][0] + (p[i][1] - p[e][1]) * into[e][1], w = 1 - go[i][0] * into[e][0] - go[i][1] * into[e][1]; if (d <= 0 || w <= 1e-6) continue; const q = d / w; if (q >= t - 1e-9) continue; const o = at(i, q), a = at(e, q), z = at((e + 1) % n, q), u = (o[0] - a[0]) * dir[e][0] + (o[1] - a[1]) * dir[e][1]; if (u > 1e-6 && u < (z[0] - a[0]) * dir[e][0] + (z[1] - a[1]) * dir[e][1] - 1e-6) { t = q; split = [i, e]; } }
+    }
+    const k = Math.hypot(1, pitch), next = p.map((_, i) => at(i, t));
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, [a, b, c, d] = [p[i], next[i], next[j], p[j]], up = [(-into[i][0] * pitch) / k, 1 / k, (-into[i][1] * pitch) / k], l = far(a, d), P = (v: Spot, q: number) => [v[0], y + h + q, v[1]], Y = t * pitch;
+      if (turn > 0) s.quad(P(a, 0), P(b, Y), P(c, Y), P(d, 0), up, tone); else s.quad(P(d, 0), P(c, Y), P(b, Y), P(a, 0), up, tone);
+      if (h > 0.01 || l < 14 || t < 3.4 || !(solar || lights)) continue;
+      // Tables of panels lie on the sunny side; on the other, skylights.
+      const sun = into[i][1] < 0.35, shine = lin(sun ? PANEL : GLOSS), w = sun ? 4.4 : 2.2, gap = sun ? 0.5 : 3.6; if (sun ? !solar : !lights) continue;
+      const on = (u: number, v: number) => [a[0] + dir[i][0] * u + into[i][0] * v, y + v * pitch + (sun ? 0.14 : 0.3), a[1] + dir[i][1] * u + into[i][1] * v], v0 = t * 0.22, v1 = Math.min(t * 0.86, v0 + 5);
+      for (let u = v1 + 0.6; u + w < l - v1 - 0.6; u += w + gap) { const [A, B, C, D] = [on(u, v0), on(u, v1), on(u + w, v1), on(u + w, v0)]; if (turn > 0) s.quad(A, B, C, D, up, shine); else s.quad(D, C, B, A, up, shine); }
+    }
+    if (!split) return step(next, h + t * pitch, depth + 1); const [i, e] = split, one: Spot[] = [], two: Spot[] = [];
+    for (let q = i; ; q = (q + 1) % n) { one.push(next[q]); if (q === e) break; } for (let q = (e + 1) % n; ; q = (q + 1) % n) { two.push(next[q]); if (q === i) break; } step(one, h + t * pitch, depth + 1); step(two, h + t * pitch, depth + 1);
+  };
+  step(whole, 0, 0);
 }
