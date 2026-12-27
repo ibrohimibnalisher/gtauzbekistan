@@ -8,7 +8,8 @@ Afterwards tools/cars/pack-ready.mjs thins them out and writes public/cars/.
 import io,json,os,re,struct,sys
 import numpy as np
 from PIL import Image
-HERE=os.path.dirname(os.path.abspath(__file__))
+HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
+import cabin as cabins
 CT={5120:np.int8,5121:np.uint8,5122:np.int16,5123:np.uint16,5125:np.uint32,5126:np.float32}; NC={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4}
 def load(path):
     b=open(path,'rb').read(); l=struct.unpack('<I',b[12:16])[0]; j=json.loads(b[20:20+l]); b=b[20+l+8:]
@@ -70,7 +71,7 @@ GLASS=re.compile(r'glass|vitre|window|windshield|windscreen|fenster|kaca|vetri|v
 OFF=re.compile(r'logo|emblem|badge|plate|nomer|licen[cs]e|shadow|zemin|ground|floor_plane|edge_color|cutter',re.I)
 HEAD=re.compile(r'head.?li?gh?t|head.?lamp|front.?li?gh?t|front.?lamp|\bfar\b|phare|reflector|bulb|led_|headl|focus',re.I)
 DARKNAME=re.compile(r'plastic|black|rubber|tire|tyre|chrome?|interior|inside|salon|under|bottom|chassis|seat|leather|metal\b|grill|engine|wheel|rim|carpet|floor',re.I)
-def run(id,c,src,dst):
+def run(id,c,src,dst,gives=False):
     j,o,picture=load(f"{src}/{c['file']}.glb"); mats=j.get('materials',[])+[{}]; drop=re.compile(c['drop'],re.I) if 'drop' in c else None; kind=c.get('kind','car')
     keep=[]
     for q in o:
@@ -110,6 +111,7 @@ def run(id,c,src,dst):
     ax=[float(np.mean(a)) for a in axles]; say=[f"{id} {c['name']}: {len(P)} tris, {twins} twins, axles {np.round(ax,2)} hubs {len(hubs)}"]
     if len(ax)<2: print(say[0],'NO WHEELS',[ (np.round(mid[i],2).tolist(),np.round(d[i],2).tolist()) for i in np.argsort(-D)[:0]]); return
     zc=float(np.mean([np.mean([h[2] for h in hubs if (h[2]>0)==s]) for s in(True,False)])) if any(h[2]>0 for h in hubs) and any(h[2]<0 for h in hubs) else 0.
+    pair=[h[2] for h in hubs if abs(h[0]-ax[0])<.3]; zc=float(np.mean(pair)) if len(pair)==2 and pair[0]*pair[1]<0 else zc # the back wheels are often double and found one half at a time
     R=float(np.median([h[3] for h in hubs])); ground=float(np.median([h[1]-h[3] for h in hubs])); front,rear=ax[0],ax[1] if kind=='car' else float(np.mean(ax[1:])); 
     if c.get('rear'): front,rear=c['rear']
     o0=np.array([(front+rear)/2,ground,zc]); P=P-o0; lo-=o0; hi-=o0; mid-=o0
@@ -154,6 +156,22 @@ def run(id,c,src,dst):
             out[q]=np.median(s,0)
         return out
     face=sample(np.arange(len(P)))*col*C.mean(1)
+    def like_windows(where):
+        # the look, material and colour, that covers most of each side of the glasshouse at the height of the eyes
+        x,y,z=P.mean(1).T; n=np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]); n=abs(n/(np.linalg.norm(n,axis=1,keepdims=True)+1e-12)); shell=outside&body&~glass&(part!='chrome'); near=kind in('car','van'); low,high=(.72,.88) if near else (.55,.75); h=min(H,2.0 if kind=='van' else 9) if near else min(H,3.1); level=shell&(y>low*h)&(y<high*h); got=np.zeros(len(P),bool); cab=nose-(3.2 if near else 2.6)
+        if not isinstance(where[0],str): # the colours themselves
+            for v in where: got|=body&(part!='chrome')&(abs(face-v).max(1)<.06)
+            return got&(x>cab-1.5)
+        for side,t in(('front',level&(abs(z)<.28*W)&(n[:,0]>.2)&(x>cab)&(x<nose)),('left',level&(n[:,2]>.55)&(z<-.2*W)&(x>cab-1)),('right',level&(n[:,2]>.55)&(z>.2*W)&(x>cab-1)),('back',level&near&(abs(z)<.28*W)&(n[:,0]>.2)&(x<cab))):
+            if side not in where or not t.any(): continue
+            if side=='front': t&=x<x[t].max()+.1
+            m=np.bincount(mi[t],A[t]).argmax(); q=t&(mi==m); f=face[q]; near_=np.array([A[q][abs(f-v).max(1)<.05].sum() for v in f[np.argsort(-A[q])[:40]]]); v=f[np.argsort(-A[q])[:40]][near_.argmax()]
+            say.append(f'{side}: {names[m]} {np.round(v,2)}'); got|=(mi==m)&(abs(face-v).max(1)<.05+.12*v.max()+.1*(tex>=0)*(side=='front')*('front' in where and len(where)==1))&(x>(cab-9 if side!='front' else cab-.5))
+        return got
+    if 'windows' in c: # painted black instead of left open
+        tinted=isinstance(c['windows'],list) and not isinstance(c['windows'][0],str)
+        w=face.max(1); lb=comps(P,.0006); dark=(w<c['windows'] if isinstance(c['windows'],float) else like_windows(c['windows']))&(outside|tinted)&body&(y>(.62 if kind in('car','van') else .52 if tinted else .4)*H)&(y<H-.05)&(x<nose-(.2*L if kind=='car' else .3 if kind=='van' else .04))&(x>tail+.05*L)&(abs(np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0])[:,1])<1.96*A); piece=np.unique(lb*1000+mi,return_inverse=True)[1]; big_=np.bincount(piece,A*dark)[piece]>.04; dark&=big_
+        part[dark]='glass'; glass|=dark; tex[dark]=-1; col[dark]=.02; say.append(f'windows {dark.sum()} {A[dark].sum():.1f} m2')
     # the paint: the plain material with the most to show
     if 'paint' in c: paint=[i for i,n in enumerate(names) if n in c['paint']]
     else:
@@ -183,6 +201,7 @@ def run(id,c,src,dst):
     n=np.bincount(l,minlength=len(lo)); st&=n>150; steer=mid[np.flatnonzero(st)[np.argmax(n[st])]] if st.any() else None
     if kind=='car': eye=[(steer[0]-.52) if steer is not None else base-(1.12 if H<1.7 else .85),H-.29 if H<1.62 else min(H-.38,1.5),float(steer[2]) if steer is not None else -.215*W]
     else: eye=[(steer[0]-.5) if steer is not None else base-.95,(steer[1]+.45) if steer is not None else .72*min(H,3.4),float(steer[2]) if steer is not None else -.26*W]
+    if 'cabin' in c and kind!='car' and kind!='van': far=-.33*min(W,2.5); eye=[nose-1.15,min(1.95,H*.66),far] if kind=='bus' else [nose-1.35,min(2.5,H*.7),far] if c.get('cab') else [eye[0],eye[1],far]; base=nose-.2 if kind=='bus' or c.get('cab') else base
     eye=c.get('eye',eye); fromseat=seen_from(np.array(eye),D0,T0,~glass[T0],len(P)); inside=(G[:,0]<base+.2)&(abs(z)<W2*.8)&(y>.3)&(y<eye[1]-.1)&~outside&body; room=A[inside&(G[:,0]>eye[0]-1)&(G[:,0]<eye[0]+1)&(clear|fromseat)].sum(); cab=~outside&(clear|fromseat)&body&(part!='paint')
     say.append(f'eye {np.round(eye,2)} base {base:.2f} steer {None if steer is None else np.round(steer,2)} room {room:.1f} m2 paint {[names[m] for m in paint]}')
     turning=None
@@ -193,6 +212,9 @@ def run(id,c,src,dst):
     part[cab&np.isin(part,['skin','gloss','chrome'])&(tex<0)]='cabin'
     show=(outside|clear|fromseat|~body)&mask; out=f'{dst}/{id}'; os.makedirs(out,exist_ok=True)
     for f in os.listdir(out): os.remove(f'{out}/{f}')
+    if gives: cabins.take(f'{dst}/../cabins/{id}',P,N,U,C,G,col,tex,part,pics,face,glass,body,outside,wheel,outside|clear|fromseat,eye,base,H,W,kind,hub if turning is not None else np.array([eye[0]+.5,eye[1]-.35,eye[2]]),frame if turning is not None else np.array([[0,0,1.],[.53,.848,0],[-.848,.53,0]]),np.unique(l*1000+mi,return_inverse=True)[1],c.get('grey',False),D0,T0)
+    lent=None
+    if 'cabin' in c: turning=None; part[part=='steer']='cabin'; *lent,away=cabins.lend(f"{dst}/../cabins/{c['cabin']}",out,P,N,G,part,outside,body,eye,base,H,W,kind,D0,T0,c); show&=~away
     def soup(t,cc): return np.concatenate([P[t]-at,N[t],U[t],np.repeat(cc[t][:,None],3,1)*(C[t] if cc is col else 1)],2).astype('<f4')
     at=np.zeros(3); used=set()
     if turning is not None:
@@ -243,11 +265,11 @@ def run(id,c,src,dst):
     py=c.get('plates',[.4,.72] if kind=='car' else [.6,.75]); head=c.get('lamps',[.44*min(H,1.75) if kind=='car' else .85,.36*W])
     def lamp_x(y0,z0,s): t=solid&(abs(abs(G[:,2])-z0)<.12)&(abs(G[:,1]-y0)<.12); return float((P[t][...,0].max() if s>0 else P[t][...,0].min()) if t.any() else (nose if s>0 else tail))
     meta=dict(name=c['name'],length=round(float(nose-tail),3),width=round(wide,3),height=round(float(np.percentile(P[solid][...,1],99.9)),3),nose=round(float(nose),3),wheelbase=round(front-rear,3),radius=round(R,3),track=round(float(np.mean([abs(h[4]+h[5]) for h in hubs])),3),axles=[round(a,3) for a in ax],
-        eye=[round(float(e),3) for e in eye],base=round(base,3),room=round(float(room),2),steer=None if steer is None else [round(float(e),3) for e in steer],plates=[[round(face_x(py[0],1)+.012,3),py[0]],[round(face_x(py[1],-1)-.012,3),py[1]]],
-        glow=None if (part=='head').any() else [round(lamp_x(*head,1)+.01,3),head[0],head[1]],glowback=None if (part=='brake').any() else [round(lamp_x(head[0]*1.25,.38*W,-1)-.01,3),head[0]*1.25,.38*W],steering=None if turning is None else dict(at=hub.round(4).tolist(),axes=frame.round(5).tolist()),paint=bool(pm.any()),hue=srgb(np.array(hue)).round(3).tolist())
+        eye=lent[0] if lent else [round(float(e),3) for e in eye],base=round(base,3),room=round(float(room),2),steer=None if steer is None else [round(float(e),3) for e in steer],plates=[[round(face_x(py[0],1)+.012,3),py[0]],[round(face_x(py[1],-1)-.012,3),py[1]]],
+        glow=None if (part=='head').any() else [round(lamp_x(*head,1)+.01,3),head[0],head[1]],glowback=None if (part=='brake').any() else [round(lamp_x(head[0]*1.25,.38*W,-1)-.01,3),head[0]*1.25,.38*W],steering=lent[1] if lent else None if turning is None else dict(at=hub.round(4).tolist(),axes=frame.round(5).tolist()),paint=bool(pm.any()),hue=srgb(np.array(hue)).round(3).tolist())
     json.dump(meta,open(f'{out}/meta.json','w')); print('\n   '.join(say),'\n   L W H',meta['length'],meta['width'],meta['height'],'wb',meta['wheelbase'],'R',meta['radius'],'parts',{p:int((show&body&(part==p)).sum()) for p in np.unique(part[show&body])},'light',int(lite.sum()),'pics',len(used),flush=True)
 if __name__=='__main__':
     src,dst,*ids=sys.argv[1:]; cars=json.load(open(f'{HERE}/list.json'))
     for id in ids or cars:
-        try: run(id,cars[id],src,dst)
+        try: run(id,cars[id],src,dst,any(o.get('cabin')==id for o in cars.values()))
         except Exception as e: import traceback; print(id,'FAILED',repr(e)); traceback.print_exc()
