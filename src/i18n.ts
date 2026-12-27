@@ -8,11 +8,12 @@ import { PATROL_TEXTS } from './texts/patrol';
 import { REPAIR_TEXTS } from './texts/repair';
 import { SHOWROOM_TEXTS } from './texts/showroom';
 import { TAXI_TEXTS } from './texts/taxi';
+import { TOUCH_TEXTS } from './texts/touch';
 
 export type Lang = 'uz' | 'ru' | 'en';
 /** Texts of the shell. Each feature keeps its own in src/texts/ and joins here. */
 export const T = {
-  ...CAREER_TEXTS, ...CREDIT_TEXTS, ...FINE_TEXTS, ...FUEL_TEXTS, ...INCOME_TEXTS, ...PAINT_TEXTS, ...PATROL_TEXTS, ...REPAIR_TEXTS, ...SHOWROOM_TEXTS, ...TAXI_TEXTS,
+  ...CAREER_TEXTS, ...CREDIT_TEXTS, ...FINE_TEXTS, ...FUEL_TEXTS, ...INCOME_TEXTS, ...PAINT_TEXTS, ...PATROL_TEXTS, ...REPAIR_TEXTS, ...SHOWROOM_TEXTS, ...TAXI_TEXTS, ...TOUCH_TEXTS,
   tagline: ['Toshkent markazida haydang yoki taksida ishlang', 'Катайтесь по центру Ташкента или работайте в такси', 'Drive around central Tashkent or work as a taxi'],
   start: ['Haydash', 'Поехали', 'Drive'], resume: ['Davom etish', 'Продолжить', 'Resume'], menu: ['Bosh menyu', 'Главное меню', 'Main menu'], pause: ['Pauza', 'Пауза', 'Paused'],
   car: ['Mashina', 'Машина', 'Car'], color: ['Rang', 'Цвет', 'Paint'], from: ['Qayerdan', 'Откуда', 'Start at'], time: ['Vaqt', 'Время', 'Time of day'], traffic: ['Tirbandlik', 'Движение', 'Traffic'],
@@ -22,7 +23,6 @@ export const T = {
   power: ['Quvvat', 'Мощность', 'Power'], accel: ['0–100 km/soat', '0–100 км/ч', '0–100 km/h'], top: ['Eng yuqori tezlik', 'Макс. скорость', 'Top speed'], hp: ['o.k.', 'л.с.', 'hp'], sec: ['s', 'с', 's'], kmh: ['km/soat', 'км/ч', 'km/h'],
   map: ['Xarita', 'Карта', 'Map'], where: ['Qayerga boramiz?', 'Куда едем?', 'Where to?'], search: ['Joy yoki koʻcha nomi', 'Место или улица', 'Place or street'], setRoute: ['Yoʻl koʻrsat', 'Проложить путь', 'Set route'], clearRoute: ['Yoʻlni oʻchir', 'Убрать путь', 'Clear route'], goHere: ['Shu yerdan boshla', 'Начать отсюда', 'Start from here'], pick: ['Xaritadan nuqta tanlang yoki roʻyxatdan joy toping.', 'Выберите точку на карте или место из списка.', 'Pick a point on the map or a place from the list.'], point: ['Tanlangan nuqta', 'Выбранная точка', 'Selected point'], noRoute: ['Bu nuqtaga yoʻl topilmadi. Koʻchaga yaqinroq joy tanlang.', 'Путь не найден. Выберите точку ближе к дороге.', 'No way there. Pick a point closer to a street.'], nothing: ['Hech narsa topilmadi', 'Ничего не найдено', 'Nothing found'],
   left: ['chapga', 'налево', 'left'], right: ['oʻngga', 'направо', 'right'], straight: ['toʻgʻriga', 'прямо', 'straight on'], uturn: ['ortga qayting', 'развернитесь', 'turn round'], arrived: ['Yetib keldingiz', 'Вы приехали', 'You have arrived'], rerouted: ['Yoʻl qayta hisoblandi', 'Путь перестроен', 'Route updated'],
-  phone: ['Telefon uchun boshqaruv keyinroq qoʻshiladi. Hozircha kompyuterda klaviatura bilan oʻynang.', 'Управление для телефона появится позже. Пока играйте на компьютере с клавиатурой.', 'Touch controls come later. For now, play on a computer with a keyboard.'],
   toGo: ['Manzilgacha', 'До места', 'To go'],
   back: ['Yoʻlga qaytdingiz', 'Вы снова на дороге', 'Back on the road'], cruise: ['Kruiz', 'Круиз', 'Cruise'], loading: ['Shahar qurilmoqda', 'Строим город', 'Building the city'], keys: ['Tugmalar', 'Управление', 'Controls'], failed: ['Oʻyin ochilmadi. Brauzerda 3D (WebGL 2) yoqilganini tekshiring va sahifani yangilang.', 'Игра не запустилась. Проверьте, включён ли в браузере 3D (WebGL 2), и обновите страницу.', 'The game could not start. Check that 3D (WebGL 2) is on in your browser and reload.'],
   kDrive: ['Haydash', 'Езда', 'Drive'], kHand: ['Qoʻl tormozi', 'Ручник', 'Handbrake'], kNitro: ['Nitro', 'Нитро', 'Nitro'], kCam: ['Kamera', 'Камера', 'Camera'], kCabin: ['Kabina', 'Салон', 'Cabin'], kBack: ['Orqaga qarash', 'Взгляд назад', 'Look back'], kSignals: ['Burilish chiroqlari', 'Поворотники', 'Indicators'], kHazard: ['Avariya chirogʻi', 'Аварийка', 'Hazards'], kLights: ['Faralar', 'Фары', 'Lights'], kHigh: ['Uzoq fara', 'Дальний свет', 'High beam'], kHorn: ['Signal', 'Гудок', 'Horn'], kReset: ['Yoʻlga qaytish', 'Вернуться на дорогу', 'Back to the road'], kCruise: ['Kruiz', 'Круиз', 'Cruise'], kPause: ['Pauza', 'Пауза', 'Pause'],

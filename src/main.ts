@@ -17,9 +17,15 @@ const settings = load(); setLang(settings.lang);
 const storage = { getItem: (k: string) => localStorage.getItem(k), setItem: (k: string, v: string) => localStorage.setItem(k, v) };
 const ui = new UI(), paint = () => new Promise<void>((r) => setTimeout(r, 16));
 (async () => {
-  ui.progress(0.05); const inline = document.getElementById('map-data')?.textContent; let raw: RawMap; // the one-file build carries the map inside the page
-  if (inline) raw = JSON.parse(inline); else { const r = await fetch('tashkent-center.json'); if (!r.ok) throw new Error(`map: ${r.status}`); raw = await r.json(); } 
-  let bodies = document.getElementById('car-data')?.textContent; if (!bodies) { const r = await fetch('cars.json'); if (!r.ok) throw new Error(`cars: ${r.status}`); bodies = await r.text(); } readBakedCars(JSON.parse(bodies)); ui.progress(0.25); await paint();
+  // Nine megabytes take a while on a phone: the bar follows what has come in.
+  const got = [0, 0], fetchText = async (file: string, i: number, bytes: number) => {
+    const r = await fetch(file); if (!r.ok || !r.body) throw new Error(`${file}: ${r.status}`); const parts: string[] = [], from = r.body.getReader(), text = new TextDecoder(); let n = 0;
+    for (;;) { const { done, value } = await from.read(); if (done) break; parts.push(text.decode(value, { stream: true })); got[i] = Math.min(1, (n += value.length) / bytes); ui.progress(0.02 + 0.115 * (got[0] + got[1])); }
+    return parts.join('') + text.decode();
+  };
+  const inline = document.getElementById('map-data')?.textContent, cars = document.getElementById('car-data')?.textContent; // the one-file build carries both inside the page
+  const [city, bodies] = await Promise.all([inline || fetchText('tashkent-center.json', 0, 5.3e6), cars || fetchText('cars.json', 1, 4.1e6)]);
+  const raw: RawMap = JSON.parse(city); readBakedCars(JSON.parse(bodies)); ui.progress(0.25); await paint();
   const map = new CityMap(raw); ui.progress(0.35); await paint(); await document.fonts?.ready;
   const { career, status } = loadCareer(storage, placeCheckpoints(map)), autosave = new Autosave(storage, career, (works) => ui.notices.push(works ? { title: t('saveWorks'), tone: 'good' } : { title: t('saveFails'), text: t('saveFailsMore'), tone: 'bad', seconds: 10 }));
   const game = new Game(map, document.getElementById('view') as HTMLCanvasElement, ui, settings, () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* fine without it */ } }, career, autosave);

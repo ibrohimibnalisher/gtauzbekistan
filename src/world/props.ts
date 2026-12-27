@@ -47,10 +47,11 @@ export class Trees {
 
 export class Props {
   readonly group = new THREE.Group(); private heads: { g: number; p: number; i: number }[] = []; private bulbs: THREE.InstancedMesh; private last = '';
-  private glow: THREE.Points; private headMat: THREE.MeshStandardMaterial; private jets: THREE.InstancedMesh;
-  constructor(map: CityMap) {
+  private glow: THREE.Points; private headMat: THREE.MeshStandardMaterial; private jets: THREE.InstancedMesh; private still: { mesh: THREE.InstancedMesh; all: Float32Array }[] = []; private seen = new THREE.Vector3(1e9, 0, 0);
+  constructor(map: CityMap, fine = true) {
     const raw = map.raw, metal = lit(new Std({ color: 0x4b5256, roughness: 0.5, metalness: 0.6 }), { reach: 14 }), m = new THREE.Matrix4(), rot = new THREE.Matrix4(), dummy = new THREE.Object3D();
-    const inst = (g: THREE.BufferGeometry, mat: THREE.Material, at: [number, number, number][], shadow = true) => { const o = new THREE.InstancedMesh(g, mat, at.length); at.forEach(([x, z, a], i) => { m.makeTranslation(x, 0.1, z).multiply(rot.makeRotationY(-a)); o.setMatrixAt(i, m); }); o.castShadow = shadow; o.receiveShadow = true; o.frustumCulled = false; this.group.add(o); return o; };
+    const keep = (mesh: THREE.InstancedMesh) => this.still.push({ mesh, all: Float32Array.from(mesh.instanceMatrix.array) });
+    const inst = (g: THREE.BufferGeometry, mat: THREE.Material, at: [number, number, number][], shadow = true) => { const o = new THREE.InstancedMesh(g, mat, at.length); at.forEach(([x, z, a], i) => { m.makeTranslation(x, 0.1, z).multiply(rot.makeRotationY(-a)); o.setMatrixAt(i, m); }); o.castShadow = shadow; o.receiveShadow = true; o.frustumCulled = false; this.group.add(o); keep(o); return o; };
     this.headMat = new Std({ color: 0xd9d6cc, emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.4 });
     const tall: [number, number, number][] = [], low: [number, number, number][] = [], gp: number[] = [];
     for (let i = 0; i < raw.lamps.length; i += 4) { const x = raw.lamps[i] / 10, z = raw.lamps[i + 1] / 10, a = (raw.lamps[i + 2] * Math.PI) / 180, big = raw.lamps[i + 3]; (big ? tall : low).push([x, z, a]); const o = big ? 2.4 : 1.2; gp.push(x + Math.cos(a) * o, big ? 9.15 : 6.1, z + Math.sin(a) * o); }
@@ -69,7 +70,7 @@ export class Props {
     inst(new THREE.CylinderGeometry(0.075, 0.1, 3.7, 8).translate(0, 1.85, 0), metal, post);
     const arms = new THREE.InstancedMesh(mergeGeometries([bare(new THREE.CylinderGeometry(0.09, 0.12, 6.2, 8).translate(0, 3.1, 0)), bare(new THREE.CylinderGeometry(0.06, 0.06, 1, 6).rotateX(Math.PI / 2).translate(0, 6.15, -0.5))])!, metal, arm.length); arm.forEach(([x, z, h, l], i) => { dummy.position.set(x, 0.1, z); dummy.rotation.set(0, -h, 0); dummy.scale.set(1, 1, l); dummy.updateMatrix(); arms.setMatrixAt(i, dummy.matrix); }); dummy.scale.set(1, 1, 1); arms.castShadow = true; arms.frustumCulled = false; this.group.add(arms);
     const cm = new THREE.InstancedMesh(box, new Std({ color: 0x15181a, roughness: 0.6 }), cases.length); cases.forEach((c, i) => cm.setMatrixAt(i, c)); cm.frustumCulled = false; this.group.add(cm);
-    this.bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.105, 12, 8).scale(0.4, 1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), bulbsAt.length); bulbsAt.forEach((c, i) => { this.bulbs.setMatrixAt(i, c); this.bulbs.setColorAt(i, new THREE.Color(0)); }); this.bulbs.frustumCulled = false; this.group.add(this.bulbs);
+    this.bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.105, fine ? 12 : 7, fine ? 8 : 4).scale(0.4, 1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), bulbsAt.length); bulbsAt.forEach((c, i) => { this.bulbs.setMatrixAt(i, c); this.bulbs.setColorAt(i, new THREE.Color(0)); }); this.bulbs.frustumCulled = false; this.group.add(this.bulbs);
 
     // Benches, bins, bus shelters.
     const F = raw.furniture, list = (k: string) => (F[k] ?? []).map(([x, z, h]) => [x / 10, z / 10, (h * Math.PI) / 180] as [number, number, number]), wood = lit(new Std({ color: 0x8a5d39, roughness: 0.8 }));
@@ -84,14 +85,23 @@ export class Props {
       for (let i = 0; i + 4 < f.length; i += 2) { const ax = f[i] / 10, az = f[i + 1] / 10, bx = f[i + 2] / 10, bz = f[i + 3] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.1) continue; const dx = (bx - ax) / l, dz = (bz - az) / l, nx = dz * w, nz = -dx * w;
         const slab = (u0: number, u1: number, y0: number, y1: number) => { const P = (u: number, s: number, y: number) => [ax + dx * u + nx * s, y, az + dz * u + nz * s]; for (const s of [1, -1]) fs.quad(P(u0, s, y0), P(u0, s, y1), P(u1, s, y1), P(u1, s, y0), [dz * s, 0, -dx * s], col); fs.quad(P(u0, 1, y1), P(u0, -1, y1), P(u1, -1, y1), P(u1, 1, y1), [0, 1, 0], col); };
         if (t) slab(0, l, 0, h); else { slab(0, l, 0.25, 0.31); slab(0, l, h - 0.15, h - 0.09); for (let u = 0; u < l; u += 0.4) { const X = (q: number, y: number) => [ax + dx * q, y, az + dz * q]; fs.quad(X(u, 0.1), X(u, h), X(u + 0.05, h), X(u + 0.05, 0.1), [dz, 0, -dx], col); } } } }
-    const fm = new THREE.Mesh(fs.geo(), lit(new Std({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }))); fm.castShadow = fm.receiveShadow = true; this.group.add(fm);
+    const fm = new THREE.Mesh(fs.geo(), lit(new Std({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }))); fm.castShadow = fine; fm.receiveShadow = true; this.group.add(fm);
 
     // Fountains.
     const fo = raw.fountains.filter((f) => f[2] > 8).map(([x, z, r]) => [x / 10, z / 10, Math.min(9, r / 10)]);
-    const rims = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.06, 8, 40).rotateX(Math.PI / 2), lit(new Std({ color: 0xcfc6b4, roughness: 0.6 })), fo.length); fo.forEach(([x, z, r], i) => { m.makeScale(r, 5, r).setPosition(x, 0.3, z); rims.setMatrixAt(i, m); }); rims.frustumCulled = false; this.group.add(rims);
+    const rims = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.06, 8, 40).rotateX(Math.PI / 2), lit(new Std({ color: 0xcfc6b4, roughness: 0.6 })), fo.length); fo.forEach(([x, z, r], i) => { m.makeScale(r, 5, r).setPosition(x, 0.3, z); rims.setMatrixAt(i, m); }); rims.frustumCulled = false; this.group.add(rims); keep(rims);
     const jet: THREE.Matrix4[] = []; for (const [x, z, r] of fo) { const n = r > 3 ? 9 : 4; for (let i = 0; i < n; i++) { const a = (i / (n - 1)) * 6.28, d = i ? r * 0.55 : 0; jet.push(new THREE.Matrix4().makeScale(0.5 + r * 0.05, (i ? 1.4 : 2.6) + r * 0.25, 0.5 + r * 0.05).setPosition(x + Math.cos(a) * d, 0.1, z + Math.sin(a) * d)); } }
-    const jm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: city.time, n: city.night }, vertexShader: 'varying vec2 u; void main(){ u=uv; vec3 p=position; float y=p.y; p.xz*=.16+.9*pow(1.-abs(2.*uv.y-1.),.0)*uv.y*uv.y; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.); }', fragmentShader: 'varying vec2 u; uniform float t,n; void main(){ float s=fract(sin(floor(u.x*26.)*91.7)*431.); float d=fract(u.y*(1.5+s)-t*(1.1+s)+s); float a=(.18+.5*step(.45,d)*s)*(1.-u.y*.75); gl_FragColor=vec4(mix(vec3(.86,.93,.97),vec3(.25,.55,.62),n*.6),a*.62); }' });
-    this.jets = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 14, 4, true).translate(0, 0.5, 0), jm, jet.length); jet.forEach((q, i) => this.jets.setMatrixAt(i, q)); this.jets.frustumCulled = false; this.group.add(this.jets);
+    const jm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: city.time, n: city.night }, vertexShader: 'varying vec2 u; void main(){ u=uv; vec3 p=position; float y=p.y; p.xz*=.16+.9*pow(1.-abs(2.*uv.y-1.),.0)*uv.y*uv.y; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.); }', fragmentShader: 'varying vec2 u; uniform float t,n; void main(){ float s=fract(sin(floor(u.x*26.)*91.7)*431.); float d=fract(u.y*(1.5+s)-t*(1.1+s)+s); float a=(.18+.5*step(.45,d)*s)*(1.-u.y*.75); gl_FragColor=vec4(mix(vec3(.86,.93,.97),vec3(.25,.55,.62),n*.6),a*.62);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+    this.jets = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 14, 4, true).translate(0, 0.5, 0), jm, jet.length); jet.forEach((q, i) => this.jets.setMatrixAt(i, q)); this.jets.frustumCulled = false; this.group.add(this.jets); keep(this.jets);
+  }
+  /** Leaves out the small things farther than `reach` from the camera: a weak graphics chip has no time for lamp posts nobody can make out. */
+  near(cam: THREE.Vector3, reach: number) {
+    if (cam.distanceToSquared(this.seen) < 400) return; this.seen.copy(cam);
+    for (const { mesh, all } of this.still) {
+      const to = mesh.instanceMatrix.array; let n = 0;
+      for (let i = 0; i < all.length; i += 16) if (Math.hypot(all[i + 12] - cam.x, all[i + 14] - cam.z) < reach) to.set(all.subarray(i, i + 16), 16 * n++);
+      mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = true;
+    }
   }
   update(time: number) {
     const n = city.night.value; this.headMat.emissiveIntensity = n * 7; const pm = this.glow.material as THREE.PointsMaterial; pm.opacity = n * 0.62; this.glow.visible = n > 0.02;

@@ -33,6 +33,8 @@ const FS = `
     if (plain) { // what lights the shade: sky softened by pale walls and paving
       float l = dot(col, vec3(.3,.55,.15)); col = mix(col, vec3(l), .5); if (d.y < 0.) col = mix(col, vec3(1.06,1.,.9)*dot(hor, vec3(.3,.55,.15))*.6, smoothstep(0.,-.2,d.y)); }
     gl_FragColor = vec4(col, 1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }`;
 type Key = { e: number; zen: number; hor: number; glow: number; sunC: number; sunI: number; amb: number };
 const KEYS: Key[] = [
@@ -48,7 +50,7 @@ export class Sky {
   readonly mesh: THREE.Mesh; readonly sun = new THREE.DirectionalLight(0xffffff, 3); readonly dir = new THREE.Vector3(0, 1, 0);
   readonly fog = new THREE.FogExp2(0xb9d2e2, 0.00062); night = 0; private u; private pm: THREE.PMREMGenerator; private envScene = new THREE.Scene(); private env: THREE.WebGLRenderTarget | null = null; private lastE = 999; private lastA = 999; private day: number;
   hour = 12;
-  constructor(private r: THREE.WebGLRenderer, private scene: THREE.Scene, shadow: number) {
+  constructor(private r: THREE.WebGLRenderer, private scene: THREE.Scene, shadow: number, private haze = 0) {
     const now = new Date(Date.now() + 5 * 3600e3); this.day = Math.floor((now.getTime() - Date.UTC(now.getUTCFullYear(), 0, 0)) / 864e5);
     this.u = { sun: { value: this.dir }, zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, night: { value: 0 }, time: { value: 0 }, plain: { value: false } };
     const vs = 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }';
@@ -72,7 +74,7 @@ export class Sky {
       this.lastE = e; this.lastA = az; let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1].e < e) i++; const a = KEYS[i], b = KEYS[i + 1], t = THREE.MathUtils.clamp((e - a.e) / (b.e - a.e), 0, 1), col = new THREE.Color();
       this.u.zen.value.set(a.zen).lerp(col.set(b.zen), t); this.u.hor.value.set(a.hor).lerp(col.set(b.hor), t); this.u.glow.value.set(a.glow).lerp(col.set(b.glow), t);
       this.night = THREE.MathUtils.smoothstep(-e, -1.5, 6); this.u.night.value = this.night; city.night.value = this.night;
-      this.fog.color.copy(this.u.hor.value).multiplyScalar(0.95); this.fog.density = 0.0006 + this.night * 0.0005;
+      this.fog.color.copy(this.u.hor.value).multiplyScalar(0.95); this.fog.density = 0.0006 + this.haze + this.night * 0.0005;
       this.sun.color.set(a.sunC).lerp(col.set(b.sunC), t); this.sun.intensity = a.sunI + (b.sunI - a.sunI) * t;
       this.scene.environmentIntensity = (a.amb + (b.amb - a.amb) * t) * 0.62;
       const old = this.env; this.env = this.pm.fromScene(this.envScene, 0, 0.1, 100); this.scene.environment = this.env.texture; old?.dispose();
