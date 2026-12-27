@@ -6,8 +6,8 @@ import { readVenues, type RawVenue, type Venue } from './venues';
 export type Mesh2 = { v: number[]; i: number[] };
 /** What stands and lies in one piece of the city. x = east, z = south, decimetres from the centre of Amir Temur square. */
 export interface Detail {
-  ground: Record<'road' | 'walk' | 'park' | 'yard' | 'water' | 'pitch', Mesh2> & { /** Car parks. */ lot?: Mesh2 }; /** Rows of marked bays in them: where each begins, its direction in degrees, how many lines, and 1 if the bays lie to the right of it. */ bays?: number[][];
-  kerbs: number[][]; crossings: number[][]; trees: number[]; lamps: number[]; furniture: Record<string, number[][]>; fountains: number[][]; fences: number[][];
+  ground: Record<'road' | 'walk' | 'park' | 'yard' | 'water' | 'pitch', Mesh2> & { /** Car parks. */ lot?: Mesh2; /** Trodden ground between the houses of a mahalla. */ court?: Mesh2 }; /** Rows of marked bays in them: where each begins, its direction in degrees, how many lines, and 1 if the bays lie to the right of it. */ bays?: number[][];
+  kerbs: number[][]; crossings: number[][]; trees: number[]; lamps: number[]; furniture: Record<string, number[][]>; fountains: number[][]; fences: number[][]; /** Yard walls of the mahallas as they are stored: x, z, and the way to the other end, four numbers each. They become fences when the square is read. */ walls?: number[];
   /** Dividers between two carriageways: width in decimetres, or 0 where it is only paint, then points. */
   medians?: number[][];
   /** height, base height, style, pitched roof, name, seed, rings */

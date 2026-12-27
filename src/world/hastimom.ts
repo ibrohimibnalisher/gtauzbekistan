@@ -15,17 +15,17 @@ export const HASTIMOM = {
 } as const;
 export type OnHastimom = keyof typeof HASTIMOM;
 
-type Spot = [number, number];
+export type Spot = [number, number];
 /** What a piece of wall is covered with. */
-interface Skin { col: number[]; of: 'plain' | 'brick' | 'tile' }
+export interface Skin { col: number[]; of: 'plain' | 'brick' | 'tile' }
 /** Where each pattern lies in the texture of tiles, from its lower to its upper edge; and how many times longer than high it is. */
 const ROW = { stars: [0.5, 1, 2], chain: [0.25, 0.5, 4], script: [0, 0.25, 4] } as const;
 type Pattern = keyof typeof ROW;
-const GLAZE = [1, 1, 1];
+export const GLAZE = [1, 1, 1];
 
-const outward = (s: Side) => { const p = s.at(0, 0, 0), q = s.at(0, 0, 1); return [q[0] - p[0], 0, q[2] - p[2]]; };
+export const outward = (s: Side) => { const p = s.at(0, 0, 0), q = s.at(0, 0, 1); return [q[0] - p[0], 0, q[2] - p[2]]; };
 /** Tiles over a rectangle: the pattern is `size` metres high and repeats upwards; `up` lays it on its side. */
-function mosaic(c: Carving, s: Side, u0: number, y0: number, u1: number, y1: number, d: number, what: Pattern, size: number, up = false) {
+export function mosaic(c: Carving, s: Side, u0: number, y0: number, u1: number, y1: number, d: number, what: Pattern, size: number, up = false) {
   const [a, b, long] = ROW[what], n = outward(s), k = Math.max(1, Math.round((up ? u1 - u0 : y1 - y0) / size)), h = (up ? u1 - u0 : y1 - y0) / k, over = h * long;
   for (let i = 0; i < k; i++) {
     const [p, q, r, t] = up ? [u0 + i * h, y0, u0 + (i + 1) * h, y1] : [u0, y0 + i * h, u1, y0 + (i + 1) * h]; c.tile.quad(s.at(p, q, d), s.at(p, t, d), s.at(r, t, d), s.at(r, q, d), n, GLAZE);
@@ -37,25 +37,25 @@ function lay(c: Carving, s: Side, k: Skin, p: Spot[], d: number, from = 0, high 
   const to = k.of === 'brick' ? c.wall : k.of === 'tile' ? c.tile : c.plain; to.quad(s.at(p[0][0], p[0][1], d), s.at(p[1][0], p[1][1], d), s.at(p[2][0], p[2][1], d), s.at(p[3][0], p[3][1], d), outward(s), k.col);
   if (k.of !== 'plain') for (const j of [0, 1, 2, 0, 2, 3]) { const [u, y] = p[j]; if (k.of === 'brick') to.uv.push(u, y); else to.uv.push(u / (2 * high), 0.5 + (0.5 * (y - from)) / high); }
 }
-const plate = (c: Carving, s: Side, k: Skin, u0: number, y0: number, u1: number, y1: number, d = 0) => { if (u1 - u0 < 0.01 || y1 - y0 < 0.01) return; if (k.of === 'tile') mosaic(c, s, u0, y0, u1, y1, d, 'stars', 3); else lay(c, s, k, [[u0, y0], [u0, y1], [u1, y1], [u1, y0]], d); };
+export const plate = (c: Carving, s: Side, k: Skin, u0: number, y0: number, u1: number, y1: number, d = 0) => { if (u1 - u0 < 0.01 || y1 - y0 < 0.01) return; if (k.of === 'tile') mosaic(c, s, u0, y0, u1, y1, d, 'stars', 3); else lay(c, s, k, [[u0, y0], [u0, y1], [u1, y1], [u1, y0]], d); };
 /** The line of a pointed arch, from its left foot over its tip to the right one. */
 function pointed(m: number, w: number, spring: number, top: number): Spot[] {
   const r = w / 2, h = top - spring, half = Array.from({ length: 7 }, (_, i): Spot => { const t = i / 6, q = 1 - t; return [-r * q * q - 2 * t * q * r, 2 * t * q * h * 0.62 + t * t * h]; }); return [...half.map(([u, y]): Spot => [m + u, spring + y]), ...half.slice(0, 6).reverse().map(([u, y]): Spot => [m - u, spring + y])];
 }
-interface Niche { w: number; foot: number; spring: number; top: number; deep: number }
-type Back = (u0: number, u1: number, y0: number, y1: number, d: number) => void;
+export interface Niche { w: number; foot: number; spring: number; top: number; deep: number }
+export type Back = (u0: number, u1: number, y0: number, y1: number, d: number) => void;
 /** A piece of wall with a pointed arch cut into it, and what is seen at the back of the arch. */
-function niche(c: Carving, s: Side, u0: number, u1: number, y0: number, y1: number, m: number, o: Niche, skin: Skin, back: Back, over = skin, d = 0) {
+export function niche(c: Carving, s: Side, u0: number, u1: number, y0: number, y1: number, m: number, o: Niche, skin: Skin, back: Back, over = skin, d = 0) {
   const r = o.w / 2, a = m - r, b = m + r, line = pointed(m, o.w, o.spring, o.top), e = s.at(1, 0, 0).map((v, i) => v - s.at(0, 0, 0)[i]), w = e.map((v) => -v), side = skin.of === 'tile' ? GLAZE.map((v) => v * 0.6) : skin.col.map((v) => v * 0.82), q = d - o.deep;
   plate(c, s, skin, u0, y0, a, y1, d); plate(c, s, skin, b, y0, u1, y1, d); plate(c, s, skin, a, y0, b, o.foot, d);
   for (let i = 0; i + 1 < line.length; i++) { const [p, g] = [line[i], line[i + 1]]; lay(c, s, over, [p, [p[0], y1], [g[0], y1], g], d, o.spring, y1 - o.spring); const tilt = (p[0] + g[0]) / 2 - m; c.plain.quad(s.at(p[0], p[1], d), s.at(g[0], g[1], d), s.at(g[0], g[1], q), s.at(p[0], p[1], q), [(-e[0] * tilt) / r, -0.6, (-e[2] * tilt) / r], side); }
   c.plain.quad(s.at(a, o.foot, d), s.at(a, o.spring, d), s.at(a, o.spring, q), s.at(a, o.foot, q), e, side); c.plain.quad(s.at(b, o.foot, q), s.at(b, o.spring, q), s.at(b, o.spring, d), s.at(b, o.foot, d), w, side); c.plain.quad(s.at(a, o.foot, d), s.at(a, o.foot, q), s.at(b, o.foot, q), s.at(b, o.foot, d), [0, 1, 0], side); back(a, b, o.foot, o.top, q);
 }
 /** The same arch `n` times along the wall. */
-function row(c: Carving, s: Side, u0: number, u1: number, y0: number, y1: number, n: number, o: Niche, skin: Skin, back: Back, over = skin, d = 0) { const w = (u1 - u0) / n, k = Math.min(1, (w * 0.86) / o.w); for (let i = 0; i < n; i++) niche(c, s, u0 + i * w, u0 + (i + 1) * w, y0, y1, u0 + (i + 0.5) * w, { ...o, w: o.w * k }, skin, back, over, d); }
+export function row(c: Carving, s: Side, u0: number, u1: number, y0: number, y1: number, n: number, o: Niche, skin: Skin, back: Back, over = skin, d = 0) { const w = (u1 - u0) / n, k = Math.min(1, (w * 0.86) / o.w); for (let i = 0; i < n; i++) niche(c, s, u0 + i * w, u0 + (i + 1) * w, y0, y1, u0 + (i + 0.5) * w, { ...o, w: o.w * k }, skin, back, over, d); }
 
 /** Turns a profile round an upright line like `turned`, of brick. */
-function spun(c: Carving, x: number, z: number, line: Spot[], col: number[], n = 24) {
+export function spun(c: Carving, x: number, z: number, line: Spot[], col: number[], n = 24) {
   for (let k = 0; k + 1 < line.length; k++) { const [r0, y0] = line[k], [r1, y1] = line[k + 1], w = (Math.PI * 2 * r0) / n; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2, t = (a + b) / 2, P = (q: number, r: number, y: number) => [x + Math.cos(q) * r, y, z + Math.sin(q) * r]; c.wall.quad(P(a, r0, y0), P(a, r1, y1), P(b, r1, y1), P(b, r0, y0), [Math.cos(t), 0, Math.sin(t)], col); const u = i * w; for (const [g, v] of [[u, y0], [u, y1], [u + w, y1], [u, y0], [u + w, y1], [u + w, y0]]) c.wall.uv.push(g, v); } }
 }
 /** A belt of tiles round a drum or a minaret. */
