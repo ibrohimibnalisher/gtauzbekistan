@@ -296,7 +296,7 @@ ISLANE = ISMAIN & np.array([e['c'] in ('residential', 'unclassified', 'living_st
 L_lane = Layer(buffers(every[ISLANE], 2.05))
 L_wat = Layer([r['g'] for r in water if areal(r) and r['class'] not in ('swimming_pool', 'wastewater')] + [g for g in fount if g.geom_type in ('Polygon', 'MultiPolygon')]
               + [r['g'].buffer(WET.get(r['class'], 2)/2, cap_style='flat') for r in water if r['g'].geom_type.endswith('LineString') and (r['level'] or 0) >= 0])
-L_paved = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pedestrian', 'plaza')])
+L_paved = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pedestrian', 'plaza')] + [Polygon(p).buffer(0) for p in byhand.BANKS])
 L_foot = Layer([s['g'].buffer({'pedestrian': 3.5, 'steps': 1.3}.get(s['class'], 1.25), cap_style='round', quad_segs=3) for s in seg])
 GREEN = ('park', 'grass', 'garden', 'flowerbed', 'recreation_ground', 'farmland', 'orchard', 'meadow', 'vineyard', 'allotments', 'cemetery', 'green', 'fairway')
 L_park = Layer([r['g'] for r in lu if areal(r) and r['class'] in GREEN] + [r['g'] for r in land if areal(r) and r['subtype'] in ('forest', 'grass', 'shrub', 'wetland')])

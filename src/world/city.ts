@@ -170,7 +170,8 @@ const found = new WeakMap<Square, [string, number[], number[][]][]>();
 /** Houses of a square that are known by sight, with their outlines. */
 function sites(q: Square) {
   let out = found.get(q); if (out) return out; found.set(q, (out = []));
-  for (const [k, { x, z, open, h, stack }] of Object.entries(SITES)) if (q.holds(x, z)) {
+  for (const [k, { x, z, open, h, stack }] of Object.entries(SITES)) if (x > q.x - 150 && z > q.z - 150 && x < q.x + q.size + 150 && z < q.z + q.size + 150) { // parts of one great building all lie in the square of its middle
+    if (open && !q.holds(x, z)) continue;
     if (open) { out.push([k, [], []]); continue; }
     // The foot of a mast comes last, because the last outline is the one that is drawn on.
     if (stack) { for (const b of q.raw.buildings.filter((o) => inside(o[6][0], x * 10, z * 10)).sort((a, b) => b[0] - a[0])) out.push([k, b[6][0], b[6]]); continue; }
