@@ -65,6 +65,14 @@ _Avoid_: krug, lap
 **Poyga**da o'yinchiga qarshi haydaydigan kompyuter haydovchisi.
 _Avoid_: bot, dushman
 
+**Xona**:
+Do'stlar **Poyga** uchun yig'iladigan joy, 6 belgili kodi bor.
+_Avoid_: lobbi, server
+
+**Boshlovchi**:
+**Xona**da **Trassa**ni tanlab, **Poyga**ni boshlaydigan o'yinchi: birinchi kirgan odam.
+_Avoid_: host, admin
+
 **Piyoda**:
 O'yinchi mashinadan tushib yuradigan rejim.
 _Avoid_: on-foot, yurish

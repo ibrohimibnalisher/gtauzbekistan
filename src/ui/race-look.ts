@@ -6,7 +6,8 @@ import { MAPC } from './mapdraw';
 
 /** Minutes, seconds and hundredths, as on a stopwatch. */
 export const lapClock = (seconds: number) => { const c = Math.max(0, Math.floor(seconds * 100)), p = (n: number) => String(n).padStart(2, '0'); return `${Math.floor(c / 6000)}:${p(Math.floor(c / 100) % 60)}.${p(c % 100)}`; };
-export const racerName = (who: number | null) => (who === null ? t('you') : RACERS[who % RACERS.length][li()]);
+/** A driver of the game has a number, a friend the name they chose. */
+export const racerName = (who: number | string | null) => (who === null ? t('you') : typeof who === 'string' ? who : RACERS[who % RACERS.length][li()]);
 export const trackName = (track: Track) => t(`track_${track.id}` as Key);
 export const trackWay = (track: Track) => t(`way_${track.id}` as Key);
 export const kilometres = (m: number) => `${(m / 1000).toFixed(2).replace(/0$/, '')} ${['km', 'км', 'km'][li()]}`;
