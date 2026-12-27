@@ -23,7 +23,7 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 
 - `src/sim.ts`: o'yin yadrosi, ekransiz ishlaydi
 - `src/car/`: mashina ma'lumotlari, fizikasi, modeli va shikast ko'rinishi (`damage.ts`)
-- `src/career/`: pul, jarima, daraja va garaj qoidalari, narxlar (`rules.ts`), saqlash
+- `src/career/`: pul, jarima, daraja, garaj va ijara qoidalari, narxlar (`rules.ts`), saqlash
 - `src/checkpoint-view.ts`: kamera va radar ustunlari, chaqnashi
 - `src/patrol.ts`, `src/pursuit.ts`, `src/patrol-view.ts`: patrul nimani ko'radi, qanday to'xtatadi va quvadi, chizilishi
 - `src/modes/`: haydash ustiga qo'shiladigan rejimlar uchun umumiy ulanish joyi
@@ -32,6 +32,7 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/ui/showroom.ts`, `src/car-pictures.ts`: avtosalon jadvali va undagi mashina rasmlari
 - `src/ui/paint-row.ts`: bosh menyuda mashinani bo'yash
 - `src/texts/`: har bo'limning uch tildagi matni
+- `src/weather.ts`, `src/world/rainfall.ts`: ob-havo turlari, haqiqiy Toshkent ob-havosini olish ([Open-Meteo](https://open-meteo.com/), CC BY 4.0), yomg'ir va qor
 - `src/world/`: xarita, yo'l topish, shahar, yorug'lik, svetoforlar
 - `src/traffic.ts`, `src/traffic-view.ts`: tirbandlik qoidalari va chizilishi
 - `src/game.ts`, `src/ui/`, `src/audio.ts`, `src/input.ts`: ekran, menyu, ovoz, boshqaruv

@@ -97,6 +97,10 @@ _Avoid_: servis, avtoservis
 Mashinalar solishtiriladigan, sotib olinadigan va almashtiriladigan joy. Bosh menyudan ham, shahardagi salon yonida to'xtaganda ham ochiladi. "Jilov" nomi o'zimizniki.
 _Avoid_: garaj, do'kon
 
+**Ijara**:
+Mashinani sotib olmasdan, har **O'yin kuni** uchun haq to'lab haydash. Bir vaqtda bitta mashina ijaraga olinadi, qaytarganda yetmagan yoqilg'i va shikast uchun to'lanadi.
+_Avoid_: arenda, prokat
+
 **Holat**:
 Mashinaning butunligi, foizda: 100% butun. Shikast oshgani sari kamayadi, quvvat va yo'lni tutish ham shunga qarab pasayadi.
 _Avoid_: jon, HP

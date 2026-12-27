@@ -61,6 +61,15 @@ describe('saving', () => {
     const { career, status } = loadCareer(storage({ [KEY]: fixture(6) }), []);
     expect(status).toBe('loaded'); expect(standing(career.state.taxi, 'toychoq')).toEqual({ rating: 4.75, reviews: 4, trips: 4, rank: 1 });
   });
+  it('opens a save written by version 7, with nothing rented and the orders kept', () => {
+    const { career, status } = loadCareer(storage({ [KEY]: fixture(7) }), []);
+    expect(status).toBe('loaded'); expect(career.state.rent).toBeNull(); expect(career.state.taxi.services.toychoq).toEqual({ ratings: [5, 4, 5, 5], trips: 4, km: 0, earned: 0 });
+  });
+  it('brings back a rented car, and refuses a rent for a car that is not there', () => {
+    const s = storage(), c = new Career([]); c.earn({ money: 1e5, xp: 0 }); expect(c.rentCar('naqsh').ok).toBe(true); saveCareer(s, c);
+    const back = loadCareer(s, []); expect(back.status).toBe('loaded'); expect(back.career.rents('naqsh')).toBe(true);
+    s.setItem(KEY, s.getItem(KEY)!.replace('"rent":{"id":"naqsh"', '"rent":{"id":"malibor"')); expect(loadCareer(s, []).status).toBe('unreadable');
+  });
   it('opens a save written by version 6 without the cars that have left the game', () => {
     const with6 = (change: (s: any) => void) => { const save = JSON.parse(fixture(6)); change(save.state); const { career, status } = loadCareer(storage({ [KEY]: JSON.stringify(save) }), []); expect(status).toBe('loaded'); return career.state; };
     // The first car was a gift: today's first car stands in its place, as worn as the old one.

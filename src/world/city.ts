@@ -44,7 +44,7 @@ function cut(mesh: THREE.Mesh, size: number): THREE.Mesh[] {
 export function buildCity(map: CityMap, square = Infinity): { group: THREE.Group; roadMat: THREE.MeshStandardMaterial } {
   const raw = map.raw, group = new THREE.Group(), T = groundTextures(); city.macro.value = T.macro;
   const plane = (m: Mesh2, y: number, mat: THREE.Material) => { const P = new Float32Array((m.v.length / 2) * 3), N = new Float32Array(P.length); for (let i = 0; i < m.v.length / 2; i++) { P[3 * i] = m.v[2 * i] / 10; P[3 * i + 1] = y; P[3 * i + 2] = m.v[2 * i + 1] / 10; N[3 * i + 1] = 1; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(m.i); const o = new THREE.Mesh(g, mat); o.receiveShadow = true; group.add(o); return o; };
-  const roadMat = lit(new Std({ map: T.asphalt, roughness: 0.88 }), { ground: 4 });
+  const roadMat = lit(new Std({ map: T.asphalt, roughness: 0.88 }), { ground: 4, snow: 0.5 });
   plane(raw.ground.road, 0, roadMat);
   plane(raw.ground.walk, 0.14, lit(new Std({ map: T.paver, roughness: 0.85 }), { ground: 3.2 }));
   plane(raw.ground.park, 0.11, lit(new Std({ map: T.grass, roughness: 1 }), { ground: 5.5 }));
@@ -52,7 +52,7 @@ export function buildCity(map: CityMap, square = Infinity): { group: THREE.Group
   plane(raw.ground.pitch, 0.12, lit(new Std({ map: T.dirt, color: 0xb86a4a, roughness: 0.95 }), { ground: 6 }));
   plane(raw.ground.water, 0.03, lit(new Std({ color: 0x2b6a70, roughness: 0.06, metalness: 0.35 })));
   { // the plain beyond the baked area
-    const g = new THREE.RingGeometry(raw.half * 1.1, 6000, 48).rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, new Std({ color: 0x8d8a78, roughness: 1 })); m.position.y = -0.3; group.add(m);
+    const g = new THREE.RingGeometry(raw.half * 1.1, 6000, 48).rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, lit(new Std({ color: 0x8d8a78, roughness: 1 }), { snow: 0.9 })); m.position.y = -0.3; group.add(m);
   }
   const kerb = new Soup(), kc = lin(0xbdb8ac);
   for (const k of raw.kerbs) for (let i = 1; i + 3 < k.length; i += 2) {
@@ -61,7 +61,7 @@ export function buildCity(map: CityMap, square = Infinity): { group: THREE.Group
     const face = [-ox, 0, -oz]; if (s > 0) kerb.quad(A, B, C, D, face, kc); else kerb.quad(B, A, D, C, face, kc);
     const E = [bx + ox * w, 0.165, bz + oz * w], F = [ax + ox * w, 0.165, az + oz * w]; if (s > 0) kerb.quad(D, C, E, F, [0, 1, 0], kc); else kerb.quad(C, D, F, E, [0, 1, 0], kc);
   }
-  const km = new THREE.Mesh(kerb.geo(), lit(new Std({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }))); km.receiveShadow = true; group.add(km);
+  const km = new THREE.Mesh(kerb.geo(), lit(new Std({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { snow: 0.7 })); km.receiveShadow = true; group.add(km);
   group.add(markings(map)); buildings(raw, group); landmarks(raw, group);
   if (square < Infinity) for (const o of [...group.children]) if (o instanceof THREE.Mesh && o.position.y === 0) { const g = o.geometry as THREE.BufferGeometry; g.computeBoundingSphere(); if (g.boundingSphere!.radius > square * 1.5) { group.remove(o); group.add(...cut(o, square)); } }
   return { group, roadMat };
@@ -118,7 +118,7 @@ function buildings(raw: RawMap, group: THREE.Group) {
   }
   const mats = STYLES.map((k) => lit(new Std({ map: facadeTexture(k), vertexColors: true, roughness: 0.86 }), { facade: true, reach: 11 }));
   for (const [k, s] of walls) { const m = new THREE.Mesh(s.geo(), mats[+k.split(',')[2]]); m.castShadow = m.receiveShadow = true; group.add(m); }
-  const rm = lit(new Std({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }));
+  const rm = lit(new Std({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), { snow: 0.95 });
   for (const s of roofs.values()) { const m = new THREE.Mesh(s.geo(), rm); m.castShadow = m.receiveShadow = true; group.add(m); }
 }
 function coping(s: Soup, ring: number[], y: number, col: number[]) { const n = ring.length / 2; for (let i = 0; i < n; i++) { const j = (i + 1) % n, ax = ring[2 * i] / 10, az = ring[2 * i + 1] / 10, bx = ring[2 * j] / 10, bz = ring[2 * j + 1] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.3) continue; const nx = (bz - az) / l, nz = -(bx - ax) / l, o = 0.12, w = 0.3; const P = (x: number, z: number, d: number, yy: number) => [x + nx * d, yy, z + nz * d]; s.quad(P(ax, az, o, y), P(ax, az, -w, y), P(bx, bz, -w, y), P(bx, bz, o, y), [0, 1, 0], col); s.quad(P(ax, az, o, y - 0.28), P(ax, az, o, y), P(bx, bz, o, y), P(bx, bz, o, y - 0.28), [nx, 0, nz], col); s.quad(P(bx, bz, -w, y - 0.7), P(bx, bz, -w, y), P(ax, az, -w, y), P(ax, az, -w, y - 0.7), [-nx, 0, -nz], col); } }

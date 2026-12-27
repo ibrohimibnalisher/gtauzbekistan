@@ -2,7 +2,7 @@ import { carById } from '../car/specs';
 import { newTaxiRecord, type TaxiRecord } from '../taxi/record';
 import { LineWatch, type Checkpoint, type LocalName, type ReadSignal } from './checkpoints';
 import {
-  BAD_DAMAGE, CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_GRIP_LOSS, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, DRIVING_STYLE, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, HIT_PAUSE, IGNORED_STOP, LICENCE_RETURN_DAYS, LOW_FUEL_KM, MAX_LEVEL, PAINT_SHARE, PARKED_KM, POINTS_LIMIT,
+  BAD_DAMAGE, CAR_COSTS, CHECKPOINT_PAUSE, CLEAN_KM, DAMAGE_GRIP_LOSS, DAMAGE_POWER_LOSS, DAMAGE_RATE, DISCOUNTS, DRIVING_STYLE, EMPTY_TANK_POWER, FIRST_CAR, FUEL_BURN, FUELS, HIT_PAUSE, IGNORED_STOP, LICENCE_RETURN_DAYS, LOW_FUEL_KM, MAX_LEVEL, PAINT_SHARE, PARKED_KM, POINTS_LIMIT, RENT_LEVELS_AHEAD, RENT_SHARE, RENT_WARNING_DAYS,
   POINTS_WARNING, RED_LIGHT, REPAIR_SHARE, SALARY, SOFT_HIT, SPEEDING, START_MONEY, xpForLevel, type CarId, type FuelKind, type Offence,
 } from './rules';
 
@@ -23,9 +23,11 @@ export interface StopReason { offence: 'speeding' | 'redLight'; kmh: number; lim
 export interface PendingStop extends StopReason { refusing: boolean }
 /** `fuel` is in litres, or cubic metres of methane; `damage` runs from 0 to 1, and `marks` tell where it was done, each from 0 to 1. `color` is one of the car's `colors`. */
 export interface OwnedCar { color: number; fuel: number; fuelKind: FuelKind; damage: number; marks: Record<Side, number> }
+/** The one car the player may rent at a time. It stands in `cars` with the player's own. `until`: the game day up to which it is paid. */
+export interface Rental { id: CarId; until: number }
 export interface CareerState {
   money: number; xp: number;
-  current: CarId; cars: Partial<Record<CarId, OwnedCar>>;
+  current: CarId; cars: Partial<Record<CarId, OwnedCar>>; rent: Rental | null;
   /** Game days since the career began. */
   day: number;
   penaltyPoints: number; licence: boolean;
@@ -54,8 +56,14 @@ export type CareerEvent =
   | { type: 'levelUp'; level: number; opens: CarId[] }
   | { type: 'lowFuel' }
   | { type: 'outOfFuel' }
-  | { type: 'badlyDamaged' };
-export type Result = { ok: true } | { ok: false; reason: 'unknown' | 'money' | 'level' | 'owned' | 'notOwned' | 'full' | 'intact' | 'sameColor' };
+  | { type: 'badlyDamaged' }
+  /** Another day of rent was paid. */
+  | { type: 'rentPaid'; car: CarId; money: number }
+  /** The next day of rent costs more than the player has. */
+  | { type: 'rentShort'; car: CarId; money: number }
+  /** The rented car went back: `bill` for its fuel and damage; `short` when there was no money to go on. */
+  | { type: 'rentEnded'; car: CarId; bill: number; short: boolean };
+export type Result = { ok: true; events?: CareerEvent[] } | { ok: false; reason: 'unknown' | 'money' | 'level' | 'owned' | 'notOwned' | 'full' | 'intact' | 'sameColor' };
 
 const tankSize = (id: CarId, kind: FuelKind) => CAR_COSTS[id].tank * FUELS[kind].tank;
 /** Units of fuel for a kilometre of usual driving. */
@@ -65,7 +73,7 @@ const unmarked = (): OwnedCar['marks'] => ({ front: 0, rear: 0, left: 0, right: 
 const harm = (impact: number) => (impact > SOFT_HIT ? DAMAGE_RATE * (impact - SOFT_HIT) ** 2 : 0);
 const carsAt = (level: number) => (Object.keys(CAR_COSTS) as CarId[]).filter((id) => CAR_COSTS[id].level === level);
 const newCar = (id: CarId): OwnedCar => ({ color: carById(id).colors[0], fuel: tankSize(id, 'petrol'), fuelKind: 'petrol', damage: 0, marks: unmarked() });
-const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, day: 0, penaltyPoints: 0, licence: true, settledOn: null, fines: [], nextFine: 1, stop: null, cleanKm: 0, salaryKm: 0, taxi: newTaxiRecord() });
+const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, rent: null, day: 0, penaltyPoints: 0, licence: true, settledOn: null, fines: [], nextFine: 1, stop: null, cleanKm: 0, salaryKm: 0, taxi: newTaxiRecord() });
 
 /** The player's money, record and garage. Knows nothing about graphics, sound or the browser. */
 export class Career {
@@ -214,7 +222,7 @@ export class Career {
   /** Paints a car the player owns in one of the colours made for it. */
   paint(id: CarId, color: number): Result {
     const car = this.data.cars[id], cost = this.paintCost(id);
-    if (!car) return { ok: false, reason: 'notOwned' };
+    if (!car || this.rents(id)) return { ok: false, reason: 'notOwned' };
     if (!carById(id).colors.includes(color)) return { ok: false, reason: 'unknown' };
     if (car.color === color) return { ok: false, reason: 'sameColor' };
     if (this.data.money < cost) return { ok: false, reason: 'money' };
@@ -228,18 +236,62 @@ export class Career {
   fullRange(id: CarId): number { return tankSize(id, 'petrol') / usePerKm(id, 'petrol'); }
   /** The levels and the money the player is short of for this car; zeros when both are there. */
   lacks(id: CarId): { level: number; money: number } { const { price, level } = CAR_COSTS[id]; return { level: Math.max(0, level - this.level), money: Math.max(0, price - this.data.money) }; }
-  owns(id: CarId): boolean { return !!this.data.cars[id]; }
+  /** Is the car the player's own? A rented one is not. */
+  owns(id: CarId): boolean { return this.has(id) && !this.rents(id); }
+  rents(id: CarId): boolean { return this.data.rent?.id === id; }
+  /** May the player drive it now, as its owner or for rent? */
+  has(id: CarId): boolean { return !!this.data.cars[id]; }
   /** Buys the car and moves the player into it. */
   buyCar(id: CarId): Result {
     const { price, level } = CAR_COSTS[id];
     if (this.owns(id)) return { ok: false, reason: 'owned' };
     if (this.level < level) return { ok: false, reason: 'level' };
     if (this.data.money < price) return { ok: false, reason: 'money' };
-    this.data.money -= price; this.data.cars[id] = newCar(id); this.data.current = id;
+    this.data.money -= price; this.data.current = id;
+    // Whoever buys the car they rent keeps it as it is.
+    if (this.rents(id)) this.data.rent = null; else this.data.cars[id] = newCar(id);
     return { ok: true };
   }
+  /** What a game day of rent costs. */
+  rentCost(id: CarId): number { return Math.round((CAR_COSTS[id].price * RENT_SHARE) / 100) * 100; }
+  /** The levels and the money the player is short of to rent this car, the bill for the one it replaces included. */
+  lacksToRent(id: CarId): { level: number; money: number } { return { level: Math.max(0, CAR_COSTS[id].level - RENT_LEVELS_AHEAD - this.level), money: Math.max(0, this.rentCost(id) + this.returnBill - this.data.money) }; }
+  /** What giving the rented car back now costs: the fuel missing from a full tank of petrol, and its damage. */
+  get returnBill(): number {
+    const { rent, cars } = this.data; if (!rent) return 0;
+    const car = cars[rent.id]!, fuel = tankSize(rent.id, 'petrol') * FUELS.petrol.price - car.fuel * FUELS[car.fuelKind].price;
+    return Math.ceil(Math.max(0, fuel)) + Math.ceil(car.damage * CAR_COSTS[rent.id].price * REPAIR_SHARE);
+  }
+  /** Pays for the first day and moves the player into the car. The car rented before goes back. */
+  rentCar(id: CarId): Result {
+    if (this.has(id)) return { ok: false, reason: 'owned' };
+    const short = this.lacksToRent(id);
+    if (short.level) return { ok: false, reason: 'level' };
+    if (short.money) return { ok: false, reason: 'money' };
+    const events = this.data.rent ? this.endRent(false) : [];
+    this.data.money -= this.rentCost(id); this.data.cars[id] = newCar(id); this.data.current = id;
+    this.data.rent = { id, until: this.data.day + 1 };
+    return { ok: true, events };
+  }
+  returnCar(): Result { return this.data.rent ? { ok: true, events: this.endRent(false) } : { ok: false, reason: 'notOwned' }; }
+  /** The car goes back, and the player into a car of their own. The bill takes no more than there is. */
+  private endRent(short: boolean): CareerEvent[] {
+    const d = this.data, { id } = d.rent!, bill = Math.max(0, Math.min(this.returnBill, d.money));
+    d.money -= bill; delete d.cars[id]; d.rent = null;
+    if (d.current === id) d.current = d.cars[FIRST_CAR] ? FIRST_CAR : (Object.keys(d.cars)[0] as CarId);
+    return [{ type: 'rentEnded', car: id, bill, short }];
+  }
+  /** Each game day of rent is paid as it begins; without the money the car goes back. */
+  private payRent(before: number, events: CareerEvent[]) {
+    for (let { rent } = this.data; rent; { rent } = this.data) {
+      const money = this.rentCost(rent.id), left = rent.until - this.data.day;
+      if (left > 0) { if (left <= RENT_WARNING_DAYS && rent.until - before > RENT_WARNING_DAYS && this.data.money < money) events.push({ type: 'rentShort', car: rent.id, money }); return; }
+      if (this.data.money < money) { events.push(...this.endRent(true)); return; }
+      this.data.money -= money; rent.until += 1; events.push({ type: 'rentPaid', car: rent.id, money });
+    }
+  }
   takeCar(id: CarId): Result {
-    if (!this.owns(id)) return { ok: false, reason: 'notOwned' };
+    if (!this.has(id)) return { ok: false, reason: 'notOwned' };
     this.data.current = id;
     return { ok: true };
   }
@@ -271,8 +323,8 @@ export class Career {
     for (; d.cleanKm >= 1; d.cleanKm--) events.push({ type: 'cleanKm', ...CLEAN_KM, first: d.xp === 0 }, ...this.earn(CLEAN_KM));
   }
   private passTime(days: number, events: CareerEvent[]) {
-    const d = this.data, today = Math.floor(d.day);
-    d.day += days;
+    const d = this.data, before = d.day, today = Math.floor(before);
+    d.day += days; this.payRent(before, events);
     if (Math.floor(d.day) > today) {
       if (d.licence && d.salaryKm >= SALARY.minKm) events.push({ type: 'salary', money: SALARY.money }, ...this.earn({ money: SALARY.money, xp: 0 }));
       else if (d.salaryKm > PARKED_KM) events.push({ type: 'noSalary', reason: d.licence ? 'distance' : 'licence' });

@@ -7,7 +7,7 @@ import { UI, type Settings } from './ui/ui';
 import { CityMap, type RawMap } from './world/data';
 
 function load(): Settings {
-  const nav = navigator.language.slice(0, 2), d: Settings = { lang: nav === 'ru' ? 'ru' : 'uz', time: 'now', traffic: 2, quality: 'auto', sound: true };
+  const nav = navigator.language.slice(0, 2), d: Settings = { lang: nav === 'ru' ? 'ru' : 'uz', time: 'now', weather: 'real', traffic: 2, quality: 'auto', sound: true };
   try { const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}'); Object.assign(d, s); } catch { /* storage may be closed */ }
   if (!LANGS.includes(d.lang)) d.lang = 'uz'; return d;
 }

@@ -10,6 +10,8 @@ try {
   // Everything a thumb must reach lies on the screen, and no two of them on each other.
   const fits = (sels) => p.evaluate((all) => { const r = all.flatMap((s) => [...document.querySelectorAll(s)]).map((e) => e.getBoundingClientRect()).filter((q) => q.width); return r.length >= all.length && r.every((q) => q.left >= 0 && q.top >= 0 && q.right <= innerWidth && q.bottom <= innerHeight) && r.every((q, i) => r.every((o, j) => j <= i || q.right <= o.left || o.right <= q.left || q.bottom <= o.top || o.bottom <= q.top)); }, sels);
   const HUD = ['.steer', '.pedals .pad', '.extras .pad', '.tr .icon', '.tell button', '.mini canvas', '.hud .career'];
+  // Tashkent's weather comes from outside: here it always rains.
+  await p.route('https://api.open-meteo.com/**', (r) => r.fulfill({ json: { current: { weather_code: 63, cloud_cover: 100 } }, headers: { 'access-control-allow-origin': '*' } }));
   await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction('window.__game', null, { timeout: 50000 }); await p.evaluate(() => { const g = window.__game; g.settings.quality = 'eco'; g.change('quality'); g.settings.traffic = 0; g.change('traffic'); });
   await p.tap('#go'); ok('a tap starts the drive', (await st()).mode === 'drive'); ok('lying down, every control has its own place', await fits(HUD));
   const gas = await spot('.pedals .gas'), right = await spot('.steer', 0.85); await touch('touchStart', gas); await pass(1.5); const a = await st(); ok(`the gas pedal moves the car (${(a.u * 3.6).toFixed(0)} km/h)`, a.u > 1 && a.f.gas);

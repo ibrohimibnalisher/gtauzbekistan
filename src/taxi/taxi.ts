@@ -172,7 +172,7 @@ export class Taxi implements Mode<TaxiCommand> {
     const row = STARS.find((r) => s.mood >= r.mood)!, stars = Math.max(1, row.stars - (order.kind === 'food' && late > 0 ? (late > 60 ? 2 : 1) : 0)), before = standing(record, s.service).rank;
     const fare = order.kind === 'food' ? hundreds(order.fare * Math.max(LATE.least, 1 - LATE.perSecond * late)) : order.fare;
     const { tip: [low, high] } = STARS.find((r) => r.stars === stars)!, tip = hundreds(order.fare * (low + (high - low) * rnd() + (stars === 5 ? RANKS[before].tip : 0)));
-    const paused = this.write(s, stars, true), { rank } = standing(record, s.service), xp = Math.round(TRIP_XP.base + (TRIP_XP.perKm * order.way) / 1000 + (stars === 5 ? TRIP_XP.fiveStars : 0));
+    const paused = this.write(s, stars, { km: order.way / 1000, money: fare + tip }), { rank } = standing(record, s.service), xp = Math.round(TRIP_XP.base + (TRIP_XP.perKm * order.way) / 1000 + (stars === 5 ? TRIP_XP.fiveStars : 0));
     s.earned += fare + tip; s.done++; this.rest(s, paused);
     return [{ type: 'taxiPaid', service: s.service, order, stars, fare, tip, late, rankUp: rank > before ? rank : null }, ...career.earn({ money: fare + tip, xp }), ...this.told(paused)];
   }
@@ -183,11 +183,11 @@ export class Taxi implements Mode<TaxiCommand> {
   }
   private drop(s: Shift, stars: number | null, by: 'driver' | 'passenger'): (TaxiEvent | CareerEvent)[] {
     const order = s.order!; if (s.service === null) { this.rest(s); return [{ type: 'taxiDropped', order, stars: null, by }]; }
-    const paused = stars === null ? 0 : this.write(s, stars, false); this.rest(s, paused);
+    const paused = stars === null ? 0 : this.write(s, stars, null); this.rest(s, paused);
     return [{ type: 'taxiDropped', order, stars, by }, ...this.told(paused)];
   }
   /** Writes the review. Returns for how many seconds the service then sends nothing. */
-  private write(s: Shift, stars: number, paid: boolean): number {
+  private write(s: Shift, stars: number, paid: { km: number; money: number } | null): number {
     const { taxi } = this.shell.career.state; review(taxi, s.service!, stars, paid);
     const { rating, reviews } = standing(taxi, s.service!); return stars < LOW_RATING.stars && reviews >= LOW_RATING.from && rating! < LOW_RATING.average ? LOW_RATING.seconds : 0;
   }

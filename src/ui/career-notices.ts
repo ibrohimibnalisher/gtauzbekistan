@@ -2,6 +2,7 @@ import type { CareerEvent, Fine } from '../career/career';
 import { DISCOUNTS, LOW_FUEL_KM, POINTS_LIMIT, SALARY } from '../career/rules';
 import { fill, sum, t } from '../i18n';
 import type { SimEvent } from '../sim';
+import { carById } from '../car/specs';
 import { levelBrings } from './income';
 import type { Notice } from './notices';
 
@@ -20,6 +21,9 @@ const NOTICES: { [K in CareerEvent['type']]: (e: Extract<CareerEvent, { type: K 
   levelUp: (e) => ({ title: `${t('levelUp')}: ${e.level}`, text: levelBrings(e.level, e.opens), tone: 'level', seconds: e.opens.length ? 11 : 7 }),
   lowFuel: () => ({ title: t('lowFuel'), text: fill('lowFuelMore', { km: `${LOW_FUEL_KM} ${t('km')}` }), tone: 'bad', seconds: 9 }),
   badlyDamaged: () => ({ title: t('badlyDamaged'), text: t('badlyDamagedMore'), tone: 'bad', seconds: 11 }),
+  rentPaid: (e) => ({ title: `−${sum(e.money)}`, text: fill('rentPaid', { car: carById(e.car).name }), seconds: 5 }),
+  rentShort: (e) => ({ title: t('rentShort'), text: fill('rentShortMore', { car: carById(e.car).name, sum: sum(e.money) }), tone: 'bad', seconds: 11 }),
+  rentEnded: (e) => ({ title: fill('rentEnded', { car: carById(e.car).name }), text: [...(e.short ? [t('rentNoMoney')] : []), ...(e.bill ? [fill('rentBill', { sum: sum(e.bill) })] : [])].join('\n') || undefined, tone: e.short ? 'bad' : undefined, seconds: 9 }),
   outOfFuel: () => ({ title: t('outOfFuel'), text: t('emptyMore'), tone: 'bad', seconds: 11 }),
 };
 export const isCareerEvent = (e: SimEvent): e is CareerEvent => e.type in NOTICES;

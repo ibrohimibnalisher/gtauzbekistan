@@ -92,6 +92,13 @@ export const REPAIR_SHARE = 0.15;
 /** Share of the car's price that a coat of paint costs. */
 export const PAINT_SHARE = 0.03;
 
+/** Share of the car's price that a game day of rent costs. */
+export const RENT_SHARE = 0.03;
+/** A car can be rented this many levels before it can be bought. */
+export const RENT_LEVELS_AHEAD = 4;
+/** The driver is warned this many game days ahead when the money for the next day of rent is not there. */
+export const RENT_WARNING_DAYS = 0.25;
+
 /** Experience needed to reach a level: 0, 100, 300, 600, 1000... */
 export const xpForLevel = (level: number) => 50 * level * (level - 1);
 export const MAX_LEVEL = 20;

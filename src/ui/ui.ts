@@ -1,4 +1,4 @@
-import '@fontsource-variable/onest'; import '@fontsource/russo-one'; import './style.css'; import './career.css'; import './fines.css'; import './patrol.css'; import './places.css'; import './income.css'; import './showroom.css'; import './paint.css'; import './taxi.css'; import './touch.css';
+import '@fontsource-variable/onest'; import '@fontsource/russo-one'; import './style.css'; import './career.css'; import './fines.css'; import './patrol.css'; import './places.css'; import './income.css'; import './showroom.css'; import './paint.css'; import './taxi.css'; import './rent.css'; import './touch.css';
 import { creditsDialog } from './credits';
 import { CARS } from '../car/specs';
 import { fill, getLang, LANGS, li, meters, sum, t, type Key, type Lang } from '../i18n';
@@ -24,16 +24,19 @@ import { stakeNote, taxiDialog, type TaxiHost } from './taxi-dialog';
 import { GOAL_COLORS } from './taxi-look';
 import { showroomDialog, whyNot, type ShowroomHost } from './showroom';
 import type { Stop } from '../patrol';
+import type { Weather, WeatherChoice } from '../weather';
 import { checkpointLegend, drawCheckpoints } from './checkpoint-marks';
 import { drawMap, drawRoute, MAPC } from './mapdraw';
 
-export interface Settings { lang: Lang; time: 'now' | 'morning' | 'day' | 'evening' | 'night'; traffic: 0 | 1 | 2 | 3; quality: 'eco' | 'auto' | 'ultra'; sound: boolean; /** Where the car stood last. */ at?: { x: number; z: number } }
+export interface Settings { lang: Lang; time: 'now' | 'morning' | 'day' | 'evening' | 'night'; weather: WeatherChoice; traffic: 0 | 1 | 2 | 3; quality: 'eco' | 'auto' | 'ultra'; sound: boolean; /** Where the car stood last. */ at?: { x: number; z: number } }
 export interface Host extends ShowroomHost, PaintHost, TaxiHost {
   settings: Settings; map: CityMap; change(k: keyof Settings): void; start(): void; resume(): void; toMenu(): void; act(a: Action): void;
   route(x: number, z: number): boolean; clearRoute(): void; teleport(x: number, z: number): void; me(): { x: number; z: number; yaw: number }; currentRoute(): Route | null; startPlace(): string; mapClosed(): void;
   nearPlace(): Place | null; readonly places: readonly Place[]; /** Leads to the nearest place of a kind; false when there is no way. */ routeTo(kind: PlaceKind): boolean;
   /** The car on show in the menu. It may be one the player does not own. */
   readonly viewed: CarId; viewCar(id: CarId): void;
+  /** Tashkent's weather now: undefined while it is being asked for, null when it could not be had. */
+  readonly realWeather: Weather | null | undefined;
   /** What the pads on the screen write to. */
   readonly fingers: Fingers;
   /** Stops the game to choose a taxi service. */
@@ -51,7 +54,7 @@ const ICON = {
 const osm = () => h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors');
 
 export class UI {
-  private root = document.getElementById('ui')!; private host!: Host; private load: HTMLElement; private bar: HTMLElement; private menuEl: HTMLElement | null = null; private hudEl: HTMLElement | null = null; private dlg: HTMLElement | null = null; readonly notices = new Notices(); private career = new CareerBar(); private fines: FinesButton | null = null; private income: HTMLElement | null = null; private cars: HTMLElement | null = null; private running = false; private leave: (() => void) | null = null; private business: PanelHost | null = null; private patrol: PatrolPrompt | null = null; private paint: PaintRow | null = null; private taxi: TaxiCard | null = null;
+  private root = document.getElementById('ui')!; private host!: Host; private load: HTMLElement; private bar: HTMLElement; private menuEl: HTMLElement | null = null; private hudEl: HTMLElement | null = null; private dlg: HTMLElement | null = null; readonly notices = new Notices(); private career = new CareerBar(); private fines: FinesButton | null = null; private income: HTMLElement | null = null; private cars: HTMLElement | null = null; private running = false; private leave: (() => void) | null = null; private business: PanelHost | null = null; private patrol: PatrolPrompt | null = null; private paint: PaintRow | null = null; private taxi: TaxiCard | null = null; private sky: HTMLElement | null = null;
   private mini!: CanvasRenderingContext2D; private dash!: CanvasRenderingContext2D; private navEl!: HTMLElement; private street!: HTMLElement; private tells: Record<string, HTMLElement> = {}; private base: HTMLCanvasElement | null = null; private navKey = '';
   constructor() { document.documentElement.classList.toggle('touch', TOUCH); this.bar = h('i'); this.load = h('div', { class: 'load' }, h('h1', {}, 'Toshkent Ko‘chalari'), h('div', { class: 'bar' }, this.bar), h('p', {}, t('loading'))); this.root.append(this.load); }
   progress(v: number) { this.bar.style.width = `${v * 100}%`; }
@@ -62,6 +65,9 @@ export class UI {
   toast(title: string) { this.notices.push({ title, seconds: 2.6 }); }
   /** Brings money, level and record on the screen up to date. */
   careerFrame() { this.career.update(this.host.career); this.fines?.update(this.host.career); this.business?.update(); this.paint?.update(); }
+  /** Says what the real weather is, under the choice of weather. */
+  weatherFrame() { if (!this.sky) return; const { realWeather: w, settings } = this.host; this.sky.textContent = settings.weather !== 'real' ? '' : w === undefined ? t('weatherAsked') : w === null ? t('weatherMissing') : fill('weatherNow', { is: t(w).toLowerCase() }); }
+  private weatherRow() { this.sky = h('small', { class: 'sky-note', role: 'status' }); const row = this.row('weather', this.seg('weather', [['real', t('realWeather')], ['clear', t('clear')], ['rain', t('rain')], ['snow', t('snow')], ['fog', t('fog')]])); row.append(this.sky); row.addEventListener('click', () => this.weatherFrame()); this.weatherFrame(); return row; }
   /** Brings the taxi order up to date. */
   taxiFrame() { this.taxi?.update(); }
   /** Money that comes in too often for a message of its own. */
@@ -73,14 +79,14 @@ export class UI {
   private seg<T extends string | number | boolean>(key: keyof Settings, opts: [T, string][]) { const s = this.host.settings as unknown as Record<string, unknown>, box = h('div', { class: 'seg', role: 'group' }); for (const [v, label] of opts) box.append(h('button', { type: 'button', 'aria-pressed': String(s[key] === v), click: (e) => { s[key] = v; box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); this.host.change(key); } }, label)); return box; }
   private row(label: Key, el: HTMLElement) { return h('div', { class: 'row' }, h('span', {}, t(label)), el); }
   menu(running: boolean) {
-    this.clear(); this.running = running; const s = this.host.settings, spec = CARS.find((c) => c.id === this.host.viewed)!, owned = this.host.career.owns(spec.id), why = whyNot(this.host.career, spec.id), step = (d: number) => { this.host.viewCar(CARS[(CARS.indexOf(spec) + d + CARS.length) % CARS.length].id); this.menu(running); };
-    this.paint = owned && spec.colors.length > 1 ? new PaintRow(this.host) : null;
+    this.clear(); this.running = running; const s = this.host.settings, spec = CARS.find((c) => c.id === this.host.viewed)!, owned = this.host.career.has(spec.id), why = whyNot(this.host.career, spec.id), step = (d: number) => { this.host.viewCar(CARS[(CARS.indexOf(spec) + d + CARS.length) % CARS.length].id); this.menu(running); };
+    this.paint = this.host.career.owns(spec.id) && spec.colors.length > 1 ? new PaintRow(this.host) : null;
     this.menuEl = h('div', { class: 'menu' },
       h('div', { class: 'brand' }, h('h1', {}, 'Toshkent Ko‘chalari'), h('p', {}, t('tagline'))),
       h('div', { class: 'showcar' }, h('div', {}, h('small', {}, spec.maker), h('h2', {}, spec.name), ...(owned ? [] : [h('p', { class: 'locked' }, h('span', { html: ICON.lock, style: 'display:flex' }), h('span', {}, [fill('priceIs', { sum: sum(CAR_COSTS[spec.id].price) }), ...(why.length ? why : [t('canBuy')])].join('.\n')))]), h('div', { class: 'pick', style: 'margin-top:14px' }, h('button', { class: 'arrow', type: 'button', 'aria-label': '‹', html: ICON.prev, click: () => step(-1) }), h('span', {}, `${CARS.indexOf(spec) + 1} / ${CARS.length}`), h('button', { class: 'arrow', type: 'button', 'aria-label': '›', html: ICON.next, click: () => step(1) }))),
         h('div', { class: 'stats' }, ...([['power', `${spec.powerHp} ${t('hp')}`], ['accel', spec.zeroTo100 ? `${spec.zeroTo100} ${t('sec')}` : '—'], ['top', `${spec.topSpeed} ${t('kmh')}`]] as [Key, string][]).map(([k, v]) => h('div', {}, h('b', {}, v), h('i', {}, t(k)))))),
       h('div', { class: 'panel setup' }, ...(this.paint ? [this.paint.el] : []), this.row('from', h('button', { class: 'place', type: 'button', click: () => this.map() }, h('span', {}, this.host.startPlace()), h('em', {}, t('map')))),
-        this.row('time', this.seg('time', [['now', t('now')], ['morning', t('morning')], ['day', t('day')], ['evening', t('evening')], ['night', t('night')]])), this.row('traffic', this.seg('traffic', [[0, t('none')], [1, t('light')], [2, t('normal')], [3, t('heavy')]])),
+        this.row('time', this.seg('time', [['now', t('now')], ['morning', t('morning')], ['day', t('day')], ['evening', t('evening')], ['night', t('night')]])), this.weatherRow(), this.row('traffic', this.seg('traffic', [[0, t('none')], [1, t('light')], [2, t('normal')], [3, t('heavy')]])),
         this.row('quality', this.seg('quality', [['eco', t('eco')], ['auto', t('auto')], ['ultra', t('ultra')]])), this.row('sound', this.seg('sound', [[true, t('on')], [false, t('off')]])), h('div', { class: 'seg', role: 'group' }, ...LANGS.map((l) => h('button', { type: 'button', lang: l, 'aria-pressed': String(getLang() === l), click: () => { s.lang = l; this.host.change('lang'); this.menu(running); } }, { uz: 'O‘zbekcha', ru: 'Русский', en: 'English' }[l]))),
         ...stakeNote(this.host.taxi), h('div', { class: owned ? 'starts' : '' }, h('button', { class: 'go', type: 'button', id: 'go', style: owned ? undefined : 'width:100%', click: () => owned ? this.host.start() : this.showroom() }, !owned ? t('toShowroom') : running ? t('resume') : t('start')), ...(owned ? [h('button', { class: 'go taxi-open', type: 'button', click: () => this.work() }, t('taxi'))] : []))),
       h('div', { class: 'record' }, this.career.el, h('div', { class: 'ask' }, (this.cars = h('button', { class: 'plain showroom-open', type: 'button', click: () => this.showroom() }, t('showroom'))), this.incomeButton(), this.finesButton())), h('div', { class: 'credit' }, osm(), h('button', { type: 'button', click: () => this.open(creditsDialog(() => this.closeDialog()), () => this.closeDialog()) }, t('credits'))));
@@ -118,7 +124,7 @@ export class UI {
   closeDialog() { this.dlg?.remove(); this.dlg = this.leave = null; }
   pause() {
     this.closeDialog(); const K: [string, Key][] = [['W A S D', 'kDrive'], ['Space', 'kHand'], ['Shift', 'kNitro'], ['C', 'kCam'], ['V', 'kCabin'], ['Q', 'kBack'], ['Z  B', 'kSignals'], ['X', 'kHazard'], ['L', 'kLights'], ['F', 'kHigh'], ['H', 'kHorn'], ['I', 'kCruise'], ['R', 'kReset'], ['M', 'map'], ['P', 'kTaxi'], ['Y  N', 'kAnswer'], ...PLACE_KINDS.map((k): [string, Key] => [PLACE_LOOKS[k].letter, PLACE_LOOKS[k].nearest]), ['Esc', 'kPause']], go = h('button', { class: 'go', type: 'button', click: () => this.host.resume() }, t('resume'));
-    this.dlg = h('div', { class: 'veil' }, h('div', { class: 'panel pause', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('pause') }, h('div', { class: 'acts' }, h('h2', {}, t('pause')), go, h('button', { class: 'plain', type: 'button', click: () => { this.host.resume(); this.host.act('map'); } }, t('map')), h('button', { class: 'plain', type: 'button', click: () => { this.host.resume(); this.host.act('reset'); } }, t('kReset')), this.incomeButton(), this.finesButton(), h('button', { class: 'plain', type: 'button', click: () => this.host.toMenu() }, t('menu')), this.row('time', this.seg('time', [['now', t('now')], ['morning', t('morning')], ['day', t('day')]])), this.seg('time', [['evening', t('evening')], ['night', t('night')]]), ...(TOUCH ? [this.row('sound', this.seg('sound', [[true, t('on')], [false, t('off')]]))] : [])), TOUCH ? h('div', { class: 'keys help' }, h('h3', {}, t('keys')), h('p', {}, t('touchHelp'))) : h('div', { class: 'keys' }, h('h3', {}, t('keys')), ...K.flatMap(([k, l]) => [h('kbd', {}, k), h('span', {}, t(l))])))); this.root.append(this.dlg); go.focus();
+    this.dlg = h('div', { class: 'veil' }, h('div', { class: 'panel pause', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('pause') }, h('div', { class: 'acts' }, h('h2', {}, t('pause')), go, h('button', { class: 'plain', type: 'button', click: () => { this.host.resume(); this.host.act('map'); } }, t('map')), h('button', { class: 'plain', type: 'button', click: () => { this.host.resume(); this.host.act('reset'); } }, t('kReset')), this.incomeButton(), this.finesButton(), h('button', { class: 'plain', type: 'button', click: () => this.host.toMenu() }, t('menu')), this.row('time', this.seg('time', [['now', t('now')], ['morning', t('morning')], ['day', t('day')]])), this.seg('time', [['evening', t('evening')], ['night', t('night')]]), this.weatherRow(), ...(TOUCH ? [this.row('sound', this.seg('sound', [[true, t('on')], [false, t('off')]]))] : [])), TOUCH ? h('div', { class: 'keys help' }, h('h3', {}, t('keys')), h('p', {}, t('touchHelp'))) : h('div', { class: 'keys' }, h('h3', {}, t('keys')), ...K.flatMap(([k, l]) => [h('kbd', {}, k), h('span', {}, t(l))])))); this.root.append(this.dlg); go.focus();
   }
   /** Full map: pick a destination while driving, or a starting point from the menu. */
   map() {

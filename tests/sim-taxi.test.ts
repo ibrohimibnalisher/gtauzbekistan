@@ -110,14 +110,14 @@ describe('services and giving up', () => {
   it('let the player skip an offer for free', () => { start(); until(() => shift().phase === 'offer'); sim.command({ do: 'taxiSkip' }); expect(shift().phase).toBe('waiting'); expect(career.state.taxi.services).toEqual({}); });
   it('say what giving up costs before the player does it', () => {
     start(); until(() => shift().phase === 'offer'); expect(sim.modes.taxi.cancelStars).toBeNull(); accept(); expect(sim.modes.taxi.cancelStars).toBeNull(); sim.command({ do: 'taxiCancel' }); expect(career.state.taxi.services).toEqual({}); expect(sim.route).toBeNull();
-    board(); expect(sim.modes.taxi.cancelStars).toBe(1); sim.command({ do: 'taxiCancel' }); expect(career.state.taxi.services.toychoq).toEqual({ ratings: [1], trips: 0 });
-    start('xurjun'); accept(); expect(sim.modes.taxi.cancelStars).toBe(3); sim.command({ do: 'taxiCancel' }); expect(career.state.taxi.services.xurjun).toEqual({ ratings: [3], trips: 0 });
+    board(); expect(sim.modes.taxi.cancelStars).toBe(1); sim.command({ do: 'taxiCancel' }); expect(career.state.taxi.services.toychoq).toEqual({ ratings: [1], trips: 0, km: 0, earned: 0 });
+    start('xurjun'); accept(); expect(sim.modes.taxi.cancelStars).toBe(3); sim.command({ do: 'taxiCancel' }); expect(career.state.taxi.services.xurjun).toEqual({ ratings: [3], trips: 0, km: 0, earned: 0 });
   });
   it('count a jump across the map and the end of the shift as giving up', () => {
     start(); board(); sim.command({ do: 'place', x: 500, z: 500 }); expect(career.state.taxi.services.toychoq!.ratings).toEqual([1]); board(); sim.command({ do: 'taxiEnd' }); expect(career.state.taxi.services.toychoq!.ratings).toEqual([1, 1]); expect(sim.modes.taxi.shift).toBeNull();
   });
   it('send nothing for a while when the rating is low', () => {
-    career.state.taxi.services.toychoq = { ratings: [3, 3, 3, 3], trips: 4 }; start(); board(); sim.command({ do: 'taxiCancel' }); log.push(...sim.drain()); expect(got('taxiPaused')).toMatchObject([{ seconds: 90 }]); run(85); expect(shift().phase).toBe('waiting'); until(() => shift().phase === 'offer', 12);
+    career.state.taxi.services.toychoq = { ratings: [3, 3, 3, 3], trips: 4, km: 8, earned: 20_000 }; start(); board(); sim.command({ do: 'taxiCancel' }); log.push(...sim.drain()); expect(got('taxiPaused')).toMatchObject([{ seconds: 90 }]); run(85); expect(shift().phase).toBe('waiting'); until(() => shift().phase === 'offer', 12);
   });
 });
 

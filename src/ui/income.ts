@@ -4,7 +4,7 @@ import { carById } from '../car/specs';
 import { fill, meters, sum, t } from '../i18n';
 import { fact, h, veil } from './dom';
 
-const minutes = (days: number) => fill('driving', { n: Math.max(1, Math.ceil(days * DAY_MINUTES)) });
+export const minutes = (days: number) => fill('driving', { n: Math.max(1, Math.ceil(days * DAY_MINUTES)) });
 /** A way already driven is rounded down and one still to go up, so that no promise comes too early. */
 const tidy = (m: number) => meters(m).replace(/\.0(?= )/, ''), done = (km: number) => tidy(Math.floor(km * 100) * 10), toGo = (km: number) => tidy(Math.max(10, Math.ceil(km * 100) * 10));
 const km = (n: number) => `${n} ${t('km')}`;
