@@ -141,6 +141,8 @@ export class Game implements Host {
   start() { if (!this.career.has(this.viewed)) return; if (TOUCH) void fillScreen().then(() => { if (innerWidth < innerHeight) this.ui.toast(t('layPhone')); }); if (this.viewed !== this.career.state.current) this.command({ do: 'take', id: this.viewed }); this.tryColor(null); this.pace.settle(); this.mode = 'drive'; this.engine(); if (this.sky.night > 0.25 && !this.sim.lamps.on) this.sim.command({ do: 'lights' }); this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); }
   resume() { this.ui.closeDialog(); this.mode = 'drive'; this.input.clear(); this.last = performance.now(); }
   mapClosed() { if (this.mode === 'pause') this.resume(); }
+  /** Draws the drive once behind the loading screen, so that the graphics chip prepares its materials there and not in the first seconds on the road. */
+  warm() { this.mode = 'drive'; this.camera.clearViewOffset(); this.frame(0); this.mode = 'menu'; this.frame(0); }
   toMenu() { this.mode = 'menu'; this.sim.command({ do: 'halt' }); this.keep(); this.ui.menu(true); }
   route(x: number, z: number) { this.sim.command({ do: 'route', x, z }); return !this.happen().some((e) => e.type === 'noRoute'); }
   routeTo(kind: PlaceKind) { this.sim.command({ do: 'routeTo', kind }); return !this.happen().some((e) => e.type === 'noRoute'); }
