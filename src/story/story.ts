@@ -41,7 +41,7 @@ export type StoryCommand =
   | { do: 'storyRetry' | 'storyLeave' };
 export type StoryEvent =
   | { type: 'storyBegan'; episode: number } | { type: 'storyStep'; step: number } | { type: 'storyRefused' }
-  | ({ type: 'storyMood'; kind: 'ride' | 'food' } & Felt)
+  | ({ type: 'storyMood' } & Felt)
   | { type: 'storyFailed'; failure: StoryFailure } | { type: 'storyDone'; episode: number; reward: Play['reward'] } | { type: 'storyOver' };
 const COMMANDS: Record<StoryCommand['do'], true> = { storyStart: true, storyNext: true, storySkip: true, storyRetry: true, storyLeave: true };
 export const isStoryCommand = (c: { do: string }): c is StoryCommand => c.do in COMMANDS;
@@ -70,12 +70,14 @@ export class Story implements Mode<StoryCommand> {
     if (s.do !== 'ride' || p.phase !== 'trip') return null; let t = this.spoken - CHAT.first; for (const l of s.chat) { if (t < 0) return null; const long = CHAT.least + CHAT.letter * l[1].length; if (t < long) return l; t -= long + CHAT.pause; } return null;
   }
   /** Who stands at the kerb: the one the player talks to, or is on the way to. */
-  get present(): { who: CastId; at: Point; /** They look at the car. */ talking: boolean } | null { return this.meeting && { ...this.meeting, talking: this.play!.phase === 'talk' }; }
+  get present(): { who: CastId; at: Point; /** They look at the car. */ talking: boolean } | null { const s = this.task; return this.meeting && { ...this.meeting, talking: s?.do === 'talk' && !!s.with }; }
   /** Where the player has to get to. */
   get goal(): Point | null {
     const p = this.play, s = this.task; if (!p || !s) return null;
     switch (p.phase) { case 'go': return s.do === 'drive' ? this.stopOf(s.to) : null; case 'walk': return this.meeting!.at; case 'pickup': case 'boarding': return this.order!.from; case 'trip': case 'leaving': return this.order!.to; default: return null; }
   }
+  /** Where the step begins that would be tried again. */
+  get again(): Stop | null { const p = this.play; return p && this.stopOf(placeAt(p.episode, p.step)); }
   /** The step as the taxi scene draws an order: people getting in and out, and the mark on the road. */
   get asTaxi(): TaxiView {
     const p = this.play!, { goal } = this, ride = this.order && !['talk', 'go', 'walk', 'failed', 'done'].includes(p.phase), phase: Phase = ride ? (p.phase as Phase) : 'trip';
@@ -111,7 +113,7 @@ export class Story implements Mode<StoryCommand> {
     const p = this.play!, { shell } = this, { steps } = EPISODES[p.episode]; while (p.step < steps.length && instant(steps[p.step])) p.step++;
     p.clock = p.mood = null; p.line = p.progress = 0; this.order = null; this.retry = 0; shell.lead(null); if (p.step >= steps.length) return this.finish();
     const s = steps[p.step], { story } = shell.career.state; if (p.episode === story.done) shell.career.reachStory(p.step); shell.sit(carAt(p.episode, p.step));
-    if (s.do === 'talk') { p.phase = 'talk'; const spot = placeAt(p.episode, p.step); if (!s.with) this.meeting = null; else if (this.meeting?.who !== s.with) { const before = steps[p.step - 1]; this.meeting = { who: s.with, at: before?.do === 'walk' && before.who === s.with ? this.pavement(this.stopOf(spot), before.off) : this.stopOf(spot).kerb }; } }
+    if (s.do === 'talk') { p.phase = 'talk'; const spot = placeAt(p.episode, p.step); if (!s.with) { const rode = steps.slice(0, p.step).filter((o) => !instant(o)).pop(); this.meeting = rode?.do === 'ride' ? { who: rode.who, at: this.stopOf(rode.to).kerb } : null; } else if (this.meeting?.who !== s.with) { const before = steps[p.step - 1]; this.meeting = { who: s.with, at: before?.do === 'walk' && before.who === s.with ? this.pavement(this.stopOf(spot), before.off) : this.stopOf(spot).kerb }; } }
     else if (s.do === 'walk') { p.phase = 'walk'; p.clock = s.seconds ?? null; this.meeting = { who: s.who, at: this.pavement(this.stopOf(s.to), s.off) }; }
     else if (s.do === 'drive') {
       const to = this.stopOf(s.to), after = steps.slice(p.step + 1).find((o) => !instant(o)); p.phase = 'go'; this.meeting = after?.do === 'talk' && after.with ? { who: after.with, at: to.kerb } : null;
@@ -150,7 +152,7 @@ export class Story implements Mode<StoryCommand> {
     this.guide(seen); const goal = this.goal as Stop, there = away(goal, seen) < STOP.reach && !walker;
     if (p.mood !== null && !getting) {
       // Glass bears rough driving as badly as a passenger who has asked for a smooth ride.
-      const kind = s.do === 'ride' ? 'ride' : 'food', route = this.shell.route(), { mood, felt } = this.feeling.step(seen, { kind, wish: s.do === 'ride' ? s.wish : 'smooth', clock: p.clock, going: true, ranRed, left: route ? route.left : null }, p.mood); p.mood = mood; events.push(...felt.map((f) => ({ type: 'storyMood' as const, kind: kind as 'ride' | 'food', ...f })));
+      const kind = s.do === 'ride' ? 'ride' : 'food', route = this.shell.route(), { mood, felt } = this.feeling.step(seen, { kind, wish: s.do === 'ride' ? s.wish : 'smooth', clock: p.clock, going: true, ranRed, left: route ? route.left : null }, p.mood); p.mood = mood; events.push(...felt.map((f) => ({ type: 'storyMood' as const, ...f })));
       if (mood <= 0) { if (s.do !== 'ride') return [...events, ...this.fail('care')]; p.phase = 'quit'; p.progress = 0; this.shell.lead(null); return events; }
     }
     if (p.phase === 'trip') this.spoken += dt;
@@ -167,4 +169,4 @@ export class Story implements Mode<StoryCommand> {
   private guide(seen: Seen) { const goal = this.goal!; this.retry -= seen.dt; if (this.shell.route() || this.retry > 0 || away(goal, seen) < 40) return; this.retry = 2; this.shell.lead(goal); }
 }
 /** The story as the view and the menus see it. */
-export type StoryView = Pick<Story, 'play' | 'on' | 'task' | 'books' | 'said' | 'present' | 'goal' | 'asTaxi' | 'opening' | 'still'>;
+export type StoryView = Pick<Story, 'play' | 'on' | 'task' | 'books' | 'said' | 'present' | 'goal' | 'asTaxi' | 'opening' | 'still' | 'again'>;

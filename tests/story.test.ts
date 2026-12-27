@@ -77,7 +77,8 @@ describe('playing the story', () => {
     command({ do: 'storyRetry' }); expect(play()).toMatchObject({ step, phase: 'go', failure: null }); expect(play().clock).toBeCloseTo(clock!, -1);
   });
   it('fails when the glass breaks, and when the passenger has had enough', () => {
-    const rough = () => { for (let i = 0; i < 3000 && play().phase !== 'failed'; i++) { if (i % 100 === 0) sim.car.u = 22; tick({ ...REST, handbrake: false, brake: i % 100 < 90 ? 1 : 0 }); } };
+    /** Hard braking on the same bit of road over and over. */
+    const rough = () => { const { x, z, yaw } = sim.car; for (let i = 0; i < 3000 && play().phase !== 'failed'; i++) { if (i % 100 === 0) { sim.car.place(x, z, yaw); sim.car.u = 22; } tick({ ...REST, handbrake: false, brake: i % 100 < 90 ? 1 : 0 }); } };
     setUp({ story: { done: 2, step: 0 } }); command({ do: 'storyStart', episode: 2 }); jump((s) => s.do === 'drive' && !!s.care); const { step } = play(); expect(play().mood).toBe(100); rough(); expect(play().failure).toBe('care'); command({ do: 'storyRetry' }); expect(play()).toMatchObject({ step, mood: 100 });
     setUp({ story: { done: 1, step: 0 } }); command({ do: 'storyStart', episode: 1 }); jump((s) => s.do === 'ride'); while (play().phase !== 'trip') act(45); rough(); expect(play().failure).toBe('mood'); expect(story().books.till).toBe(0);
   });
