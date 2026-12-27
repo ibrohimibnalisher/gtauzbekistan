@@ -1,0 +1,2 @@
+# Windows must not change line ends: the built files are compared by checksum.
+* -text
