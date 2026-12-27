@@ -11,7 +11,7 @@ import { BEHIND, canRace, COUNTDOWN, FETCH, fieldFor, GRID, LAPS, MAX_RIVALS, OF
 import { trackById, type Track, type TrackId } from './track';
 
 /** `cars`: what the rivals drive, in turn; without it the core picks an even field. */
-export interface RaceSetup { track: TrackId; car: CarId; rivals: number; laps: Laps; cars?: CarId[] }
+export interface RaceSetup { track: TrackId; car: CarId; rivals: number; laps: Laps; cars?: CarId[]; /** Part of the story: it brings no prize of its own and leaves no record. */ told?: boolean }
 export type RaceCommand = ({ do: 'raceStart' } & RaceSetup) | { do: 'raceRestart' | 'raceEnd' };
 /** One row of the results. `who` is null for the player; `guess`: still on the way, the time is worked out from the pace so far. */
 export interface Result { who: number | null; car: CarId; time: number; best: number | null; guess: boolean }
@@ -63,6 +63,10 @@ export class Race implements Mode<RaceCommand> {
     if (!trackById(track) || !canRace(car) || !LAPS.includes(laps) || !Number.isInteger(rivals) || rivals < 1 || rivals > MAX_RIVALS || setup.cars?.some((id) => !canRace(id))) return [{ type: 'raceRefused', reason: 'unknown' }];
     this.home ??= this.shell.home(); this.shell.close(true); this.shell.sit(car); this.shell.career.training = true; return this.line(setup);
   }
+  /** A race of the story, which lends the car and brings the player back by itself. */
+  stage(setup: RaceSetup): RaceEvent[] { this.shell.close(true); this.shell.sit(setup.car); return this.line({ ...setup, told: true }); }
+  /** Clears the track after it. */
+  clear() { if (!this.heat) return; this.heat = null; this.racers = []; this.shell.close(false); }
   /** Everybody to the grid. */
   private line(setup: RaceSetup): RaceEvent[] {
     const { rnd } = this.shell, track = trackById(setup.track)!, n = setup.rivals, cars = setup.cars?.length ? setup.cars : fieldFor(setup.car, 4, rnd), shuffle = <T>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -110,8 +114,8 @@ export class Race implements Mode<RaceCommand> {
     if (h.astray === 'offTrack' && !h.fetch) { this.recover(); out.push({ type: 'raceFetched' }); }
     if (lap && me.splits.length < h.setup.laps) out.push({ type: 'raceLap', lap: me.splits.length, time: lapTimes(me.splits).at(-1)! });
     if (lap && me.splits.length === h.setup.laps) {
-      const place = this.results().findIndex((r) => r.who === null) + 1, bestLap = Math.min(...lapTimes(me.splits)), { career } = this.shell, gain = prize((track.len * h.setup.laps) / 1000, h.setup.rivals + 1 - place);
-      h.phase = 'finished'; h.astray = null; h.outcome = { place, time: me.splits.at(-1)!, bestLap, record: career.finishRace(track.id, place === 1, bestLap), ...gain }; out.push({ type: 'raceDone', outcome: h.outcome }, ...career.earn(gain));
+      const place = this.results().findIndex((r) => r.who === null) + 1, bestLap = Math.min(...lapTimes(me.splits)), { career } = this.shell, { told } = h.setup, gain = told ? { money: 0, xp: 0 } : prize((track.len * h.setup.laps) / 1000, h.setup.rivals + 1 - place);
+      h.phase = 'finished'; h.astray = null; h.outcome = { place, time: me.splits.at(-1)!, bestLap, record: !told && career.finishRace(track.id, place === 1, bestLap), ...gain }; out.push({ type: 'raceDone', outcome: h.outcome }, ...(told ? [] : career.earn(gain)));
     }
     return out;
   }

@@ -79,7 +79,7 @@ export class Sim {
     if (isModeCommand(c)) return this.play(c);
     const l = this.lamps, { away, race, yard, story } = this.modes;
     // A race is driven on its track and the exam on its yard, and both on wheels. The story leads the way itself.
-    if (away) { if (c.do === 'reset' && !story.on) { if (race.on) race.recover(); else this.events.push(...yard.recover()); this.events.push({ type: 'backOnRoad' }); return; } if (c.do === 'place' || c.do === 'route' || c.do === 'routeTo' || c.do === 'clearRoute' || c.do === 'door' && (!story.on || story.still) || c.do === 'reset' && story.still) return; }
+    if (away) { if (c.do === 'reset' && (race.on || !story.on)) { if (race.on) race.recover(); else this.events.push(...yard.recover()); this.events.push({ type: 'backOnRoad' }); return; } if (c.do === 'place' || c.do === 'route' || c.do === 'routeTo' || c.do === 'clearRoute' || c.do === 'door' && (!story.on || race.on || story.still) || c.do === 'reset' && story.still) return; }
     switch (c.do) {
       case 'door': this.door(); break;
       case 'purchase': this.purchase(c.good); break;
@@ -111,7 +111,7 @@ export class Sim {
   /** How high the ground is under the player's feet. */
   get footing() { const p = this.standing; return HEIGHT[this.map.surface(p.x, p.z)]; }
   /** What `door` would do now, if anything. */
-  get chance(): Chance | null { return this.walker ? this.walker.chance(this.car) : this.car.kmh < 4 && !this.patrol.stop && (!this.modes.away || this.modes.story.on && !this.modes.story.still) ? { do: 'leaveCar' } : null; }
+  get chance(): Chance | null { return this.walker ? this.walker.chance(this.car) : this.car.kmh < 4 && !this.patrol.stop && (!this.modes.away || this.modes.story.on && !this.modes.race.on && !this.modes.story.still) ? { do: 'leaveCar' } : null; }
   private door() {
     const w = this.walker, c = this.chance; if (!w) { if (!c) { this.events.push({ type: 'tooFast' }); return; } const out = new Walker(this.map); out.breath = this.breath; if (!out.leave(this.car)) { this.events.push({ type: 'doorsBlocked' }); return; } this.car.u = this.car.v = this.car.r = 0; this.cruise = null; this.walker = out; this.events.push({ type: 'leftCar' }); return; }
     if (c?.do === 'getIn') this.sitDown(); else if (c?.do === 'goIn') { w.goIn(c.venue); this.events.push({ type: 'wentIn', venue: c.venue }); } else if (c?.do === 'goUp' || c?.do === 'goDown') { w.ride(c.do === 'goUp'); this.events.push({ type: 'tookLift', venue: w.inside!.venue }); } else if (c?.do === 'goOut') { const { venue } = w.inside!; w.goOut(); this.events.push({ type: 'wentOut', venue }); }
@@ -208,7 +208,7 @@ export class Sim {
     for (const f of [1, -1]) for (const r of [-1, 1]) { const x = (f * s.wheelbase) / 2, y = (r * s.track) / 2, px = c.x + cs * x - sn * y, pz = c.z + sn * x + cs * y, g = this.field?.height(px, pz) ?? HEIGHT[this.map.surface(px, pz)]; this.ground[i] += (g - this.ground[i]) * k; i++; }
   }
   private navigate() {
-    const r = this.route, c = this.car, { race } = this.modes; if (race.on) { this.at = race.standing!.at; return; } if (!r) return; const p = progress(r, c.x, c.z); this.at = p.s; this.turn = p.turn;
+    const r = this.route, c = this.car, { race } = this.modes; if (race.on) { this.route = race.route; this.turn = null; this.at = race.standing!.at; return; } if (!r) return; const p = progress(r, c.x, c.z); this.at = p.s; this.turn = p.turn;
     if (r.len - p.s < 14 && p.d < 25) { this.route = null; this.turn = null; this.events.push({ type: 'arrived' }); return; }
     this.off = p.d > 24 ? this.off + 0.2 : 0;
     if (this.off > 1.5) { this.off = 0; const n = findRoute(this.map, c.x, c.z, c.yaw, r.tx, r.tz); if (n) { this.route = n; this.events.push({ type: 'rerouted' }); } }
