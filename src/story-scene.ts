@@ -27,13 +27,13 @@ export class StoryScene {
   film(cam: THREE.PerspectiveCamera, map: CityMap, story: StoryView, car: CarBody, walker: Walker | null): number {
     const p = story.present, line = story.said;
     if (p?.talking && line) {
-      const me = this.standing(p.at, car, walker), hero = line[0] === 'jahongir', from = hero ? p.at : me, to = hero ? me : p.at, d = Math.hypot(to.x - from.x, to.z - from.z) || 1, x = (to.x - from.x) / d, z = (to.z - from.z) / d, off = 0.62, back = 1.15;
+      const me = this.standing(p.at, car, walker), hero = line[0] === 'jahongir', from = hero ? p.at : me, to = hero ? me : p.at, d = Math.hypot(to.x - from.x, to.z - from.z) || 1, x = (to.x - from.x) / d, z = (to.z - from.z) / d, off = 0.62, back = 1.4;
       const spot = (s: number) => ({ x: from.x - x * back - z * off * s, z: from.z - z * back + x * off * s }), clear = (s: number) => { const q = spot(s), l = car.spec.length / 2 + 0.3, w = car.spec.width / 2 + 0.3, dx = q.x - car.x, dz = q.z - car.z, u = dx * Math.cos(car.yaw) + dz * Math.sin(car.yaw), v = dz * Math.cos(car.yaw) - dx * Math.sin(car.yaw); return !map.contacts(q.x, q.z, 0.25).length && !(Math.abs(u) < l && Math.abs(v) < w); };
       // One side for the whole shot: the camera must not jump while somebody speaks.
       const shot = `${p.who}${hero}${from.x.toFixed()}`; if (shot !== this.shot) { this.shot = shot; this.side = [1, -1].find(clear) ?? 1; } const c = spot(this.side);
-      cam.position.set(c.x, PAVEMENT + 1.74, c.z); cam.lookAt(to.x + z * 0.12 * this.side, PAVEMENT + EYES - 0.12, to.z - x * 0.12 * this.side); return 40;
+      cam.position.set(c.x, PAVEMENT + 1.74, c.z); cam.lookAt(to.x + z * 0.12 * this.side, PAVEMENT + EYES - 0.34, to.z - x * 0.12 * this.side); return 40;
     }
     this.shot = ''; const c = walker ?? car, r = walker ? 3 : 5.6 + Math.max(0, car.spec.length - 4.4), a = c.yaw + 0.75 + this.time * 0.045, seen = map.sight(c.x, c.z, c.x + Math.cos(a) * r * 1.1, c.z + Math.sin(a) * r * 1.1), k = Math.max(0.35, Math.min(1, seen * 0.92));
-    cam.position.set(c.x + Math.cos(a) * r * k, walker ? 1.75 : 1.5, c.z + Math.sin(a) * r * k); cam.lookAt(c.x, walker ? 1.35 : 0.8, c.z); return 46;
+    cam.position.set(c.x + Math.cos(a) * r * k, walker ? 1.75 : 1.5, c.z + Math.sin(a) * r * k); cam.lookAt(c.x, walker ? 1.05 : 0.6, c.z); return 46;
   }
 }
