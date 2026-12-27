@@ -73,6 +73,10 @@ describe('saving', () => {
     const { career, status } = loadCareer(storage({ [KEY]: fixture(9) }), []); expect(status).toBe('loaded'); expect(career.state.races.square?.runs).toBe(3); expect(career.state.exam).toEqual(new Career([]).state.exam); expect(career.state.licence).toBe(true); expect('settledOn' in career.state).toBe(false);
     const s = storage(); career.finishTheory(19); career.finishYard(20); career.practised('hill'); saveCareer(s, career); expect(loadCareer(s, []).career.state.exam).toEqual({ theory: true, yard: true, bestTheory: 19, bestYard: 20, practised: ['hill'], earned: true });
   });
+  it('opens a save written by version 10, with the story not begun, and keeps how far it has come since', () => {
+    const { career, status } = loadCareer(storage({ [KEY]: fixture(10) }), []); expect(status).toBe('loaded'); expect(career.state.exam.bestTheory).toBe(19); expect(career.state.story).toEqual({ done: 0, step: 0 });
+    const s = storage(); career.finishEpisode({ money: 0, xp: 0 }); career.reachStory(4); saveCareer(s, career); expect(loadCareer(s, []).career.state.story).toEqual({ done: 1, step: 4 });
+  });
   it('gives the licence to a player of version 9 who had paid everything and was waiting for it', () => {
     const away = (settledOn: number | null) => { const save = JSON.parse(fixture(9)); Object.assign(save.state, { licence: false, penaltyPoints: 12, settledOn, fines: [] }); return loadCareer(storage({ [KEY]: JSON.stringify(save) }), []).career.state; };
     expect(away(9)).toMatchObject({ licence: true, penaltyPoints: 0 }); expect(away(null)).toMatchObject({ licence: false, penaltyPoints: 12 });
@@ -111,7 +115,8 @@ describe('saving', () => {
     ['a patrol stop without its state', fixture(5).replace(',"refusing":true', '')],
     ['a taxi review that is not a grade', fixture(6).replace('[5,4,5,5]', '[5,9]')],
     ['a taxi service nobody knows', fixture(6).replace('"xurjun"', '"yoq"')],
-    ['an exercise nobody knows', JSON.stringify({ version: 10, state: { ...new Career([]).state, exam: { ...new Career([]).state.exam, practised: ['flying'] } } })],
+    ['a story step that is not a number', JSON.stringify({ version: 11, state: { ...new Career([]).state, story: { done: 1, step: null } } })],
+    ['an exercise nobody knows', JSON.stringify({ version: 11, state: { ...new Career([]).state, exam: { ...new Career([]).state.exam, practised: ['flying'] } } })],
     ['a fine without an amount', V1.replace('"amount":4000,', '')],
   ])('sets aside %s instead of crashing or losing it', (_, text) => {
     const s = storage({ [KEY]: text }), { career, status } = loadCareer(s, []);

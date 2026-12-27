@@ -3,6 +3,7 @@ import { Career, type CareerState } from './career';
 import type { Checkpoint } from './checkpoints';
 import { isExamRecord, newExamRecord } from '../exam/record';
 import { newRaceRecord } from '../race/record';
+import { isStoryRecord, newStoryRecord } from '../story/record';
 import { newTaxiRecord } from '../taxi/record';
 import { SERVICES } from '../taxi/rules';
 import { CAR_COSTS, FIRST_CAR, FUELS } from './rules';
@@ -10,7 +11,7 @@ import { CAR_COSTS, FIRST_CAR, FUELS } from './rules';
 /** Where the settings are stored. Up to version 3 they held the colours, `{ colors: { mitti: 0xf2efe6 } }`, free to change. They are only read here, never removed: a career is not stored again until something changes. */
 export const SETTINGS_KEY = 'toshkent-kochalari';
 const KEY = `${SETTINGS_KEY}.career`;
-const VERSION = 10;
+const VERSION = 11;
 /** Step n turns a version n save into version n + 1. Add one, and a fixture in tests, whenever CareerState changes. */
 const MIGRATIONS: Record<number, (state: any, oldColor: OldColor) => unknown> = {
   1: (s) => ({ ...s, stop: null }),
@@ -25,6 +26,7 @@ const MIGRATIONS: Record<number, (state: any, oldColor: OldColor) => unknown> = 
   8: (s) => ({ ...s, races: newRaceRecord() }),
   // A taken licence used to come back a day after the last fine was paid. Whoever was already waiting has it now; from here on it takes the exams.
   9: ({ settledOn, ...s }) => ({ ...s, exam: newExamRecord(), ...(!s.licence && settledOn !== null && { licence: true, penaltyPoints: 0 }) }),
+  10: (s) => ({ ...s, story: newStoryRecord() }),
 };
 
 /** Cars that were drawn by hand and have left the game, with what they cost. */
@@ -88,5 +90,5 @@ function isCareer(s: any): s is CareerState {
     && s.fines.every((f: any) => finite(f, ['id', 'day', 'amount', 'penaltyPoints', 'kmh', 'limit']) && Array.isArray(f.street) && typeof f.offence === 'string')
     && typeof s.taxi.practised === 'boolean' && Object.entries<any>(s.taxi.services).every(([id, r]) => id in SERVICES && Number.isInteger(r.trips) && finite(r, ['km', 'earned']) && r.ratings.every((n: any) => n >= 1 && n <= 5))
     && Object.values<any>(s.races).every((r) => Number.isInteger(r.runs) && Number.isInteger(r.wins) && r.bestLap > 0)
-    && isExamRecord(s.exam);
+    && isExamRecord(s.exam) && isStoryRecord(s.story);
 }

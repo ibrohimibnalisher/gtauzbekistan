@@ -3,6 +3,7 @@ import { newExamRecord, notePractised, noteTheory, noteYard, type ExamRecord } f
 import type { ExerciseId } from '../exam/ids';
 import { EXAM_REWARD } from '../exam/rules';
 import { newRaceRecord, noteRace, type RaceRecord } from '../race/record';
+import { fleetPay, newStoryRecord, type StoryRecord } from '../story/record';
 import { newTaxiRecord, type TaxiRecord } from '../taxi/record';
 import { LineWatch, type Checkpoint, type LocalName, type ReadSignal } from './checkpoints';
 import {
@@ -46,6 +47,8 @@ export interface CareerState {
   races: RaceRecord;
   /** Exams passed and exercises practised at the exam centre. */
   exam: ExamRecord;
+  /** Episodes of the story, which also tell how large the taxi fleet is. */
+  story: StoryRecord;
 }
 export type CareerEvent =
   /** `checkpoint` names the camera or radar that saw it. */
@@ -58,6 +61,8 @@ export type CareerEvent =
   /** `first`: the player has never earned experience before, so the reward needs explaining. */
   | { type: 'cleanKm'; money: number; xp: number; first: boolean }
   | { type: 'salary'; money: number }
+  /** What the drivers of the player's taxi fleet brought in a game day. */
+  | { type: 'fleetPaid'; money: number }
   /** A game day ended without the salary, though the player drove. */
   | { type: 'noSalary'; reason: 'licence' | 'distance' }
   /** `opens`: the cars that need exactly this level. */
@@ -81,7 +86,7 @@ const unmarked = (): OwnedCar['marks'] => ({ front: 0, rear: 0, left: 0, right: 
 const harm = (impact: number) => (impact > SOFT_HIT ? DAMAGE_RATE * (impact - SOFT_HIT) ** 2 : 0);
 const carsAt = (level: number) => (Object.keys(CAR_COSTS) as CarId[]).filter((id) => CAR_COSTS[id].level === level);
 const newCar = (id: CarId): OwnedCar => ({ color: carById(id).colors[0], fuel: tankSize(id, 'petrol'), fuelKind: 'petrol', damage: 0, marks: unmarked() });
-const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, rent: null, day: 0, penaltyPoints: 0, licence: true, fines: [], nextFine: 1, stop: null, cleanKm: 0, salaryKm: 0, taxi: newTaxiRecord(), races: newRaceRecord(), exam: newExamRecord() });
+const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, rent: null, day: 0, penaltyPoints: 0, licence: true, fines: [], nextFine: 1, stop: null, cleanKm: 0, salaryKm: 0, taxi: newTaxiRecord(), races: newRaceRecord(), exam: newExamRecord(), story: newStoryRecord() });
 
 /** The player's money, record and garage. Knows nothing about graphics, sound or the browser. */
 export class Career {
@@ -189,6 +194,12 @@ export class Career {
     return events;
   }
 
+  /** Notes the step of the newest episode that the player goes on from next time. */
+  reachStory(step: number) { this.data.story.step = step; }
+  /** Notes the newest episode as finished and gives its reward. A car of it joins the player's own. */
+  finishEpisode({ money, xp, car }: { money: number; xp: number; car?: CarId }): CareerEvent[] {
+    const d = this.data; d.story = { done: d.story.done + 1, step: 0 }; if (car) { if (this.rents(car)) d.rent = null; else d.cars[car] ??= newCar(car); } return this.earn({ money, xp });
+  }
   /** Notes a race driven to the end, and tells whether its best lap is the best ever on this track. */
   finishRace(track: string, won: boolean, lap: number): boolean { return noteRace(this.data.races, track, won, lap); }
   /** Pays for something small, such as food. */
@@ -347,6 +358,7 @@ export class Career {
       if (d.licence && d.salaryKm >= SALARY.minKm) events.push({ type: 'salary', money: SALARY.money }, ...this.earn({ money: SALARY.money, xp: 0 }));
       else if (d.salaryKm > PARKED_KM) events.push({ type: 'noSalary', reason: d.licence ? 'distance' : 'licence' });
       d.salaryKm = 0;
+      const brought = fleetPay(d.story); if (brought) events.push({ type: 'fleetPaid', money: brought }, ...this.earn({ money: brought, xp: 0 }));
     }
   }
   private passCheckpoints(elapsed: Elapsed, m: Motion, signal: ReadSignal, events: CareerEvent[]) {

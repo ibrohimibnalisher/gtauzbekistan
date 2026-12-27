@@ -53,6 +53,10 @@ function connected(map: CityMap): Set<number> {
   const middle = map.nearest(0, 0, 400, quiet)!.edge, spread = (go: (a: Arc) => Arc[]) => { const seen = new Set<number>(), todo = map.arcsOf[middle.id].slice(0, 1); for (let a; (a = todo.pop()); ) if (!seen.has(a.id)) { seen.add(a.id); todo.push(...go(a)); } return seen; };
   const out = spread(next), home = spread((a) => back.get(a.id) ?? []); return new Set([...out].filter((id) => home.has(id)));
 }
+/** The stop where the story sends the player: the nearest there is to a point of the city. */
+export function stopAt(map: CityMap, at: { x: number; z: number; name: LocalName }): Stop {
+  const { stops } = cityStops(map), far = (s: Stop) => Math.hypot(s.x - at.x, s.z - at.z); return { ...stops.reduce((a, b) => (far(b) < far(a) ? b : a)), name: at.name };
+}
 /** Stops at the places on the map and along the named streets, and the cafés. The same map always gives the same ones. */
 export function cityStops(map: CityMap): { stops: Stop[]; cafes: Stop[] } {
   if (map.city?.stops) return map.city; const old = known.get(map); if (old) return old;
