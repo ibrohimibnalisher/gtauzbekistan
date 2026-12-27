@@ -50,6 +50,7 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/world/town.ts`, `src/world/squares.ts`: shahar bo'laklarini o'yinchi atrofida yuklash
 - `src/world/venues.ts`, `src/world/shopfronts.ts`: haqiqiy do'kon va kafelar, ularning peshtaxtasi
 - `src/world/landmarks.ts`: mashhur binolar
+- `src/world/survey.ts`: ko'cha panoramasiga qarab belgilangan haqiqiy binolar: joyi, fasad turi, rangi, kerak bo'lsa balandligi. Yangi bino qo'shish uchun shu ro'yxatga bitta qator yoziladi. Panorama rasmlari o'yinga olinmaydi
 
 ## Xarita
 
@@ -62,6 +63,8 @@ python tools/bake-venues.py <xom> <natija>
 node tools/bake-roadside.mjs <natija>
 node tools/pack-city.mjs <natija>         # public/map/ ga joylaydi
 ```
+
+Xaritada yo'q, panoramalarga qarab qo'shilgan narsalar `tools/bake-city.py` ichida: `WIDER` (qatorlar soni), `PAINTED` (ikki yo'nalish faqat chiziq bilan ajratilgan ko'chalar, qolganida beton ajratgich turadi), `FENCED` va `FENCES_LATER` (panjarali ko'chalar), `OPEN` (daraxt to'smaydigan joylar).
 
 ## Mashina modellari
 

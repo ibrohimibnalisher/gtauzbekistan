@@ -10,7 +10,7 @@ import type { Ground } from './modes/mode';
 import { isModeCommand, Modes, type ModeCommand, type ModeEvent } from './modes/modes';
 import { Patrol, type PatrolEvent } from './patrol';
 import { Traffic, type Hit } from './traffic';
-import { along, laneOffset, SERVICE, shownLimit, Surf, type CityMap } from './world/data';
+import { along, laneOffset, SERVICE, shownLimit, Surf, type CityMap, type Edge } from './world/data';
 import { GOODS, type Good } from './walk/goods';
 import { Walker, type Chance, type Steps } from './walk/walker';
 import { signalColor } from './world/signals';
@@ -144,7 +144,9 @@ export class Sim {
   /** Puts the car on the nearest street, in the right-hand lane, facing along it. */
   private place(x: number, z: number) {
     this.sitDown();
-    const n = this.map.nearest(x, z, 250, (e) => e.cls < 6 && e.len > 14) ?? this.map.nearest(x, z, 900, (e) => e.cls !== SERVICE); if (!n) return;
+    // Who already stands in the right-hand lane of a wide street stays there, even if the middle of another one is nearer.
+    const lane = (e: Edge) => { const q = this.map.nearest(x, z, 20, (o) => o === e); return !!q && this.map.arcsOf[e.id].some((a) => { const o = along(a, a.dir ? e.len - q.s : q.s, laneOffset(a, 0)); return Math.hypot(o.x - x, o.z - z) < 0.6; }); };
+    const n = this.map.nearest(x, z, 20, (e) => e.cls < 6 && e.len > 14 && lane(e)) ?? this.map.nearest(x, z, 250, (e) => e.cls < 6 && e.len > 14) ?? this.map.nearest(x, z, 900, (e) => e.cls !== SERVICE); if (!n) return;
     const arc = [...this.map.arcsOf[n.edge.id]].sort((a, b) => Math.abs(wrap(along(a, 1).h - this.car.yaw)) - Math.abs(wrap(along(b, 1).h - this.car.yaw)))[0];
     const s = arc.dir ? n.edge.len - n.s : n.s, m = Math.min(6, n.edge.len / 2), p = along(arc, Math.max(m, Math.min(n.edge.len - m, s)), laneOffset(arc, 0));
     this.car.place(p.x, p.z, p.h); this.cruise = null;

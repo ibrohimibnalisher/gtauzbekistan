@@ -8,6 +8,8 @@ export type Mesh2 = { v: number[]; i: number[] };
 export interface Detail {
   ground: Record<'road' | 'walk' | 'park' | 'yard' | 'water' | 'pitch', Mesh2>;
   kerbs: number[][]; crossings: number[][]; trees: number[]; lamps: number[]; furniture: Record<string, number[][]>; fountains: number[][]; fences: number[][];
+  /** Dividers between two carriageways: width in decimetres, or 0 where it is only paint, then points. */
+  medians?: number[][];
   /** height, base height, style, pitched roof, name, seed, rings */
   buildings: [number, number, number, number, number, number, number[][]][];
   special: Record<string, { ring: number[]; foot: number[]; h: number | null }>;
@@ -70,7 +72,8 @@ export class Square extends Solids {
     for (const b of raw.buildings) if (b[1] < 25) for (const r of b[6]) this.house(r);
     for (const s of Object.values(raw.special)) this.house(s.foot);
     for (const f of raw.fences) { const p = f.slice(0, -1); for (let i = 0; i < p.length - 2; i += 2) this.wall(p[i] / 10, p[i + 1] / 10, p[i + 2] / 10, p[i + 3] / 10); }
-    for (let i = 0; i < raw.trees.length; i += 3) this.post(raw.trees[i] / 10, raw.trees[i + 1] / 10, 0.3);
+    for (const [w, ...p] of raw.medians ?? []) if (w) for (const o of w > 12 ? [-w / 2, w / 2] : [0]) for (let i = 0; i < p.length - 2; i += 2) { const l = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]) || 1, nx = (-(p[i + 3] - p[i + 1]) / l) * o, nz = ((p[i + 2] - p[i]) / l) * o; this.wall((p[i] + nx) / 10, (p[i + 1] + nz) / 10, (p[i + 2] + nx) / 10, (p[i + 3] + nz) / 10); }
+    for (let i = 0; i < raw.trees.length; i += 3) this.post(raw.trees[i] / 10, raw.trees[i + 1] / 10, raw.trees[i + 2] === 2 ? 0.45 : 0.3);
     for (let i = 0; i < raw.lamps.length; i += 4) this.post(raw.lamps[i] / 10, raw.lamps[i + 1] / 10, 0.18);
   }
   holds(x: number, z: number) { return x >= this.x && z >= this.z && x < this.x + this.size && z < this.z + this.size; }
