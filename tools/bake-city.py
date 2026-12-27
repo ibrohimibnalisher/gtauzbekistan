@@ -138,8 +138,12 @@ for e in big:
 # ---------------------------------------------------------------- buildings
 cols = ['id', 'names', 'class', 'height', 'num_floors', 'roof_shape', 'is_underground']
 blds = [b for b in load('building', cols) if not b['is_underground'] and b['class'] != 'roof' and b['g'].geom_type in ('Polygon', 'MultiPolygon') and AREA.intersects(b['g'])]
+NO_TREES = unary_union([Polygon(p).buffer(0) for p in byhand.BARE])                  # streets whose trees are set out by hand
 CLEARED = unary_union([Polygon(p).buffer(0) for p in byhand.PAVE])                  # a house without a known height there is one of those pulled down
 blds = [b for b in blds if b['height'] or b['num_floors'] or not CLEARED.contains(b['g'].centroid)]
+for n, (h, p) in enumerate(byhand.HOUSES):          # drawn by hand, in place of what the map has there
+    p = Polygon(p).buffer(0); blds = [b for b in blds if not (b['g'].intersects(p) and b['g'].intersection(p).area > .3*b['g'].area)]
+    blds.append(dict(id=f'byhand-{n}', names=None, height=h, num_floors=max(1, round(h/3.3)), roof_shape=None, is_underground=False, g=p) | {'class': 'commercial'})
 bfoot = list(shapely.buffer(np.array([b['g'] for b in blds]), 0))
 BT = STRtree(bfoot); say('buildings', len(blds))
 for b, g in zip(blds, bfoot):                     # a small house of a mahalla, by the same signs as in style()
@@ -610,6 +614,7 @@ def bake(tile):
                 if l.geom_type == 'LineString' and l.length > 1: kerbs.append([int(ring.is_ccw == (ring is p.exterior))] + deltas(flat(l.coords)))   # the raised side lies outside the road
     # trees: those on the map, those along the streets, and woods and parks filled at random
     spots = [(x, z, 0, False) for x, z in T_wild[tile]] + [(x, z, k, True) for x, z, k in T_plane[tile]]
+    spots = [q for q in spots if not NO_TREES.contains(Point(q[0], q[1]))]
     for layer, each in ((L_wood, 95), (L_garden, 190)):
         a = layer.near(T)
         if a.is_empty: continue
@@ -621,8 +626,8 @@ def bake(tile):
         for _ in range(int((x1-x0)*(z1-z0)/45)):
             x, z = rnd.uniform(x0, x1), rnd.uniform(z0, z1)
             if a.contains(Point(x, z)): spots.append((x, z, 3 if rnd.random() < .4 else 1, False))
-    for a, b, step in byhand.ROWS:
-        n = int(math.dist(a, b)//step); spots += [(x, z, 1, False) for x, z in ((a[0] + (b[0]-a[0])*q/n, a[1] + (b[1]-a[1])*q/n) for q in range(n + 1)) if i*TILE <= x < (i+1)*TILE and j*TILE <= z < (j+1)*TILE]
+    for a, b, step, *kind in byhand.ROWS:
+        n = int(math.dist(a, b)//step); spots += [(x, z, *(kind or [1]), False) for x, z in ((a[0] + (b[0]-a[0])*q/max(n, 1), a[1] + (b[1]-a[1])*q/max(n, 1)) for q in range(n + 1)) if i*TILE <= x < (i+1)*TILE and j*TILE <= z < (j+1)*TILE]
     taken = shapely.union_all([r.buffer(1.5, quad_segs=1) for r in rooms]); shapely.prepare(taken)
     for p in polys(trod.buffer(-3)):              # a mulberry or an apricot shows above the wall here and there
         x0, z0, x1, z1 = p.bounds

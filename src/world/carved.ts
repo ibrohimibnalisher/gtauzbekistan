@@ -57,6 +57,10 @@ export class Side {
     if (u1 - u0 < 0.005 || y1 - y0 < 0.005) return; s.quad(this.at(u0, y0, d), this.at(u0, y1, d), this.at(u1, y1, d), this.at(u1, y0, d), this.out, col);
     if (s === this.c.wall) s.uv.push(u0, y0, u0, y1, u1, y1, u0, y0, u1, y1, u1, y0);
   }
+  /** Four corners in space, wound so that they are seen from the side `n` points to. */
+  fan(p: number[], q: number[], r: number[], t: number[], n: number[], col: number[]) {
+    const a = q.map((v, i) => v - p[i]), b = r.map((v, i) => v - p[i]), k = (a[1] * b[2] - a[2] * b[1]) * n[0] + (a[2] * b[0] - a[0] * b[2]) * n[1] + (a[0] * b[1] - a[1] * b[0]) * n[2]; if (k >= 0) this.c.plain.quad(p, q, r, t, n, col); else this.c.plain.quad(t, r, q, p, n, col);
+  }
   /** A block standing out of the wall from `d0` to `d1`, seen from the front, the sides, above and below. */
   block(u0: number, y0: number, u1: number, y1: number, d0: number, d1: number, col: number[]) {
     const s = this.c.plain, P = (u: number, y: number, d: number) => this.at(u, y, d), e = [this.ex, 0, this.ez], w = e.map((v) => -v); this.face(u0, y0, u1, y1, d1, col);

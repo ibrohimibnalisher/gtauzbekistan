@@ -65,7 +65,7 @@ function belt(c: Carving, x: number, z: number, r: number, y0: number, y1: numbe
 /** The outline of a dome, wider just above its foot, with a tip. */
 const SWELL: Spot[] = [[0.95, 0], [0.99, 0.1], [1, 0.22], [0.97, 0.36], [0.89, 0.51], [0.77, 0.65], [0.6, 0.78], [0.4, 0.89], [0.18, 0.97], [0.02, 1]];
 /** A dome of glazed bricks; with `ribs` it is folded like a melon in two colours. */
-function dome(c: Carving, x: number, z: number, r: number, y: number, h: number, col: number[], ribs = 0, dark = col, tip = 0.32) {
+export function dome(c: Carving, x: number, z: number, r: number, y: number, h: number, col: number[], ribs = 0, dark = col, tip = 0.32) {
   const line = SWELL.map(([a, b]): Spot => [a * r, y + b * h]), gold = lin(0xd8a63a); turned(c, x, z, [[r * 0.05, y + h * 0.97], [r * 0.1, y + h * (1 + tip * 0.2)], [r * 0.03, y + h * (1 + tip * 0.35)], [r * 0.07, y + h * (1 + tip * 0.55)], [0.01, y + h * (1 + tip)]], gold, 8); if (!ribs) return turned(c, x, z, line, col, 28);
   for (let i = 0; i < ribs; i++) for (let j = 0; j < 4; j++) { const at = (q: number) => { const t = ((i + q / 4) / ribs) * Math.PI * 2, k = 1 + 0.055 * Math.sin((q / 4) * Math.PI); return { t, k }; }, [p, g] = [at(j), at(j + 1)], t = (p.t + g.t) / 2 + (j - 1.5) * 0.12, tone = j === 0 || j === 3 ? dark : col; for (let k = 0; k + 1 < line.length; k++) { const [r0, y0] = line[k], [r1, y1] = line[k + 1], up = r0 - r1, m = Math.hypot(up, y1 - y0), P = (o: { t: number; k: number }, R: number, Y: number) => [x + Math.cos(o.t) * R * o.k, Y, z + Math.sin(o.t) * R * o.k]; c.plain.quad(P(p, r0, y0), P(p, r1, y1), P(g, r1, y1), P(g, r0, y0), [(Math.cos(t) * (y1 - y0)) / m, up / m, (Math.sin(t) * (y1 - y0)) / m], tone); } }
 }
