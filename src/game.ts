@@ -10,7 +10,7 @@ import { Debris } from './car/debris';
 import { loadCar, loaded, unload, type ReadyCar } from './car/ready';
 import { carById, CARS, type CarSpec } from './car/specs';
 import type { Autosave } from './career/autosave';
-import type { Career } from './career/career';
+import type { Career, OwnedCar } from './career/career';
 import type { CareerCommand } from './career/commands';
 import type { CarId } from './career/rules';
 import { CheckpointView } from './checkpoint-view';
@@ -106,7 +106,10 @@ export class Game implements Host {
     this.bind(); this.frame(0); await step(1);
   }
   /** Draws the drive once behind the loading screen, so that the graphics chip prepares its materials there and not in the first seconds on the road. */
-  warm() { this.mode = 'drive'; this.camera.clearViewOffset(); this.frame(0); this.mode = 'menu'; this.frame(0); }
+  warm() { this.mode = 'drive'; this.camera.clearViewOffset(); this.rehearse(); this.frame(0); this.mode = 'menu'; this.frame(0); }
+  private rehearsal: OwnedCar['marks'] | null = null;
+  /** Dents the car once, unseen, and mends it again: the first crash would otherwise stop the picture for half a second. */
+  private rehearse() { const d = this.model.damage; if (d.ready) return; this.rehearsal = { front: 0.4, rear: 0.4, left: 0.3, right: 0.3 }; this.frame(0); this.rehearsal = null; d.forget(); this.frame(0); }
   run() { this.running = true; this.last = performance.now(); const tick = (now: number) => { if (!this.running) return; requestAnimationFrame(tick); const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.frame(dt); this.adapt(dt); }; requestAnimationFrame(tick); }
   stop() { this.running = false; }
 
@@ -141,7 +144,7 @@ export class Game implements Host {
     }
     // The last few stay loaded, so that going back and forth is quick.
     this.models.delete(id); this.models.set(id, m); for (const [old, o] of this.models) { if (this.models.size <= (TOUCH ? 2 : 4)) break; if (o === this.model || old === id) continue; this.models.delete(old); o.dispose(); unload(old, 'fine'); }
-    if (this.model) this.scene.remove(this.model.group); this.model = m; m.group.visible = true; this.scene.add(m.group); this.tryColor(null);
+    if (this.model) this.scene.remove(this.model.group); this.model = m; m.group.visible = true; this.scene.add(m.group); this.tryColor(null); if (this.mode === 'drive') this.rehearse();
   }
   private quality() {
     const q = LOOKS[this.settings.quality], s = this.sky.sun.shadow; this.sky.sun.castShadow = q.shadow > 0; this.pace = new Pace(Math.min(TOUCH ? 0.55 : 0.7, q.max), Math.min(devicePixelRatio, q.max)); this.ratio = this.pace.ratio; if (q.shadow && s.mapSize.x !== q.shadow) { s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; }
@@ -162,7 +165,7 @@ export class Game implements Host {
   // ── what the menus may ask for ──
   start() { if (!this.career.has(this.viewed)) return; if (TOUCH) void fillScreen().then(() => { if (innerWidth < innerHeight) this.ui.toast(t('layPhone')); }); if (this.viewed !== this.career.state.current) this.command({ do: 'take', id: this.viewed }); this.enter(); }
   /** From the menu, or from anywhere to the grid, behind the wheel. */
-  private enter() { this.tryColor(null); this.pace.settle(); this.mode = 'drive'; this.engine(); if (this.sky.night > 0.25 && !this.sim.lamps.on) this.sim.command({ do: 'lights' }); this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); }
+  private enter() { this.tryColor(null); this.pace.settle(); this.mode = 'drive'; this.engine(); if (this.sky.night > 0.25 && !this.sim.lamps.on) this.sim.command({ do: 'lights' }); this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); this.rehearse(); }
   resume() { this.ui.closeDialog(); this.mode = 'drive'; this.input.clear(); this.last = performance.now(); }
   mapClosed() { if (this.mode === 'pause') this.resume(); }
   toMenu() { if (this.race.on) { this.leaveRace(); return; } if (this.yard.on) { this.leaveYard(); return; } if (this.story.on) { this.leaveStory(); return; } this.mode = 'menu'; this.sim.command({ do: 'halt' }); this.keep(); this.ui.menu(true); }
@@ -341,7 +344,7 @@ export class Game implements Host {
     m.group.position.set(x, (g[0] + g[1] + g[2] + g[3]) / 4, z); m.group.rotation.set(-(g[1] + g[3] - g[0] - g[2]) / 2 / s.track, -yaw, (g[0] + g[1] - g[2] - g[3]) / 2 / s.wheelbase);
     const soft = s.mass > 1400 ? 0.8 : 1; m.body.rotation.set(-c.ay * 0.0095 * soft, 0, c.ax * 0.006 * soft); m.body.position.y = Math.sin(this.clock * 42) * 0.0006;
     this.spin -= (c.u * dt) / s.wheelRadius; m.spinners.forEach((o) => (o.rotation.z = this.spin)); m.wheels[0].rotation.y = m.wheels[1].rotation.y = menu ? -0.42 : -c.steer; m.steering.rotation.z = -c.steer * 7;
-    const st: LightState = { low: on, high: l.high, brake: c.gear < 0 ? k.throttle > 0 : k.brake > 0 && !menu, reverse: c.gear < 0, left: b.left, right: b.right }; m.lights(st, n); m.damage.show(this.sim.loan ? undefined : this.career.state.cars[s.id]?.marks); m.gauges(c.kmh, menu ? 0 : c.rpm, this.gear(), 0.8, st, n > 0.3 || l.on); const inside = this.seen === 'cabin' && !menu; m.cabinView(inside, this.seen === 'hood' && !menu);
+    const st: LightState = { low: on, high: l.high, brake: c.gear < 0 ? k.throttle > 0 : k.brake > 0 && !menu, reverse: c.gear < 0, left: b.left, right: b.right }; m.lights(st, n); m.damage.show(this.rehearsal ?? (this.sim.loan ? undefined : this.career.state.cars[s.id]?.marks)); m.gauges(c.kmh, menu ? 0 : c.rpm, this.gear(), 0.8, st, n > 0.3 || l.on); const inside = this.seen === 'cabin' && !menu; m.cabinView(inside, this.seen === 'hood' && !menu);
     const cs = Math.cos(yaw), sn = Math.sin(yaw), nose = s.length / 2 - 0.1; this.beam.position.set(x + cs * nose, 0.75, z + sn * nose); this.beam.target.position.set(x + cs * (nose + 20), l.high ? 0.1 : -0.9, z + sn * (nose + 20)); this.beam.intensity = on ? [0.35, 0.65, 1][m.damage.headlamps] * (l.high ? 1300 : 480) * (0.1 + n * 0.9) * (menu ? 0.45 : 1) : 0;
   }
   /** Behind the shoulder of the player on foot, in the street and inside. */
