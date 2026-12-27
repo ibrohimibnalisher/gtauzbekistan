@@ -47,6 +47,10 @@ export class Town {
   }
   private construct(ms: number) { const end = performance.now() + ms; for (const p of this.pieces.values()) while (p.work) { if (p.work.next().done) p.work = null; if (performance.now() > end) return; } }
   private sweep(x: number, z: number) { for (const [key, p] of this.pieces) if (this.away(p.i, p.j, x, z) > this.reach + SPARE) this.drop(key, p); }
+  /** Hides the city, or brings it back as it was. The plain, the trees and the light of lamps stay for whatever lies outside it. */
+  show(on: boolean) { for (const o of this.group.children) if (o !== this.ground && o !== this.trees.group) o.visible = on; }
+  /** The plain and the lamps go along with a player outside the city; its squares wait. */
+  outside(x: number, z: number, eye: THREE.Vector3) { this.ground.position.x = eye.x; this.ground.position.z = eye.z; this.lamps.update(x, z); }
   update(dt: number, x: number, z: number, eye: THREE.Vector3) {
     this.clock += dt; this.ground.position.x = eye.x; this.ground.position.z = eye.z; this.sweep(x, z);
     if (this.coming < 2) { const [next] = this.wanted(x, z, this.reach); if (next) void this.bring(next.i, next.j); }

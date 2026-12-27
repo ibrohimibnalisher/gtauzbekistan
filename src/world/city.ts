@@ -30,7 +30,7 @@ export const CHUNK = 350;
 
 /** Every square shares its materials with the others. */
 let shared: ReturnType<typeof makeMaterials> | null = null;
-const materials = () => (shared ??= makeMaterials());
+export const materials = () => (shared ??= makeMaterials());
 function makeMaterials() {
   const T = groundTextures(); city.macro.value = T.macro;
   return {
