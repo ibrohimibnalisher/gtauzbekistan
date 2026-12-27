@@ -421,9 +421,9 @@ for e in edges:
         for sd in (1, -1) if not e['ow'] else (1,):
             # Old planes and oaks whose crowns meet over the main streets, a second row behind the pavement, smaller trees elsewhere.
             s = 4
-            while s < ln: todo.append((s, sd, e['w']/2 + (2.1 if big_ else 1.7), 3 if big_ else 2)); s += random.uniform(6.5, 9.5) if big_ else random.uniform(8, 12) * (2.4 if lane_ else 1)
+            while s < ln: todo.append((s, sd, e['w']/2 + (2.1 if big_ else 1.7), 3 if big_ else 2)); s += random.uniform(8.5, 12.5) if big_ else random.uniform(8, 12) * (2.4 if lane_ else 1)
             s = 8
-            while big_ and s < ln: todo.append((s, sd, e['w']/2 + 8.6 + random.uniform(-.6, .8), 4 if random.random() < .16 else 2)); s += random.uniform(8, 14)
+            while big_ and s < ln: todo.append((s, sd, e['w']/2 + 8.6 + random.uniform(-.6, .8), 4 if random.random() < .16 else 2)); s += random.uniform(12, 20)
     if not todo: continue
     at = np.array([t[0] for t in todo]); A, B, M = (shapely.get_coordinates(shapely.line_interpolate_point(e['g'], np.clip(at + d, 0, ln))) for d in (-1, 1, 0))
     D = B - A; D /= np.hypot(D[:, 0], D[:, 1])[:, None] + 1e-9
