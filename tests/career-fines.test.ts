@@ -79,7 +79,7 @@ describe('fines', () => {
   it('takes the money once and keeps the points when a fine is paid', () => {
     const career = new Career([radar]); pass(career, 90);
     const before = career.state.money, { id } = career.state.fines[0];
-    expect(career.payFine(id)).toEqual({ ok: true });
+    expect(career.payFine(id)).toMatchObject({ ok: true });
     expect(career.state.money).toBe(before - 1500);
     expect(career.state.fines).toEqual([]); expect(career.state.penaltyPoints).toBe(2);
     expect(career.payFine(id)).toEqual({ ok: false, reason: 'unknown' });

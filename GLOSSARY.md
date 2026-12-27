@@ -21,6 +21,19 @@ _Avoid_: free roam, sayr
 **Taksi**:
 Yo'lovchi tashish yoki yetkazib berish buyurtmalari bajariladigan rejim.
 
+**Imtihon markazi**:
+**Nazariy imtihon** topshiriladigan va **Avtodrom**ga chiqiladigan joy. Bosh menyudan ochiladi.
+_Avoid_: avtomaktab
+
+**Nazariy imtihon**:
+Yo'l harakati qoidalaridan 20 savol, 25 daqiqa. Guvohnoma uchun birinchi topshiriladigan imtihon.
+
+**Avtodrom**:
+Haydash imtihoni o'tadigan, shahardan ajratilgan yopiq maydon.
+
+**Mashq**:
+**Avtodrom**dagi 15 vazifadan bittasi, masalan qiyalik yoki garaj. Alohida ham, haydash imtihoni ichida ketma-ket ham bajariladi.
+
 **Poyga**:
 Belgilangan trassada raqiblar bilan aylanalar bo'yicha musobaqa rejimi.
 _Avoid_: race, musobaqa

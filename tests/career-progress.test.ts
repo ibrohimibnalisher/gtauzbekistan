@@ -45,20 +45,27 @@ describe('levels', () => {
 
 describe('getting the licence back', () => {
   const lose = () => { const c = new Career([camera]); for (let i = 0; i < 4; i++) runRed(c); expect(c.state.licence).toBe(false); return c; };
-  const payAll = (c: Career) => { for (const f of [...c.state.fines]) expect(c.payFine(f.id)).toEqual({ ok: true }); };
+  const payAll = (c: Career) => { for (const f of [...c.state.fines]) expect(c.payFine(f.id)).toMatchObject({ ok: true }); };
   it('pays no salary while the licence is away, but clean driving still earns the fines back', () => {
     const c = lose(), money = c.state.money, events = [...drive(c, 2), ...wait(c, 1)];
     expect(events.map((e) => e.type)).toEqual(['cleanKm', 'cleanKm', 'noSalary']); expect(c.state.money).toBe(money + 2000);
   });
-  it('returns it with a clean record one game day after the last fine is paid', () => {
+  const pass = (c: Career) => [...c.finishTheory(19).events, ...c.finishYard(35).events];
+  it('returns it with a clean record once both exams are passed and every fine is paid', () => {
     const c = lose(); wait(c, 5); expect(c.state.licence).toBe(false);
-    payAll(c); wait(c, 0.9); expect(c.state.licence).toBe(false);
-    expect(wait(c, 0.2)).toContainEqual({ type: 'licenceReturned' });
-    expect(c.state).toMatchObject({ licence: true, penaltyPoints: 0 });
+    expect(c.finishTheory(20)).toEqual({ passed: true, events: [] }); payAll(c); expect(c.state.licence).toBe(false);
+    expect(c.finishYard(40).events.map((e) => e.type)).toContain('licenceReturned'); expect(c.state).toMatchObject({ licence: true, penaltyPoints: 0 });
   });
-  it('starts the wait over when a new fine arrives', () => {
-    const c = lose(); payAll(c); wait(c, 0.9); runRed(c); wait(c, 0.5); expect(c.state.licence).toBe(false);
-    payAll(c); wait(c, 0.9); expect(c.state.licence).toBe(false);
-    wait(c, 0.2); expect(c.state.licence).toBe(true);
+  it('waits for the last fine when the exams come first', () => {
+    const c = lose(); expect(pass(c)).toEqual([]); expect(c.state.licence).toBe(false); const r = c.payFines(); expect(r.ok && r.events?.map((e) => e.type)).toContain('licenceReturned'); expect(c.state.licence).toBe(true);
+  });
+  it('does not come back for time or money alone', () => { const c = lose(); payAll(c); wait(c, 30); expect(c.state.licence).toBe(false); });
+  it('asks for new exams each time it is taken, and rewards only the first', () => {
+    const c = new Career([camera]); expect(pass(c).map((e) => e.type)).toContain('licenceEarned'); const { money } = c.state; expect(pass(c)).toEqual([]);
+    for (let i = 0; i < 4; i++) runRed(c); expect(c.state.licence).toBe(false); expect(c.state.exam).toMatchObject({ theory: false, yard: false, earned: true }); payAll(c); expect(c.state.licence).toBe(false);
+    expect(pass(c)).toEqual([{ type: 'licenceReturned' }]); expect(c.state.money).toBeLessThan(money);
+  });
+  it('is not given for a failed exam', () => {
+    const c = lose(); payAll(c); expect(c.finishTheory(17).passed).toBe(false); expect(c.finishTheory(18).passed).toBe(true); expect(c.finishYard(100).passed).toBe(false); expect(c.finishYard(null).passed).toBe(false); expect(c.state.licence).toBe(false); expect(c.finishYard(99).passed).toBe(true); expect(c.state.licence).toBe(true);
   });
 });

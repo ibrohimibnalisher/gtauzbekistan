@@ -109,8 +109,6 @@ export const CLEAN_KM = { money: 1000, xp: 20 };
 export const SALARY = { money: 5000, minKm: 1 };
 /** A day with no more driving than this passes without a word about the missing salary. */
 export const PARKED_KM = 0.05;
-/** Game days from paying the last fine until a taken licence returns. Stage 6 replaces this with the exam. */
-export const LICENCE_RETURN_DAYS = 1;
 
 /** Seconds of driving in one game day. Pauses and menus do not count, and the look of the sky is a separate setting. */
 export const DAY_SECONDS = 600;

@@ -1,6 +1,7 @@
 import { carById } from '../car/specs';
 import { Career, type CareerState } from './career';
 import type { Checkpoint } from './checkpoints';
+import { isExamRecord, newExamRecord } from '../exam/record';
 import { newRaceRecord } from '../race/record';
 import { newTaxiRecord } from '../taxi/record';
 import { SERVICES } from '../taxi/rules';
@@ -9,7 +10,7 @@ import { CAR_COSTS, FIRST_CAR, FUELS } from './rules';
 /** Where the settings are stored. Up to version 3 they held the colours, `{ colors: { mitti: 0xf2efe6 } }`, free to change. They are only read here, never removed: a career is not stored again until something changes. */
 export const SETTINGS_KEY = 'toshkent-kochalari';
 const KEY = `${SETTINGS_KEY}.career`;
-const VERSION = 9;
+const VERSION = 10;
 /** Step n turns a version n save into version n + 1. Add one, and a fixture in tests, whenever CareerState changes. */
 const MIGRATIONS: Record<number, (state: any, oldColor: OldColor) => unknown> = {
   1: (s) => ({ ...s, stop: null }),
@@ -22,6 +23,8 @@ const MIGRATIONS: Record<number, (state: any, oldColor: OldColor) => unknown> = 
   // How far and for how much was not counted before.
   7: (s) => ({ ...s, rent: null, taxi: { ...s.taxi, services: Object.fromEntries(Object.entries<any>(s.taxi.services).map(([id, r]) => [id, { ...r, km: 0, earned: 0 }])) } }),
   8: (s) => ({ ...s, races: newRaceRecord() }),
+  // A taken licence used to come back a day after the last fine was paid. Whoever was already waiting has it now; from here on it takes the exams.
+  9: ({ settledOn, ...s }) => ({ ...s, exam: newExamRecord(), ...(!s.licence && settledOn !== null && { licence: true, penaltyPoints: 0 }) }),
 };
 
 /** Cars that were drawn by hand and have left the game, with what they cost. */
@@ -78,11 +81,12 @@ const finite = (o: any, keys: string[]) => keys.every((k) => Number.isFinite(o[k
 /** Checks every field the rules calculate with, so a broken save is refused instead of spreading NaN. */
 function isCareer(s: any): s is CareerState {
   return finite(s, ['money', 'xp', 'day', 'penaltyPoints', 'nextFine', 'cleanKm', 'salaryKm'])
-    && typeof s.licence === 'boolean' && (s.settledOn === null || Number.isFinite(s.settledOn))
+    && typeof s.licence === 'boolean'
     && Object.entries<any>(s.cars).every(([id, c]) => id in CAR_COSTS && finite(c, ['color', 'fuel', 'damage']) && finite(c.marks, ['front', 'rear', 'left', 'right']) && c.fuelKind in FUELS) && !!s.cars[s.current]
     && (s.rent === null || (Number.isFinite(s.rent.until) && !!s.cars[s.rent.id] && Object.keys(s.cars).length > 1))
     && (s.stop === null || (finite(s.stop, ['kmh', 'limit']) && Array.isArray(s.stop.street) && typeof s.stop.refusing === 'boolean' && ['speeding', 'redLight'].includes(s.stop.offence)))
     && s.fines.every((f: any) => finite(f, ['id', 'day', 'amount', 'penaltyPoints', 'kmh', 'limit']) && Array.isArray(f.street) && typeof f.offence === 'string')
     && typeof s.taxi.practised === 'boolean' && Object.entries<any>(s.taxi.services).every(([id, r]) => id in SERVICES && Number.isInteger(r.trips) && finite(r, ['km', 'earned']) && r.ratings.every((n: any) => n >= 1 && n <= 5))
-    && Object.values<any>(s.races).every((r) => Number.isInteger(r.runs) && Number.isInteger(r.wins) && r.bestLap > 0);
+    && Object.values<any>(s.races).every((r) => Number.isInteger(r.runs) && Number.isInteger(r.wins) && r.bestLap > 0)
+    && isExamRecord(s.exam);
 }

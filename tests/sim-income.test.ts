@@ -24,19 +24,10 @@ const types = (ev: SimEvent[]) => ev.map((e) => e.type);
 describe('the salary', () => {
   it('shows how far the player is from today\'s salary and when it comes', () => {
     const { sim } = game({ day: 2.4, salaryKm: 0.3 });
-    expect(sim.career.salary).toMatchObject({ km: 0.3, enoughKm: false, licence: 'held' }); expect(sim.career.salary.daysLeft).toBeCloseTo(0.6, 5);
+    expect(sim.career.salary).toMatchObject({ km: 0.3, enoughKm: false, licence: true }); expect(sim.career.salary.daysLeft).toBeCloseTo(0.6, 5);
     expect(game({ salaryKm: 1.2 }).sim.career.salary.enoughKm).toBe(true);
   });
-  it('says whether a licence that is away returns in time for it', () => {
-    const away = { licence: false, penaltyPoints: 12, salaryKm: 2 };
-    expect(game({ ...away, day: 5.5 }).sim.career.salary.licence).toBe('away');
-    expect(game({ ...away, day: 5.5, settledOn: 5.2 }).sim.career.salary.licence).toBe('away');
-    expect(game({ ...away, day: 5.5, settledOn: 4.8 }).sim.career.salary.licence).toBe('returning');
-  });
-  it('keeps the promise that a returning licence is back in time', () => {
-    const { sim } = game({ licence: false, penaltyPoints: 12, salaryKm: 2, day: 5.995, settledOn: 4.997 }); expect(sim.career.salary.licence).toBe('returning');
-    expect(types(run(sim, 5))).toEqual(['licenceReturned', 'salary']);
-  });
+  it('says that it does not come without a licence', () => { expect(game({ licence: false, penaltyPoints: 12, salaryKm: 2 }).sim.career.salary.licence).toBe(false); });
   it('tells why a day ended without it, and starts the next day from zero', () => {
     const lazy = game({ day: 1.999, salaryKm: 0.4 }).sim, before = money(lazy);
     expect(run(lazy, 2)).toEqual([{ type: 'noSalary', reason: 'distance' }]); expect(money(lazy)).toBe(before); expect(lazy.career.salary.km).toBe(0);
