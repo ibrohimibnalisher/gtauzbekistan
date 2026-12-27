@@ -40,15 +40,15 @@ export class StoryHud {
     const { story } = this.host, p = story.play!, s = story.task, { debt, till } = story.books; this.far = this.clock = this.meter = this.tail = null; this.card.hidden = !s || story.still; if (!s) return; this.card.dataset.phase = 'story';
     const body: HTMLElement[] = [], title = (x: string) => body.push(h('h3', {}, x)), at = (tone: string, x: string) => body.push(h('p', { class: `at ${tone}` }, x, ' ', (this.far = h('em'))));
     if (needs) { title(t(needs)); body.push(h('p', {}, h('kbd', {}, 'E'), t(needs === 'getInCar' ? 'doGetIn' : 'doLeaveCar'))); }
-    else if (s.do === 'drive' || s.do === 'walk') { title(say(s.task)); at('orange', s.do === 'walk' ? nameOf(s.who) : say(s.to.name)); }
+    else if (s.do === 'drive' || s.do === 'walk') { title(p.tail === null ? say(s.task) : t('loseTail')); at('orange', s.do === 'walk' ? nameOf(s.who) : say(s.to.name)); }
     else if (s.do === 'ride') {
       const name = nameOf(s.who); if (p.phase === 'quit') { title(t('wantsOut')); body.push(h('p', { class: 'warn' }, t('wantsOutMore'))); }
       else if (p.phase === 'boarding' || p.phase === 'leaving') { title(t(p.phase === 'boarding' ? 'gettingIn' : 'gettingOut')); body.push(h('p', {}, t('standStill'))); }
-      else { const there = p.phase === 'trip'; title(fill(there ? 'bringTo' : 'fetch', { who: name })); at(there ? 'orange' : 'green', say((there ? s.to : s.from).name)); body.push(h('p', { class: 'wish' }, `${t(`wish_${s.wish}`)}. ${sum(s.fare)}`)); if (s.least && there) body.push(h('p', {}, fill('leastMood', { n: s.least }))); }
+      else { const there = p.phase === 'trip'; title(fill(there ? 'bringTo' : 'fetch', { who: name })); at(there ? 'orange' : 'green', say((there ? s.to : s.from).name)); body.push(h('p', { class: 'wish' }, `${t(`wish_${s.wish}`)}.${s.fare ? ` ${sum(s.fare)}` : ''}`)); }
     }
-    if (p.tail !== null) body.push(h('p', { class: 'warn' }, t('loseTail')), (this.tail = h('p', { class: 'clock near' })));
+    if (p.tail !== null) body.push((this.tail = h('p', { class: 'clock near' })));
     if (p.clock !== null && !(ride && p.phase === 'pickup')) body.push((this.clock = h('p', { class: 'clock' })));
-    if (p.mood !== null && p.phase !== 'quit') body.push((this.meter = h('div', { class: 'mood' }, h('span', {}, s.do === 'drive' && s.care ? say(s.care) : t('mood')), h('b'), h('div', { class: 'meter' }, h('i')))));
+    if (p.mood !== null && p.phase !== 'quit') body.push((this.meter = h('div', { class: 'mood' }, h('span', {}, s.do === 'drive' && s.care ? say(s.care) : s.do === 'ride' && s.least ? fill('leastMood', { n: s.least }) : t('mood')), h('b'), h('div', { class: 'meter' }, h('i')))));
     this.card.replaceChildren(h('header', {}, h('b', {}, fill('episodeN', { n: p.episode + 1 })), h('span', {}, say(EPISODES[p.episode].title))), ...body, h('dl', { class: 'books' }, ...[[t('debt'), sum(debt)], [t('till'), sum(till)]].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))));
   }
 }
