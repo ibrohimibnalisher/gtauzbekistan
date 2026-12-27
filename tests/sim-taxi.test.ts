@@ -74,7 +74,7 @@ describe('taxi work', () => {
 
 describe('the mood of a passenger', () => {
   const feel = (seen: Partial<Parameters<typeof sim.modes.step>[0]>, seconds = 1 / 30) => {
-    for (let t = 0; t < seconds; t += 1 / 30) log.push(...sim.modes.step({ dt: 1 / 30, x: 0, z: 0, yaw: 0, nose: { x: 0, z: 0 }, kmh: 50, jolt: 0, ax: 0, ay: 0, slip: 0, nitro: false, limit: 60, signal: () => 'green', events: [], ...seen }));
+    for (let t = 0; t < seconds; t += 1 / 30) log.push(...sim.modes.step({ dt: 1 / 30, x: 0, z: 0, yaw: 0, nose: { x: 0, z: 0 }, kmh: 50, jolt: 0, ax: 0, ay: 0, slip: 0, nitro: false, limit: 60, lamps: sim.lamps, signal: () => 'green', events: [], ...seen }));
   };
   const causes = () => got('taxiMood').map((e) => e.cause);
   /** Slows from this speed at 9 m/s². */

@@ -2,7 +2,7 @@ import type { CarBody, Controls } from '../car/physics';
 import type { Career } from '../career/career';
 import type { ReadSignal } from '../career/checkpoints';
 import type { CarId } from '../career/rules';
-import type { SimEvent } from '../sim';
+import type { Lamps, SimEvent } from '../sim';
 import type { Hit } from '../traffic';
 import type { CityMap } from '../world/data';
 import type { Route } from '../world/route';
@@ -14,8 +14,12 @@ export interface Seen extends Point {
   /** Acceleration along and across the car in m/s², how much the tyres slide, and whether the nitro burns. */
   ax: number; ay: number; slip: number; nitro: boolean;
   /** The limit on the screen; 0 for none. */
-  limit: number; signal: ReadSignal; events: readonly SimEvent[];
+  limit: number; lamps: Readonly<Lamps>; signal: ReadSignal; events: readonly SimEvent[];
 }
+/** Where the car touches something firm: the point, the way out and how deep it is in. */
+export interface Contact extends Point { nx: number; nz: number; depth: number }
+/** Ground outside the city that a mode brings along, such as the yard of the driving exam. */
+export interface Ground { grip(x: number, z: number): number; height(x: number, z: number): number; /** What a circle there touches. */ contacts(x: number, z: number, r: number): Contact[] }
 /** What a mode may use of the core. */
 export interface Shell {
   readonly map: CityMap; readonly career: Career; rnd(): number;
@@ -32,9 +36,11 @@ export interface Shell {
   sit(car: CarId | null): void;
   /** Closes the streets to other traffic, and patrols with it, or opens them again. */
   close(closed: boolean): void;
+  /** Drives on this ground from now on, or on that of the city again. */
+  stand(ground: Ground | null): void;
 }
 /**
- * A way to play on top of driving: taxi and races now, the story later. The core runs whichever is on
+ * A way to play on top of driving: taxi, races and the driving exam now, the story later. The core runs whichever is on
  * and knows nothing of its rules, so a new mode changes src/modes/modes.ts and not the driving.
  */
 export interface Mode<Command> {

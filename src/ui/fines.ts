@@ -1,6 +1,6 @@
 import type { CareerCommand, CareerView, Refusal } from '../career/commands';
 import type { Fine } from '../career/career';
-import { DAY_MINUTES, LICENCE_RETURN_DAYS, POINTS_LIMIT, POINTS_WARNING, type Offence } from '../career/rules';
+import { DAY_MINUTES, POINTS_LIMIT, POINTS_WARNING, type Offence } from '../career/rules';
 import { days, fill, li, sum, t, type Key } from '../i18n';
 import { h, veil } from './dom';
 
@@ -30,10 +30,10 @@ export function finesDialog(career: CareerView, command: (c: CareerCommand) => R
       h('div', { class: 'due' }, h('b', {}, sum(due)), ...(off ? [h('s', {}, sum(f.amount))] : []), button(t('pay'), 'plain', due, { do: 'payFine', id: f.id }), ...(poor ? [h('small', {}, t('short'))] : [])));
   };
   const licence = () => {
-    const { licence: held, penaltyPoints: p } = career.state, back = career.licenceBackIn, risk = p >= POINTS_WARNING;
+    const { licence: held, penaltyPoints: p } = career.state, { theory, yard } = career.state.exam, risk = p >= POINTS_WARNING;
     const pips = h('div', { class: 'pips', 'aria-hidden': 'true' }, ...Array.from({ length: POINTS_LIMIT }, (_, i) => h('i', { class: i < p ? 'on' : '' })));
     return h('section', { class: `licence ${held && !risk ? '' : 'bad'}` }, h('h3', {}, t(!held ? 'licenceAway' : risk ? 'licenceAtRisk' : 'licenceHeld')), h('p', { class: 'points' }, `${t('penaltyPoints')}: ${p} / ${POINTS_LIMIT}`), pips,
-      ...(held ? [h('p', {}, fill('limitMeaning', { n: POINTS_LIMIT }))] : [h('p', {}, t('awayMeaning')), h('p', {}, back === null ? fill('howBack', { n: LICENCE_RETURN_DAYS * DAY_MINUTES }) : fill('backIn', { time: fill('driving', { n: Math.max(1, Math.ceil(back * DAY_MINUTES)) }) }))]));
+      ...(held ? [h('p', {}, fill('limitMeaning', { n: POINTS_LIMIT }))] : [h('p', {}, t('awayMeaning')), h('p', {}, t('howBack')), h('ul', { class: 'steps' }, ...([['theoryExam', theory], ['yardExam', yard], ['allPaid', !career.state.fines.length]] as [Key, boolean][]).map(([k, done]) => h('li', { class: done ? 'done' : '' }, `${done ? '✓' : '○'} ${t(k)}`)))]));
   };
   const draw = () => {
     const { fines, money } = career.state, all = career.finesDue;

@@ -14,6 +14,7 @@ const NOTICES: { [K in CareerEvent['type']]: (e: Extract<CareerEvent, { type: K 
   pointsWarning: (e) => ({ title: `${t('penaltyPoints')}: ${e.penaltyPoints} / ${POINTS_LIMIT}`, text: fill('warnMore', { n: POINTS_LIMIT }), tone: 'bad', seconds: 9 }),
   licenceTaken: () => ({ title: t('licenceTaken'), text: t('takenMore'), tone: 'bad', seconds: 14 }),
   licenceReturned: () => ({ title: t('licenceReturned'), text: t('returnedMore'), tone: 'good', seconds: 8 }),
+  licenceEarned: (e) => ({ title: `${t('licenceEarned')}: +${sum(e.money)}`, text: fill('earnedMore', { n: e.xp }), tone: 'good', seconds: 10 }),
   // It comes every minute or so: after the first time the money strip alone shows it.
   cleanKm: (e) => e.first ? { title: `+${sum(e.money)}`, text: t('firstClean'), tone: 'good', seconds: 10 } : null,
   salary: (e) => ({ title: `+${sum(e.money)}`, text: t('salary'), tone: 'good', seconds: 5 }),
