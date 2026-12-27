@@ -27,4 +27,6 @@ export const SURVEY: readonly Seen[] = [
   [-266.5, 474, 'plaster', 0xf0e2b6, 13], [-623.5, 368.1, 'white', 0xf0ebdd], [-647.2, 241, 'plaster', 0xf0d8c0], [-651.1, 225.5, 'plaster', 0xf0d8c0], [-385.1, 479.6, 'arcade', 0xf7e2b0, 8], [-985.2, 161.6, 'brick', 0xf3dfb4, 17], [-1115.1, 309.4, 'panel', 0xc9c6bd],
   // Tashkent City, the houses beside Nest One
   [-2241.7, -92.8, 'panel', 0xcfcdc7], [-2383, -91.9, 'panel', 0xcfcdc7], [-2257.3, -124.8, 'panel', 0xcfcdc7], [-2401.3, -124.1, 'panel', 0xd6d3cc],
+  // Round the square of Drujba
+  [-3486, 2.9, 'panel', 0xe6d9b4], [-3449.7, 52.5, 'plaster', 0xd9d2c4],
 ];
