@@ -291,9 +291,17 @@ class Layer:
 buffers = lambda e, extra: shapely.buffer(G[e], WID[e]/2 + extra, cap_style='round', quad_segs=5)
 every = np.arange(len(edges)); walkw = {'trunk': 6.4, 'primary': 6.4, 'secondary': 5.2, 'tertiary': 3.8}
 L_main, L_serv = Layer(buffers(every[ISMAIN], 0)), Layer(buffers(every[~ISMAIN], 0))
-L_walk = Layer(buffers(every[ISMAIN], np.array([walkw.get(e['c'], 2) for e in edges])[ISMAIN]))
 ISLANE = ISMAIN & np.array([e['c'] in ('residential', 'unclassified', 'living_street') for e in edges])
-L_lane = Layer(buffers(every[ISLANE], 2.05))
+# In the planned mahallas the houses stand back from the asphalt, and before every wall there is a little garden. In the old ones the asphalt goes on to the walls.
+# How far back they stand is told by the houses themselves: a fifth of those along the lane may stand nearer.
+GARDEN = np.zeros(len(edges)); _e, _b = BT.query(G[every[ISLANE]], 'dwithin', 14); _e = every[ISLANE][_e]
+_ok = np.array([b['small'] for b in blds])[_b]; _e, _b = _e[_ok], _b[_ok]; _d = shapely.distance(G[_e], np.array(bfoot)[_b]) - WID[_e]/2
+_ok = _d > .5; _e, _d = _e[_ok], _d[_ok]; _o = np.argsort(_e, kind='stable'); _e, _d = _e[_o], _d[_o]
+for k, s in zip(*np.unique(_e, return_index=True)):
+    own = _d[s:np.searchsorted(_e, k, 'right')]; back = np.percentile(own, 20)
+    if len(own) > 4 and back > 3: GARDEN[k] = min(back - .3, 4.6)
+_w = every[ISMAIN & (GARDEN == 0)]; L_walk = Layer(buffers(_w, np.array([walkw.get(edges[k]['c'], 2) for k in _w])))
+L_lane = Layer(buffers(every[ISLANE & (GARDEN == 0)], 2.05)); L_garth = Layer(buffers(every[GARDEN > 0], GARDEN[GARDEN > 0])); say('lanes', int(ISLANE.sum()), 'with gardens', int((GARDEN > 0).sum()))
 L_wat = Layer([r['g'] for r in water if areal(r) and r['class'] not in ('swimming_pool', 'wastewater')] + [g for g in fount if g.geom_type in ('Polygon', 'MultiPolygon')]
               + [r['g'].buffer(WET.get(r['class'], 2)/2, cap_style='flat') for r in water if r['g'].geom_type.endswith('LineString') and (r['level'] or 0) >= 0])
 L_paved = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pedestrian', 'plaza')] + [Polygon(p).buffer(0) for p in byhand.BANKS])
@@ -420,7 +428,7 @@ say('fences', len(fences))
 
 # ---------------------------------------------------------------- lamps and plane trees along the streets
 cl, cp = [], []
-for e in edges:
+for e, garden in zip(edges, GARDEN > 0):
     if e['c'] == 'service' or e['g'].length < 14: continue
     big_, lane_ = e['c'] in ('trunk', 'primary', 'secondary'), e['c'] == 'living_street'; step = 30 if big_ else 46 if lane_ else 34; ln = e['g'].length
     sides = (1,) if not big_ or (e['ow'] and e['w'] < 9.5) else (1, -1); todo = []
@@ -431,7 +439,7 @@ for e in edges:
             # Old planes and oaks whose crowns meet over the main streets, a second row behind the pavement, smaller trees elsewhere.
             # Every street has dice of its own: a change in one place must not replant the whole city.
             random.seed(dm(e['g'].coords[0][0])*100003 + dm(e['g'].coords[0][1])*17 + sd); s = 4
-            while s < ln: todo.append((s, sd, e['w']/2 + (2.1 if big_ else 1.7), 3 if big_ else 2)); s += random.uniform(8.5, 12.5) if big_ else random.uniform(8, 12) * (2.4 if lane_ else 1)
+            while s < ln: todo.append((s, sd, e['w']/2 + (2.1 if big_ else 1.7), 3 if big_ else 2 if not garden else 4 if random.random() < .1 else 5)); s += random.uniform(8.5, 12.5) if big_ else random.uniform(5, 9) if garden else random.uniform(8, 12) * (2.4 if lane_ else 1)
             s = 8
             while big_ and s < ln: todo.append((s, sd, e['w']/2 + 8.6 + random.uniform(-.6, .8), 4 if random.random() < .16 else 2)); s += random.uniform(12, 20)
     if not todo: continue
@@ -583,7 +591,12 @@ def bake(tile):
     walk = both(*[p for p in polys(walk) if p.area > 3])
     pitch = less(L_pitch.near(T), road, walk, wat, lot)
     park = less(both(L_park.near(T), within(bed, T), less(L_lawn.near(T), bun)), road, walk, wat, pitch, lot).simplify(.1)
-    held = joined(walk.buffer(.3), L_park.near(T), L_lawn.near(T), wat, pitch, lot, pave, bed, foot.buffer(.4), *[bfoot[k].buffer(5) for k in near if not blds[k]['small']], *[LOTS.geometries[k].buffer(4) for k in LOTS.query(W, 'intersects')])
+    garth = within(less(L_garth.near(W), main, bun), T) if len(low) > 4 else Polygon()
+    held = joined(walk.buffer(.3), garth, L_park.near(T), L_lawn.near(T), wat, pitch, lot, pave, bed, foot.buffer(.4), *[bfoot[k].buffer(5) for k in near if not blds[k]['small']], *[LOTS.geometries[k].buffer(4) for k in LOTS.query(W, 'intersects')])
+    # every ten metres or so a drive crosses the garden to a gate
+    if not garth.is_empty:
+        cuts = [Point(x, z).buffer(1.9, quad_segs=1) for x in np.arange(i*TILE, (i+1)*TILE, 13.) for z in np.arange(j*TILE, (j+1)*TILE, 13.)]
+        cuts = shapely.union_all(cuts); walk = both(walk, less(shapely.intersection(garth, cuts), wat, pitch, lot)); garth = less(garth, walk, wat, pitch, lot).simplify(.15); garth = both(*[p for p in polys(garth) if p.area > 4]); park = both(park, garth)
     court, walls, rooms = quarter(T, W, near, both(road, main, L_serv.near(W)), held, rnd)
     # a rough edge between trodden ground and grass is enough, it lies behind the walls
     trod, zone = court, court.buffer(9, quad_segs=1).buffer(-5, quad_segs=1).simplify(3); yard = less(T, road, walk, wat, park, pitch, lot).simplify(.1)
