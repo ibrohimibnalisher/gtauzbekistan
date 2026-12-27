@@ -16,6 +16,7 @@ import { CheckpointView } from './checkpoint-view';
 import { Effects } from './effects';
 import { li, setLang, t } from './i18n';
 import { Input, type Action } from './input';
+import { Pace, PLAINEST } from './pace';
 import { PatrolView } from './patrol-view';
 import type { RaceSetup, RaceView } from './race/race';
 import { canRace, fieldFor, MAX_RIVALS, USUAL } from './race/rules';
@@ -58,6 +59,8 @@ const TRAFFIC = TOUCH ? [0, 9, 18, 32] : [0, 16, 34, 60];
 const SIGHT = { city: 1000, squares: 420, props: 230, cars: 240, haze: 0.0008 };
 /** How far a computer keeps the city around the player. The haze beyond hides the rest. */
 const CITY_REACH = 1100;
+/** How far a computer draws lamp posts, benches and fences, from the finest city to the plainest. */
+const PROPS_REACH = [600, 380, 260];
 /** Seconds between two looks at the weather in Tashkent. */
 const WEATHER_EVERY = 900;
 /** Kinds of car the rivals of one race come in: each has to be loaded. */
@@ -72,7 +75,7 @@ export class Game implements Host {
   mode: Mode = 'menu'; viewed: CarId; tried: number | null = null; view: (typeof VIEWS)[number] = 'near'; private lastOutside: (typeof VIEWS)[number] = 'near';
   /** What the player wears and where they look on foot. */ private stroll = new WalkView(); private gaze = 0; private fresh = false; private lens3d = new RenderPass(this.scene, this.camera);
   private composer: EffectComposer; private bloom: UnrealBloomPass; private props!: Props; private town!: Town; /** The city at a new place is still on its way. */ private away = false; private trees!: Trees; private cars!: TrafficView; private fx!: Effects; private posts!: CheckpointView; private lots!: PlaceView; private patrols = new PatrolView(); private riders = new TaxiScene(); private streets = new RaceScene(); private rivals: TrafficView | null = null; private field: number[] = []; private after = 0; private falling = new Rainfall(TOUCH ? 1400 : 5000); private askWait = 0; /** Tashkent's weather: undefined until the answer, null when there is none. */ private outside: Weather | null | undefined; private model!: CarModel; private models = new Map<string, CarModel>(); private pictures: CarPictures; /** The kinds of car on the road in this game. */ private cast = castTraffic(TOUCH ? 8 : 13, Math.random); private beam = new THREE.SpotLight(0xffeccb, 0, 95, 0.62, 0.75, 1.6);
-  private audio = new Audio(); private input = new Input(); private running = false; private ratio = 1; private frames = 0; private spent = 0; private ceiling = 9; private hold = 0; private last = 0; private clock = 0; private orbit = 0.72; private camYaw = 0; private look = { yaw: 0, pitch: 0, idle: 0, on: false }; private shake = 0; private spin = 0; private horn = false; private lens = 58; private hudWait = 0; private pull = 1;
+  private audio = new Audio(); private input = new Input(); private running = false; private ratio = 1; private pace = new Pace(1, 1); private sight = PROPS_REACH[0]; private last = 0; private clock = 0; private orbit = 0.72; private camYaw = 0; private look = { yaw: 0, pitch: 0, idle: 0, on: false }; private shake = 0; private spin = 0; private horn = false; private lens = 58; private hudWait = 0; private pull = 1;
   constructor(readonly map: CityMap, canvas: HTMLCanvasElement, private ui: UI, readonly settings: Settings, private save: () => void, career: Career, private autosave: Autosave) {
     this.sim = new Sim(map, Math.random, { career, at: settings.at, cast: this.cast }); this.viewed = career.state.current;
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: TOUCH, powerPreference: 'high-performance', stencil: false })); this.pictures = new CarPictures(r, (id) => { const k = CARS.findIndex((c) => c.id === id); return this.cast.includes(k) || this.field.includes(k); });
@@ -126,20 +129,25 @@ export class Game implements Host {
     if (this.model) this.scene.remove(this.model.group); this.model = m; m.group.visible = true; this.scene.add(m.group); this.tryColor(null);
   }
   private quality() {
-    const q = LOOKS[this.settings.quality], s = this.sky.sun.shadow; this.sky.sun.castShadow = q.shadow > 0; this.ratio = Math.min(devicePixelRatio, q.max); this.ceiling = 9; if (q.shadow && s.mapSize.x !== q.shadow) { s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; }
-    this.trees.reach = q.reach; this.trees.nearR = q.near; this.trees.refresh(); this.bloom.enabled = q.bloom; this.resize();
+    const q = LOOKS[this.settings.quality], s = this.sky.sun.shadow; this.sky.sun.castShadow = q.shadow > 0; this.pace = new Pace(Math.min(TOUCH ? 0.55 : 0.7, q.max), Math.min(devicePixelRatio, q.max)); this.ratio = this.pace.ratio; if (q.shadow && s.mapSize.x !== q.shadow) { s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; }
+    this.thin(); this.bloom.enabled = q.bloom; this.resize();
   }
   private resize() { const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(this.ratio); this.composer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
-  /** In "auto", trades sharpness for a steady frame rate. */
+  /** In "auto", trades sharpness, then what is drawn far away, for a steady frame rate. */
   private adapt(dt: number) {
-    if (this.settings.quality !== 'auto' || document.hidden) return; this.frames++; this.spent += dt; this.hold -= dt; if (this.spent < 1.2) return; const ms = (this.spent / this.frames) * 1000; this.frames = this.spent = 0;
-    const max = Math.min(devicePixelRatio, LOOKS.auto.max); if (TOUCH && ms > 30 && this.ratio <= 0.55 && this.sky.sun.castShadow) { this.sky.sun.castShadow = false; this.trees.reach = PHONE.eco.reach; this.trees.nearR = PHONE.eco.near; this.trees.refresh(); } else if (ms > 21 && this.ratio > 0.55) { this.ceiling = this.ratio; this.ratio = Math.max(0.55, this.ratio * 0.84); this.hold = 25; this.resize(); } else if (ms < 17.6 && this.ratio < max && (this.hold <= 0 || this.ratio * 1.12 < this.ceiling)) { this.ratio = Math.min(max, this.ratio * 1.12); this.resize(); }
+    if (this.settings.quality !== 'auto' || document.hidden) return; if (this.away || this.mode === 'pause') { this.pace.settle(); return; }
+    const { ratio, plain } = this.pace; if (!this.pace.tick(dt)) return; if (this.pace.plain !== plain) this.thin(); if (this.pace.ratio !== ratio) { this.ratio = this.pace.ratio; this.resize(); }
+  }
+  /** Leaves out more of what stands far away, step by step. */
+  private thin() {
+    const { plain } = this.pace, q = LOOKS[this.settings.quality], eco = LOOKS.eco, k = plain / PLAINEST; this.trees.reach = q.reach + (eco.reach - q.reach) * k; this.trees.nearR = q.near + (eco.near - q.near) * k; this.trees.refresh();
+    if (TOUCH) this.sky.sun.castShadow = q.shadow > 0 && plain < PLAINEST; else { this.town.reach = CITY_REACH - 200 * plain; this.sight = PROPS_REACH[plain]; this.sky.span(75 - 14 * plain); }
   }
 
   // ── what the menus may ask for ──
   start() { if (!this.career.has(this.viewed)) return; if (TOUCH) void fillScreen().then(() => { if (innerWidth < innerHeight) this.ui.toast(t('layPhone')); }); if (this.viewed !== this.career.state.current) this.command({ do: 'take', id: this.viewed }); this.enter(); }
   /** From the menu, or from anywhere to the grid, behind the wheel. */
-  private enter() { this.tryColor(null); this.mode = 'drive'; this.engine(); if (this.sky.night > 0.25 && !this.sim.lamps.on) this.sim.command({ do: 'lights' }); this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); }
+  private enter() { this.tryColor(null); this.pace.settle(); this.mode = 'drive'; this.engine(); if (this.sky.night > 0.25 && !this.sim.lamps.on) this.sim.command({ do: 'lights' }); this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); }
   resume() { this.ui.closeDialog(); this.mode = 'drive'; this.input.clear(); this.last = performance.now(); }
   mapClosed() { if (this.mode === 'pause') this.resume(); }
   toMenu() { if (this.race.on) { this.leaveRace(); return; } this.mode = 'menu'; this.sim.command({ do: 'halt' }); this.keep(); this.ui.menu(true); }
@@ -262,7 +270,7 @@ export class Game implements Host {
     this.drawCar(x, z, yaw, this.mode === 'drive' ? dt : 0); this.stroll.update(this.mode === 'drive' ? dt : 0, this.mode === 'menu' ? null : this.walker, sim.footing, this.settings.coat ?? FIRST_COAT); if (this.walker && this.mode !== 'menu') this.follow(this.walker, dt, back); else this.place(x, z, yaw, dt, lookX, back);
     const dir = this.camera.getWorldDirection(new V()), f = new V(x, 0, z).addScaledVector(new V(dir.x, 0, dir.z).normalize(), this.seen === 'cabin' || this.seen === 'hood' ? 45 : 32);
     this.sky.update(dt, this.mode === 'menu' ? new V(x, 0, z) : this.walker ? new V(me.x, 0, me.z).addScaledVector(new V(dir.x, 0, dir.z).normalize(), 22) : f); this.renderer.toneMappingExposure = 0.92 + this.sky.night * 0.35; this.bloom.strength = 0.1 + this.sky.night * 0.3;
-    this.props.update(sim.time); if (TOUCH) this.props.near(this.camera.position, SIGHT.props); this.trees.update(this.camera.position, dir); this.lots.update(this.camera.position, this.clock, this.mode !== 'menu'); this.cars.update(sim.traffic.cars, TOUCH ? { at: this.camera.position, dir, reach: SIGHT.cars } : undefined); this.rivals?.update(this.field3d, TOUCH ? { at: this.camera.position, dir, reach: SIGHT.cars } : undefined); this.streets.update(this.mode === 'drive' ? dt : 0, this.race.heat?.track ?? null, this.race.on ? [c, ...this.race.racers.map((r) => r.body)] : []); this.patrols.update(sim.traffic.cars, sim.time); this.riders.update(this.mode === 'drive' ? dt : 0, this.taxi, sim.car, this.model, this.camera.position, this.mode !== 'menu'); this.fx.update(dt, sim, this.mode === 'drive'); if (this.mode !== 'pause') this.posts.update(dt, this.camera.position);
+    this.props.update(sim.time); this.props.near(this.camera.position, TOUCH ? SIGHT.props : this.sight); this.trees.update(this.camera.position, dir); this.lots.update(this.camera.position, this.clock, this.mode !== 'menu'); this.cars.update(sim.traffic.cars, TOUCH ? { at: this.camera.position, dir, reach: SIGHT.cars } : undefined); this.rivals?.update(this.field3d, TOUCH ? { at: this.camera.position, dir, reach: SIGHT.cars } : undefined); this.streets.update(this.mode === 'drive' ? dt : 0, this.race.heat?.track ?? null, this.race.on ? [c, ...this.race.racers.map((r) => r.body)] : []); this.patrols.update(sim.traffic.cars, sim.time); this.riders.update(this.mode === 'drive' ? dt : 0, this.taxi, sim.car, this.model, this.camera.position, this.mode !== 'menu'); this.fx.update(dt, sim, this.mode === 'drive'); if (this.mode !== 'pause') this.posts.update(dt, this.camera.position);
     this.falling.update(this.mode === 'pause' ? 0 : dt, this.camera.position, this.seen === 'cabin' && this.mode !== 'menu' ? 2.6 : 0.5, this.sky.fog.color);
     const blink = this.blink(), k = sim.controls, inside = this.seen === 'cabin' || !!this.walker?.inside; this.audio.frame({ rpm: c.rpm, throttle: c.gear < 0 ? k.brake : k.throttle, speed: Math.hypot(c.u, c.v), slip: c.slip, horn: this.horn, blink: blink.any, nitro: c.nitroOn, inside, idle: this.mode !== 'drive' || !!this.walker, siren: this.siren(), rain: sim.weather === 'rain' ? 1 : 0 });
     if (this.mode !== 'menu' && (this.hudWait -= dt) <= 0) { this.hudWait = 1 / 40; this.ui.careerFrame(); this.ui.taxiFrame(); this.ui.raceFrame(); this.ui.patrolFrame(sim.patrol.stop); this.ui.walkFrame(1 / 40, c.kmh); const w = this.walker; const l = sim.lamps; this.ui.frame({ x: w ? me.x : x, z: w ? me.z : z, yaw: w ? (w.inside ? w.inside.venue.heading + Math.PI : w.yaw) : yaw, kmh: w ? 0 : Math.hypot(c.u, c.v) * 3.6, rpm: c.rpm, redline: c.spec.redline, gear: this.gear(), nitro: c.nitro, limit: this.race.on ? 0 : sim.limit, street: sim.street >= 0 ? this.map.raw.names[sim.street][li()] : '', route: sim.route, at: sim.at, turn: sim.turn, tells: { left: blink.left, right: blink.right, hazard: l.hazard && blink.phase, lights: l.on, high: l.high }, cruise: sim.cruise, racing: this.race.on, cars: this.race.on ? this.race.racers.map((r) => r.body) : sim.traffic.cars }); }

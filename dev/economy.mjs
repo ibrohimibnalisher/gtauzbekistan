@@ -43,4 +43,11 @@ for (const [name, d] of Object.entries(DRIVERS)) {
   for (const [id, s] of Object.entries(SERVICES)) { const fare = s.base + s.perKm * TRIP.way, seconds = ((TRIP.pickup + TRIP.way) / d.kmh) * 3600 + (s.wait[0] + s.wait[1]) / 2 + 2 * STOP.seconds + 12; row[id] = Math.round(free + (3600 / seconds) * fare * (1 + (tip[0] + tip[1]) / 2)); }
   row.stars = stars; row['xp/order'] = Math.round(TRIP_XP.base + TRIP_XP.perKm * TRIP.way);
 }
-console.table(work); await vite.close();
+console.table(work);
+
+// Races one after the other, by place among ten: what an hour brings. A race adds no clean kilometres and wears nothing down.
+const { MAX_RIVALS, prize } = await vite.ssrLoadModule('/src/race/rules.ts'), { TRACKS } = await vite.ssrLoadModule('/src/race/track.ts');
+/** km/h round a track, as the rivals drive it, and the seconds between two races: choice, countdown and results. */
+const RACE = { kmh: 72, between: 40 }, races = {};
+for (const track of TRACKS) for (const laps of [1, 5]) { const km = (track.len * laps) / 1000, hour = 3600 / ((km / RACE.kmh) * 3600 + RACE.between); races[`${track.id} x${laps}`] = Object.fromEntries([1, 5, 10].map((place) => { const p = prize(km, MAX_RIVALS + 1 - place); return [`place ${place}, so'm/h`, Math.round(p.money * hour)]; }).concat([['xp/h, first', Math.round(prize(km, MAX_RIVALS).xp * hour)]])); }
+console.table(races); await vite.close();

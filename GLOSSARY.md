@@ -25,6 +25,18 @@ Yo'lovchi tashish yoki yetkazib berish buyurtmalari bajariladigan rejim.
 Belgilangan trassada raqiblar bilan aylanalar bo'yicha musobaqa rejimi.
 _Avoid_: race, musobaqa
 
+**Trassa**:
+**Poyga** o'tadigan haqiqiy ko'chalardan iborat yopiq halqa. Poyga paytida unda tirbandlik bo'lmaydi.
+_Avoid_: trek, marshrut
+
+**Aylana**:
+**Trassa**ni start chizig'idan yana shu chiziqqacha to'liq bosib o'tish. Kesib o'tilgan bo'lsa hisoblanmaydi.
+_Avoid_: krug, lap
+
+**Raqib**:
+**Poyga**da o'yinchiga qarshi haydaydigan kompyuter haydovchisi.
+_Avoid_: bot, dushman
+
 **Piyoda**:
 O'yinchi mashinadan tushib yuradigan rejim.
 _Avoid_: on-foot, yurish

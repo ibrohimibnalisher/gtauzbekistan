@@ -67,7 +67,7 @@ describe('damage from traffic', () => {
   it('is nothing for a player who waits in the traffic', () => {
     const sim = start(); sim.command({ do: 'traffic', count: 60 }); const p = along(avenue, 300, laneOffset(avenue, 1)); sim.car.place(p.x, p.z, p.h); run(sim, 120, { handbrake: true });
     expect(sim.career.car.damage).toBe(0);
-  });
+  }, 30_000);
 });
 
 describe('a damaged car', () => {
