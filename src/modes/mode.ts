@@ -1,6 +1,9 @@
+import type { CarBody, Controls } from '../car/physics';
 import type { Career } from '../career/career';
 import type { ReadSignal } from '../career/checkpoints';
+import type { CarId } from '../career/rules';
 import type { SimEvent } from '../sim';
+import type { Hit } from '../traffic';
 import type { CityMap } from '../world/data';
 import type { Route } from '../world/route';
 
@@ -21,9 +24,17 @@ export interface Shell {
   lead(to: Point | null): boolean;
   /** The way the navigator shows now, the player's own choice included, and how far it still is. */
   route(): { to: Point; left: number } | null;
+  /** The car the player sits in, and where it stands. */
+  car(): CarBody; home(): Point & { yaw: number };
+  /** Puts the car exactly there, at rest. */
+  put(at: Point & { yaw: number }): void;
+  /** Lends the player a car in perfect condition, or puts them back into their own. */
+  sit(car: CarId | null): void;
+  /** Closes the streets to other traffic, and patrols with it, or opens them again. */
+  close(closed: boolean): void;
 }
 /**
- * A way to play on top of driving: taxi now, races and the story later. The core runs whichever is on
+ * A way to play on top of driving: taxi and races now, the story later. The core runs whichever is on
  * and knows nothing of its rules, so a new mode changes src/modes/modes.ts and not the driving.
  */
 export interface Mode<Command> {
@@ -33,4 +44,8 @@ export interface Mode<Command> {
   step(seen: Seen): SimEvent[];
   /** The car was put somewhere else or exchanged for another one. */
   moved(): SimEvent[];
+  /** Has a say in the controls, as on the grid of a race. */
+  drive?(c: Controls): Controls;
+  /** Moves the mode's own cars and tells how hard one of them hit the player. */
+  move?(dt: number, me: CarBody, grip: number): Hit | null;
 }
