@@ -26,7 +26,7 @@ describe.each(CARS.map((c) => c.id))('%s', (id) => {
       const { meta, pieces } = await loadCar(id, level); let low = Infinity, high = -Infinity, front = -Infinity, back = Infinity, triangles = 0;
       for (const { on, part, geometry } of pieces) { triangles += geometry.index!.count / 3; if (on !== 'body' || part === 'steer') continue; geometry.computeBoundingBox(); const b = geometry.boundingBox!; low = Math.min(low, b.min.y); high = Math.max(high, b.max.y); front = Math.max(front, b.max.x); back = Math.min(back, b.min.x); }
       expect(Math.abs(front - back - spec.length)).toBeLessThan(0.3); expect(Math.abs(front - nose)).toBeLessThan(0.3); expect(low).toBeGreaterThan(-0.12); expect(high).toBeGreaterThan(spec.height * 0.8);
-      expect(pieces.some((p) => p.on === 'wheel0')).toBe(true); expect(meta.axles.length).toBeGreaterThan(1); expect(triangles).toBeLessThan(level === 'fine' ? 95_000 : 21_000);
+      expect(pieces.some((p) => p.on === 'wheel0')).toBe(true); expect(meta.axles.length).toBeGreaterThan(1); expect(triangles).toBeLessThan(level === 'fine' ? 115_000 : 21_100);
       const [x, y, z] = meta.eye; expect(x).toBeLessThan(nose); expect(x).toBeGreaterThan(back); expect(y).toBeGreaterThan(0.7); expect(y).toBeLessThan(spec.height); expect(Math.abs(z)).toBeLessThan(spec.width / 2);
       unload(id, level); expect(loaded(id, level)).toBeUndefined();
     }

@@ -145,3 +145,19 @@ GLB fayllar Hugging Face'dagi `allenai/objaverse` to'plamidan olingan (fayl nomi
 5. Vite yurganda `node dev/bakes.mjs <papka> <id>` mashinani old, orqa, yengil va haydovchi tomonidan suratga oladi.
 
 Naqsh, Malibor, Damdor va Tikan `tools/cars/sort.py` bilan ajratilgan, `tools/cars/four.py` ularni shu tartibga keltiradi.
+
+## Salon
+
+Modelning o'zida salon bo'lmasa yoki sifatsiz bo'lsa, u boshqa modeldan olinadi: `tools/cars/list.json` da `"cabin": "<id>"`. `tools/cars/cabin.py` uni shu mashinaning eni, balandligi va orqa oynasiga moslaydi, devorlarini ichki qoplama bilan yopadi. Salon beradigan mashina avval pishirilgan bo'lishi kerak.
+
+| Kalit | Nima qiladi |
+| --- | --- |
+| `cabin` | salon qaysi mashinadan olinadi |
+| `back`, `base`, `narrow`, `eye` | salonning orqa chegarasi, balandligi, eni va haydovchi ko'zi, avtomatik o'lchov xato bo'lsa |
+| `open` | tomi yo'q mashina |
+| `windows` | oynasi bo'yalgan modelda oynani topadi: qoralik chegarasi, tomonlar yoki ranglar |
+| `glass` | oyna materiallarining nomi |
+
+## Pachoqlanish
+
+`src/car/damage.ts` mashinaning to'rt tomonidagi zarbaga qarab metallni ezadi. Birinchi zarbada yirik uchburchaklar maydalanadi (`src/car/finer.ts`), old va orqa pastki qism alohida bamperga ajraladi. Bamper 0.28 dan osiladi, 0.55 dan tushib yo'lda qoladi (`src/car/debris.ts`). Oyna yoriqlari va tirnalishlar `src/car/damage-shaders.ts` da. Ko'rish uchun: `dev/car.html?cars=naqsh&marks=0.7,0.4,0.3,0` (old, orqa, chap, o'ng).

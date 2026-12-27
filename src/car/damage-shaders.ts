@@ -9,7 +9,7 @@ const NOISE = `
 
 /** Lets primer and bare metal show in long scrapes through the finish where the `wear` of the skin is high. */
 export function bruised(m: THREE.MeshStandardMaterial) {
-  const before = m.onBeforeCompile;
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (s, r) => {
     before.call(m, s, r);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float wear; attribute vec3 rest; varying float vWear; varying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWear = wear; vRest = rest;');
@@ -22,7 +22,7 @@ export function bruised(m: THREE.MeshStandardMaterial) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .55, max(bare, vWear*.5));')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n #ifdef USE_CLEARCOAT\n material.clearcoat *= 1. - max(bare, vWear*.6);\n #endif');
   };
-  m.customProgramCacheKey = () => 'bruised';
+  m.customProgramCacheKey = () => `bruised ${key}`;
 }
 
 /** Cracks the windscreen and the rear window after a heavy blow, and leaves only splinters of the side windows. */
