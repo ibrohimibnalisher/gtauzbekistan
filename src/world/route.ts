@@ -3,18 +3,22 @@ import { along, SERVICE, type Arc, type CityMap } from './data';
 /** Shortest drivable way: A* over arcs, respecting one-way streets and disliking back yards. */
 export interface Route { pts: Float32Array; cum: Float32Array; len: number; arcs: Arc[]; tx: number; tz: number }
 export function findRoute(map: CityMap, x: number, z: number, yaw: number, tx: number, tz: number): Route | null {
-  const main = (e: { cls: number }) => e.cls !== SERVICE;
-  const s = map.nearest(x, z, 40, main) ?? map.nearest(x, z, 150), t = map.nearest(tx, tz, 160, main) ?? map.nearest(tx, tz, 300);
+  const near = map.nearest(x, z, 40, main) ?? map.nearest(x, z, 150), way = search(map, near, yaw, tx, tz); if (way || near?.edge.cls !== SERVICE) return way;
+  // Some yards are not joined to the streets on the map: start from the street beside them.
+  return search(map, map.nearest(x, z, 200, main), yaw, tx, tz);
+}
+const main = (e: { cls: number }) => e.cls !== SERVICE;
+function search(map: CityMap, s: ReturnType<CityMap['nearest']>, yaw: number, tx: number, tz: number): Route | null {
+  const t = map.nearest(tx, tz, 160, main) ?? map.nearest(tx, tz, 300);
   if (!s || !t) return null;
-  const arcsOf = (id: number) => map.arcs.filter((a) => a.edge.id === id);
   const pos = (a: Arc, q: number) => (a.dir ? a.edge.len - q : q);
   const cost = (a: Arc, l: number) => l * (a.edge.cls === SERVICE ? 3 : a.edge.cls >= 5 ? 1.35 : 1) * (60 / Math.max(20, a.edge.speed)) ** 0.5;
   const g = new Map<number, number>(), prev = new Map<number, Arc>(), done = new Set<number>(), heap: [number, Arc][] = [];
   const push = (f: number, a: Arc) => { heap.push([f, a]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
   const pop = () => { const r = heap[0], l = heap.pop()!; if (heap.length) { heap[0] = l; let i = 0; for (;;) { let m = i; for (const c of [2 * i + 1, 2 * i + 2]) if (c < heap.length && heap[c][0] < heap[m][0]) m = c; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return r; };
   const h = (a: Arc) => Math.hypot(map.nodes[2 * a.to] - t.x, map.nodes[2 * a.to + 1] - t.z);
-  const goals = new Map(arcsOf(t.edge.id).map((a) => [a.id, pos(a, t.s)]));
-  for (const a of arcsOf(s.edge.id)) {
+  const goals = new Map(map.arcsOf[t.edge.id].map((a) => [a.id, pos(a, t.s)]));
+  for (const a of map.arcsOf[s.edge.id]) {
     const p = pos(a, s.s), turn = Math.cos(along(a, p).h - yaw) < -0.2 ? 60 : 0, q = goals.get(a.id);
     if (q !== undefined && q >= p) { const r = build([a], p, q); if (!turn) return r; }
     g.set(a.id, cost(a, a.edge.len - p) + turn); push(g.get(a.id)! + h(a), a);

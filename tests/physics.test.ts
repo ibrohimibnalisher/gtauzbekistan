@@ -5,12 +5,13 @@ const C = (o: Partial<Controls> = {}): Controls => ({ throttle: 0, brake: 0, ste
 const run = (b: CarBody, t: number, c: Controls, f?: (t: number) => boolean | void) => { for (let i = 0; i < t * 60; i++) { b.update(1 / 60, c); if (f?.(i / 60)) return i / 60; } return t; };
 
 describe.each(CARS)('$name', (spec) => {
-  it('reaches 100 km/h and top speed close to its data', () => {
-    const b = new CarBody(spec);
-    const t = run(b, 60, C({ throttle: 1 }), () => b.kmh >= 100);
-    expect(Math.abs(t - spec.zeroTo100) / spec.zeroTo100, `0-100 ${t}`).toBeLessThan(0.15);
-    run(b, 120, C({ throttle: 1 }));
-    expect(Math.abs(b.kmh - spec.topSpeed) / spec.topSpeed, `top ${b.kmh}`).toBeLessThan(0.1);
+  // The showroom prints these numbers, so they must be what the car does: measured at full throttle on a flat road.
+  it('drives exactly as its data promises', () => {
+    const b = new CarBody(spec), t = run(b, 100, C({ throttle: 1 }), () => b.kmh >= 100);
+    if (spec.zeroTo100 === null) expect(b.kmh).toBeLessThan(100); else expect(Math.abs(t - spec.zeroTo100), `0-100 in ${t.toFixed(2)} s`).toBeLessThan(0.1);
+    run(b, 120, C({ throttle: 1 })); expect(Math.abs(b.kmh - spec.topSpeed), `top speed ${b.kmh.toFixed(1)}`).toBeLessThan(1);
+    let hp = 0; for (let rpm = 900; rpm <= spec.redline; rpm += 10) hp = Math.max(hp, (b.torque(rpm) * rpm * Math.PI) / 30 / 745.7);
+    expect(Math.abs(hp - spec.powerHp), `power ${hp.toFixed(1)}`).toBeLessThan(0.5);
   });
   it('brakes from 60 km/h in a believable distance', () => {
     const b = new CarBody(spec); b.u = 60 / 3.6;

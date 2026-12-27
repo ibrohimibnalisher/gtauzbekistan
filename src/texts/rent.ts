@@ -1,0 +1,10 @@
+/** Renting a car. Words in braces are filled in by `fill`. */
+export const RENT_TEXTS = {
+  rentFor: ['Ijaraga: {sum} / oʻyin kuni', 'Аренда: {sum} / день', 'Rent: {sum} / day'], rentLevel: ['Ijarasi {n}-darajadan', 'Аренда с уровня {n}', 'For rent from level {n}'],
+  rented: ['Ijarada', 'В аренде', 'Rented'], rentLeft: ['Keyingi toʻlov {time}: {sum}', 'Следующий платёж {time}: {sum}', 'Next payment {time}: {sum}'], returnCar: ['Qaytarish', 'Вернуть', 'Give back'], returnFor: ['Qaytarish: {sum}', 'Вернуть: {sum}', 'Give back: {sum}'],
+  rentedNow: ['{car} ijarada. Pul har oʻyin kuni olinadi, qaytarganda yetmagan yoqilgʻi va shikast uchun toʻlaysiz.', '{car} в аренде. Плата берётся каждый игровой день, при возврате вы платите за недостающее топливо и повреждения.', '{car} is rented. You pay each game day, and for missing fuel and damage when you give it back.'],
+  rentStart: ['{car} ijarasi bilan boshlash: {sum} / oʻyin kuni', 'Взять в аренду {car} и начать: {sum} / день', 'Rent the {car} and start: {sum} / day'], rentReplaces: ['Hozirgi ijaradagi mashina qaytariladi: {sum}', 'Нынешняя арендованная машина вернётся: {sum}', 'The car you rent now goes back: {sum}'],
+  rentPaid: ['Ijara toʻlandi: {car}', 'Аренда оплачена: {car}', 'Rent paid: {car}'], rentShort: ['Ijara uchun pul yetmayapti', 'Не хватает денег на аренду', 'Not enough money for the rent'], rentShortMore: ['{car} uchun tez orada {sum} kerak. Pul boʻlmasa, mashina qaytariladi.', 'Скоро нужно {sum} за {car}. Без денег машина вернётся.', '{sum} for the {car} is due soon. Without it the car goes back.'],
+  rentEnded: ['{car} qaytarildi', '{car} возвращена', 'The {car} went back'], rentBill: ['Yoqilgʻi va shikast uchun: {sum}', 'За топливо и повреждения: {sum}', 'For fuel and damage: {sum}'], rentNoMoney: ['Ijaraga pul yetmadi. Endi oʻz mashinangizdasiz.', 'На аренду не хватило денег. Вы снова в своей машине.', 'There was no money for the rent. You are back in your own car.'],
+  taxiTotals: ['Jami: {n} ta buyurtma, {km} km, {sum}', 'Всего: заказов {n}, {km} км, {sum}', 'In all: {n} orders, {km} km, {sum}'],
+} satisfies Record<string, [string, string, string]>;

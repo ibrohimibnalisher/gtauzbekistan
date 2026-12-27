@@ -1,0 +1,8 @@
+.paint .swatches{display:grid;grid-template-columns:repeat(6,34px);justify-content:space-between;gap:9px 0}.paint .swatches button{position:relative}
+.paint .own::after{content:'';position:absolute;inset:0;margin:auto;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(12,34,38,.75)}
+.paint .deal{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;margin-top:9px}.paint .deal p{margin:0;font-size:13.5px;line-height:1.35}.paint .warn{color:var(--gold);font-weight:650}.paint .good{color:#7fe6a0;font-weight:650}
+.paint .pay{flex:none;background:var(--gold);color:#1b1505;font-weight:650;font-size:14px;border-radius:8px;padding:10px 13px;white-space:nowrap}.paint .pay:hover{background:#ffc654}
+@media(max-width:900px){.paint .swatches{justify-content:start;gap:9px 14px}}
+@media(max-width:900px){.paint .deal{justify-content:start}}
+@media(max-height:760px){.paint>span{display:none}.paint .swatches{gap:6px 0;grid-template-columns:repeat(6,31px)}.paint .swatches button{width:31px;height:31px}.paint .deal{min-height:38px;margin-top:6px}}
+@media(max-height:760px) and (max-width:900px){.paint .swatches{gap:7px 14px}}

@@ -6,7 +6,7 @@ import { CityMap } from '../src/world/data';
 import { wrap } from '../src/world/route';
 import { rng } from './rng';
 
-const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', 'utf8')));
+const map = new CityMap(JSON.parse(readFileSync('tests/fixtures/centre.json', 'utf8')));
 const none: Controls = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false };
 let sim: Sim;
 const run = (s: number, c: Partial<Controls> | (() => Partial<Controls>) = {}, dt = 1 / 30) => { const ev: SimEvent[] = []; for (let i = 0; i < s / dt; i++) { sim.step(dt, { ...none, ...(typeof c === 'function' ? c() : c) }); ev.push(...sim.drain()); } return ev; };
@@ -37,5 +37,10 @@ describe('game core', () => {
     sim.car.place(-900, 300, 0); const w = map.contacts; map.contacts = () => []; run(5, { throttle: 1 }); sim.command({ do: 'cruise' }); const v = sim.cruise!; run(6); expect(Math.abs(sim.car.kmh - v)).toBeLessThan(4); run(0.2, { brake: 1 }); map.contacts = w; expect(sim.cruise).toBeNull();
   });
   it('cancels the indicator once the turn is done', () => { const w = map.contacts; map.contacts = () => []; run(3, { throttle: 0.5 }); sim.command({ do: 'right' }); run(2.2, { steer: 0.8, throttle: 0.2 }); expect(sim.lamps.right).toBe(true); run(1.5); map.contacts = w; expect(sim.lamps.right).toBe(false); });
+  it('stops the car and its cruise control when the player leaves for the menu', () => {
+    sim.car.u = 12; sim.command({ do: 'cruise' }); expect(sim.cruise).not.toBeNull(); const { x, z } = sim.car;
+    sim.command({ do: 'halt' }); expect(sim.car.kmh).toBe(0); run(1); expect(Math.hypot(sim.car.x - x, sim.car.z - z)).toBeLessThan(0.1);
+  });
+  it('lets the city clock run in the menu, but not the game day', () => { const { time } = sim, { day } = sim.career.state; sim.idle(5); expect(sim.time).toBeCloseTo(time + 5); expect(sim.career.state.day).toBe(day); });
   it('puts a lost car back on the road', () => { sim.car.place(40, 20, 0); sim.command({ do: 'reset' }); expect(map.surface(sim.car.x, sim.car.z)).toBe(1); expect(sim.drain()).toContainEqual({ type: 'backOnRoad' }); });
 });

@@ -1,0 +1,58 @@
+/* Phones and tablets: html.touch. Lying down first, then standing up. */
+.touch,.touch body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.touch :is(.hud,.mview canvas){touch-action:none}.touch input{-webkit-user-select:text;user-select:text;font-size:16px}.touch kbd{display:none}
+.touch .hud{--pad:92px;--edge:14px;isolation:isolate}
+.pad{display:grid;place-items:center;border-radius:16px;background:rgba(12,34,38,.62);color:var(--cream);box-shadow:inset 0 0 0 1.5px rgba(243,234,215,.22);pointer-events:none}.pad svg{width:46%;height:46%}.pad.on{background:var(--cream);color:var(--ink)}
+.steer,.pedals{position:absolute;bottom:var(--edge);display:flex;gap:8px;pointer-events:auto;touch-action:none}.steer .pad,.pedals .pad{width:var(--pad);height:var(--pad)}
+.steer{left:var(--edge)}.pedals{right:var(--edge);align-items:flex-end}.pedals .pad{width:78px}.pedals .gas{height:116px;color:#8ff0ae}.pedals .gas.on{background:#8ff0ae;color:var(--ink)}.pedals .brake{color:#ff9d8f}.pedals .brake.on{background:#ff9d8f;color:var(--ink)}
+.extras{position:absolute;right:var(--edge);bottom:calc(var(--edge) + 126px);display:flex;gap:8px}.extras .pad{width:50px;height:46px;border-radius:12px;pointer-events:auto;touch-action:none}.extras .nitro{color:var(--tile)}.extras .nitro.on{background:var(--tile);color:var(--ink)}
+/* Small readings along the top; the middle belongs to the road. */
+.touch .tr{right:12px;top:10px;gap:6px}.touch .tr .icon:nth-child(n+3):nth-child(-n+5),.touch .tr .icon:nth-child(7){display:none}
+.touch .mini{left:12px;top:10px;bottom:auto;width:104px}.touch .mini canvas{width:104px;height:104px}.touch .mini p{position:absolute;left:0;top:122px;margin:0;width:124px;font-size:12px;line-height:1.25}
+.touch .attr{left:12px;bottom:auto;top:115px;font-size:8.5px}.touch .mview .attr{top:auto;bottom:6px}
+.touch .nav{left:126px;top:10px;min-width:0;max-width:180px;padding:7px 12px 7px 8px;gap:8px}.touch .nav svg{width:30px;height:30px}.touch .nav b{font-size:17px}.touch .nav span{font-size:12px}
+.touch .dash{right:auto;left:50%;top:6px;bottom:auto;width:124px;height:100px;transform:translateX(-62%)}
+.touch .hud .career{right:12px;top:60px;gap:12px;padding:5px 11px}.touch .hud .career dt{font-size:10.5px}.touch .hud .career dd{font-size:14px}.touch .hud .career>div:nth-child(2){display:none}
+.touch .tell{bottom:var(--edge);gap:5px}.touch .tell button{width:42px;height:40px}
+.touch .notices{top:112px;width:min(330px,60vw)}.touch .notice{padding:7px 14px}.touch .notice.level{padding:9px 20px}.touch .notice.level b{font-size:20px}
+.touch .patrol-prompt{top:112px;width:min(330px,60vw);padding:8px 14px}.touch .hud.pulled~.notices{top:220px}
+/* Cards that ask something take the middle, clear of both thumbs. */
+.touch .business{right:auto;left:50%;top:8px;transform:translateX(-50%);width:min(360px,calc(100vw - 430px));min-width:290px;max-height:calc(100dvh - 16px);padding:10px 12px;z-index:2}
+.touch .hud:has(.business:not([hidden])) :is(.dash,.tell,.nav){visibility:hidden}.touch .hud:has(.business:not([hidden]))~.notices{left:50%;top:auto;bottom:12px;transform:translateX(-50%);width:min(330px,60vw)}
+.touch .taxi-card,.touch .nav[hidden]+.taxi-card{left:142px;top:66px;width:190px;max-height:calc(100dvh - 66px - var(--pad) - 2*var(--edge));padding:7px 11px 9px}.touch .nav[hidden]+.taxi-card{top:10px;max-height:calc(100dvh - 10px - var(--pad) - 2*var(--edge))}
+.touch .taxi-card h3{font-size:16px}.touch .taxi-card p{margin-top:3px;font-size:12.5px}.touch .taxi-card header{font-size:12px}.touch .taxi-card button{margin-top:7px;min-height:38px;font-size:14px;padding:7px 10px}.touch .taxi-card:is([data-phase=pickup],[data-phase=trip]) p:not(.at,.clock,.warn,.lesson){display:none}.touch .taxi-card .lesson{padding:6px 9px;margin-top:6px}.touch .mood{margin-top:5px}
+.touch .taxi-card:is([data-phase=offer],[data-phase=practised]){left:50%;top:8px;transform:translateX(-50%);width:min(320px,calc(100vw - 400px));min-width:290px;max-height:calc(100dvh - 16px);z-index:2;background:rgba(12,34,38,.95)}
+.touch .hud:has(.taxi-card:is([data-phase=offer],[data-phase=practised]):not([hidden])) :is(.dash,.tell){visibility:hidden}
+.starts{background:var(--ink);border-radius:8px;box-shadow:0 -6px 0 6px var(--ink)}
+/* Dialogs */
+.touch :is(.pause,.mapbox){background:rgba(12,34,38,.97)}.touch .taxi-card .lesson{font-size:11.5px;line-height:1.3}
+.touch .pause{padding:16px 18px;gap:18px;max-height:96dvh}.touch .pause .acts{gap:8px}.help p{grid-column:1/3;margin:0;color:var(--dim);font-size:14px;line-height:1.45}
+.touch :is(.fines,.income,.showroom,.taxi-dialog){max-height:98dvh;width:min(980px,98vw);padding:12px 14px}
+@media(max-height:520px) and (orientation:landscape){
+  .menu{grid-template-columns:minmax(0,1fr) min(372px,46vw);grid-template-rows:auto 1fr auto;padding:12px 14px 28px;gap:0 16px;overflow:hidden;pointer-events:none}.brand h1{font-size:24px}.brand p{display:none}
+  .setup,.menu .setup{grid-column:2;grid-row:1/4;align-self:stretch;margin-bottom:-16px;max-height:none;overflow:auto;pointer-events:auto;padding:12px;gap:10px}.starts .go,.setup .go{padding:14px 8px;font-size:19px}
+  .showcar{grid-column:1;grid-row:3;align-self:end}.showcar h2{font-size:28px}.showcar .pick{margin-top:6px!important}.stats{display:none}
+  .record{margin-top:8px;gap:6px}.record .ask{flex-direction:row;flex-wrap:wrap;gap:6px}.record .plain{padding:8px 10px;font-size:13px}.menu .career{gap:12px;padding:5px 11px;max-width:100%}.menu .career dt{font-size:10.5px}.menu .career dd{font-size:14px}
+  .credit{display:block;left:14px;top:auto;bottom:8px;font-size:10px}
+  .touch .showroom :is(thead th:is(:nth-child(4),:nth-child(5)),tbody td:is(:nth-child(5),:nth-child(6)),.note){display:none}
+  .touch .pause{width:min(720px,96vw);grid-template-columns:1fr 1fr}
+  .touch .mapbox{width:100vw;height:100dvh;border-radius:0;grid-template-columns:minmax(250px,36vw) 1fr;grid-template-rows:minmax(0,1fr)}.touch .mview{grid-row:auto}.touch .mside{padding:10px 12px;gap:8px}.touch .mside h2{display:none}.touch .mside .list{flex:1 0 90px}.touch .mside .foot{flex-direction:row;flex-wrap:wrap;gap:6px}.touch .mside .foot p{width:100%;min-height:0;font-size:12.5px}.touch .mside .foot button{flex:1 1 45%;padding:9px 8px;font-size:14px}.touch .mside .foot .go{flex-basis:100%}
+  .touch .legend{font-size:11px;gap:9px;padding:4px 8px;flex-wrap:wrap;right:70px}
+}
+@media(orientation:portrait){
+  .touch .hud{--pad:80px;--edge:12px}.touch .pedals .pad{width:74px}.touch .pedals .gas{height:104px}.touch .extras{bottom:calc(var(--edge) + 114px)}
+  .touch .dash{left:auto;right:8px;top:58px;transform:none;width:112px;height:90px}
+  .touch .hud .career{left:12px;right:12px;top:156px;justify-content:space-between}
+  .touch .nav{left:12px;top:206px;max-width:none}.touch .nav svg{width:24px;height:24px}
+  .touch .nav:not([hidden])~.taxi-card:not([data-phase=offer],[data-phase=practised]){top:260px;max-height:calc(100dvh - 260px - 200px)}.touch .hud:has(.nav:not([hidden]))~.notices{top:260px}
+  .menu{grid-template-columns:minmax(0,1fr)}.menu .career{max-width:100%;gap:12px;justify-content:space-between;padding:8px 12px}.menu .career dd{font-size:15px}.record .ask{flex-wrap:wrap}.record .plain{padding:9px 12px;font-size:14px}
+  .touch .tell{left:var(--edge);bottom:calc(var(--edge) + var(--pad) + 10px);transform:none;flex-wrap:wrap;width:170px}.touch .tell button{width:50px;height:38px}
+  .touch .notices,.touch .patrol-prompt{top:212px;width:min(330px,92vw)}.touch .hud.pulled~.notices{top:326px}
+  .touch .taxi-card,.touch .nav[hidden]+.taxi-card{left:12px;top:212px;width:200px;max-height:calc(100dvh - 212px - 200px)}
+  .touch .business,.touch .taxi-card:is([data-phase=offer],[data-phase=practised]){width:calc(100vw - 24px);top:212px;max-height:calc(100dvh - 212px - 110px)}
+  .touch .hud:has(.business:not([hidden])) :is(.dash,.nav){visibility:visible}.touch .hud:has(:is(.business,.taxi-card:is([data-phase=offer],[data-phase=practised])):not([hidden])) .extras{visibility:hidden}
+  .touch .mapbox{width:100vw;height:100dvh;border-radius:0;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.touch .legend{flex-wrap:wrap;right:70px;gap:4px 10px;font-size:11.5px}
+  .touch .pause .help{display:block}.touch .fines footer .go{width:100%}
+  .touch .showroom header{flex-direction:column;gap:4px}.touch .showroom thead{display:none}.touch .showroom tr{display:grid;grid-template-columns:128px 1fr;gap:4px 12px;padding:10px 0}.touch .showroom td,.touch .showroom tbody th{padding:0}.touch .showroom td:nth-child(n+3):nth-child(-n+6){display:none}
+  .touch .showroom .pic{grid-row:1/3;width:auto}.touch .showroom .deal{grid-column:1/3;width:auto}
+}

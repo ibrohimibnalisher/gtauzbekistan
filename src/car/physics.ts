@@ -19,6 +19,8 @@ export class CarBody {
   /** Longitudinal and lateral acceleration, smoothed, for body roll and pitch. */
   ax = 0; ay = 0;
   odometer = 0;
+  /** What the slope of the ground does to the speed, in m/s²: below zero uphill. */
+  slope = 0;
   private acc = 0;
   private a: number; private b: number; private inertia: number;
   constructor(public spec: CarSpec) {
@@ -29,7 +31,9 @@ export class CarBody {
   get pending() { return this.acc; }
   get kmh() { return Math.abs(this.u) * 3.6; }
   get reversing() { return this.gear < 0; }
-  place(x: number, z: number, yaw: number) { Object.assign(this, { x, z, yaw, u: 0, v: 0, r: 0, steer: 0, gear: 1, rpm: 900, ax: 0, ay: 0, slip: 0 }); }
+  /** How far the front wheels turn at this speed with the wheel fully over, in radians. */
+  get lock() { return Math.min(0.6, 0.05 + (this.spec.wheelbase * this.spec.grip * 9.6) / Math.max(9, this.u * this.u)); }
+  place(x: number, z: number, yaw: number) { Object.assign(this, { x, z, yaw, u: 0, v: 0, r: 0, steer: 0, gear: 1, rpm: 900, ax: 0, ay: 0, slip: 0, slope: 0 }); }
 
   /** Engine torque in N·m at full throttle: a curve through peak torque and peak power. */
   torque(rpm: number) {
@@ -38,16 +42,19 @@ export class CarBody {
     if (rpm > s.redline) return 0;
     if (rpm < s.peakTorqueRpm) { const k = rpm / s.peakTorqueRpm; return s.peakTorque * (0.62 + 0.38 * Math.sin(k * Math.PI / 2)); }
     const k = (rpm - s.peakTorqueRpm) / (wPeak - s.peakTorqueRpm);
-    return s.peakTorque + (tPow - s.peakTorque) * Math.min(1.25, k * k * 0.6 + k * 0.4);
+    const t = s.peakTorque + (tPow - s.peakTorque) * Math.min(1.25, k * k * 0.6 + k * 0.4);
+    // Past the peak the curve must not promise more power than the car is sold with.
+    return Math.min(t, (s.powerHp * 745.7) / (rpm * Math.PI / 30));
   }
   private ratio(g = this.gear) { return (g < 0 ? this.spec.gears[0] * 0.95 : this.spec.gears[g - 1]) * this.spec.final; }
 
-  update(dt: number, c: Controls, roadGrip = 1) {
+  /** `power` is the share of the engine's force that is left, 0..1. */
+  update(dt: number, c: Controls, roadGrip = 1, power = 1) {
     this.acc = Math.min(this.acc + dt, 0.1);
-    while (this.acc >= STEP) { this.acc -= STEP; this.step(STEP, c, roadGrip); }
+    while (this.acc >= STEP) { this.acc -= STEP; this.step(STEP, c, roadGrip, power); }
   }
 
-  private step(dt: number, c: Controls, roadGrip: number) {
+  private step(dt: number, c: Controls, roadGrip: number, power: number) {
     const s = this.spec, L = s.wheelbase, speed = Math.abs(this.u);
     // Brake pedal doubles as reverse once the car has stopped.
     let throttle = c.throttle, brake = c.brake;
@@ -56,8 +63,7 @@ export class CarBody {
     if (this.gear < 0) { throttle = c.brake; brake = c.throttle; }
 
     // The wheel turns less at speed, so the keyboard stays usable.
-    const maxSteer = Math.min(0.6, 0.05 + (L * s.grip * 9.6) / Math.max(9, speed * speed));
-    const target = c.steer * maxSteer;
+    const target = c.steer * this.lock;
     const rate = (Math.sign(target) === Math.sign(this.steer) && Math.abs(target) > Math.abs(this.steer) ? 1.5 : 3.2) / (1 + speed * 0.02);
     this.steer += clamp(target - this.steer, -rate * dt, rate * dt);
 
@@ -78,8 +84,9 @@ export class CarBody {
     this.nitroOn = c.nitro && this.nitro > 0 && throttle > 0 && this.gear > 0;
     this.nitro = clamp(this.nitro + (this.nitroOn ? -dt / 4.5 : dt / 40 + this.slip * dt / 9), 0, 1);
     let drive = this.shiftTimer > 0 ? 0 : (throttle * this.torque(Math.max(this.rpm, 900)) * this.ratio() * 0.88) / s.wheelRadius;
-    if (locked > s.redline || this.u * 3.6 > s.topSpeed * 1.02) drive = 0;   // rev and speed limiters
+    if (locked > s.redline || this.u * 3.6 > s.topSpeed) drive = 0;   // rev and speed limiters
     if (this.nitroOn) drive += s.mass * 3.2;
+    drive *= power;
     const engineBrake = throttle < 0.02 && this.shiftTimer <= 0 ? Math.min(speed, 1) * s.mass * 0.35 : 0;
     if (this.gear < 0) drive = speed > 9 ? 0 : -drive;
 
@@ -102,16 +109,17 @@ export class CarBody {
     const uu = Math.max(speed, 0.5);
     const af = Math.atan2(this.v + this.a * this.r, uu) - this.steer * dir, ar = Math.atan2(this.v - this.b * this.r, uu);
     const curve = (al: number) => Math.sin(1.35 * Math.atan(11 * al));
-    const latR = Math.sqrt(Math.max(0.04, 1 - (Fxr / capR) ** 2)) * (c.handbrake ? 0.52 : 1.04);
+    const latR = Math.sqrt(Math.max(0.04, 1 - (Fxr / capR) ** 2)) * (c.handbrake ? 0.52 : s.drive === 'rear' ? 1.14 : 1.04);   // a driven rear axle has the load of the engine on it
     const latF = Math.sqrt(Math.max(0.12, 1 - (Fxf / capF) ** 2 * 0.8));
-    const Fyf = -capF * latF * curve(af), Fyr = -capR * latR * curve(ar);
+    // A car that stands feels no side force, however far its wheels are turned.
+    const rolling = Math.min(1, Math.hypot(this.u, this.v) / 0.5), Fyf = -capF * latF * curve(af) * rolling, Fyr = -capR * latR * curve(ar) * rolling;
 
     const cs = Math.cos(this.steer), sn = Math.sin(this.steer);
     const drag = 0.5 * RHO * s.cda * this.u * speed + Math.sign(this.u) * Math.min(1, speed * 3) * s.mass * G * 0.012;
     const Fx = Fxf * cs - Fyf * sn + Fxr - drag, Fy = Fyf * cs + Fxf * sn + Fyr;
     const axB = Fx / s.mass, ayB = Fy / s.mass;
     const u0 = this.u;
-    this.u += (axB + this.v * this.r) * dt;
+    this.u += (axB + this.slope + this.v * this.r) * dt;
     this.v += (ayB - this.u * this.r) * dt;
     this.r += ((this.a * (Fyf * cs + Fxf * sn) - this.b * Fyr) / this.inertia) * dt;
     this.r *= 1 - 0.35 * dt;
@@ -123,7 +131,7 @@ export class CarBody {
       this.r += (rk - this.r) * blend; this.v += (rk * this.b - this.v) * blend;
     }
     const holding = brake > 0 || c.handbrake || throttle === 0;
-    if (holding && ((u0 > 0 && this.u < 0) || (u0 < 0 && this.u > 0) || Math.abs(this.u) < 0.03) && Math.abs(drive) < 1) this.u = 0;
+    if (holding && ((u0 > 0 && this.u < 0) || (u0 < 0 && this.u > 0) || (Math.abs(this.u) < 0.03 && (Math.abs(this.slope) < 0.2 || brake > 0 || c.handbrake))) && Math.abs(drive) < 1) this.u = 0;
 
     this.ax += (axB - this.ax) * Math.min(1, dt * 9); this.ay += (ayB - this.ay) * Math.min(1, dt * 9);
     const slide = clamp((Math.max(Math.abs(af), Math.abs(ar)) - 0.13) * 5, 0, 1) * clamp(speed / 6, 0, 1);
@@ -136,6 +144,11 @@ export class CarBody {
     this.odometer += Math.abs(this.u) * dt;
   }
 
+  /** The side of the car that something pushing along (nx,nz) touches. */
+  sideHit(nx: number, nz: number): 'front' | 'rear' | 'left' | 'right' {
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), ahead = -(nx * c + nz * s), right = nx * s - nz * c;
+    return Math.abs(ahead) > Math.abs(right) ? (ahead > 0 ? 'front' : 'rear') : right > 0 ? 'right' : 'left';
+  }
   worldVelocity(): [number, number] {
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
     return [this.u * c - this.v * s, this.u * s + this.v * c];

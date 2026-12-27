@@ -1,0 +1,22 @@
+/** The salary, the reward for clean driving, experience and levels. Words in braces are filled in by `fill`. */
+export const INCOME_TEXTS = {
+  incomeAndLevel: ['Daromad va daraja', 'Доход и уровень', 'Income and level'], experience: ['Tajriba', 'Опыт', 'Experience'],
+  firstClean: ['Qoidaga rioya qilib 1 km yurdingiz. Har shunday kilometr pul va tajriba beradi. Batafsil: Esc, «Daromad va daraja»', 'Вы проехали 1 км без нарушений. Каждый такой километр даёт деньги и опыт. Подробнее: Esc, «Доход и уровень»', 'You drove 1 km cleanly. Every such kilometre brings money and experience. More: Esc, “Income and level”'],
+  noSalary: ['Bugun maosh berilmadi', 'Сегодня без зарплаты', 'No salary today'],
+  noSalaryDistance: ['Buning uchun bir oʻyin kunida kamida {km} yurish kerak', 'Для неё нужно проехать за игровой день хотя бы {km}', 'It takes at least {km} of driving in a game day'],
+  noSalaryLicence: ['Guvohnoma qaytgach, maosh yana beriladi', 'Её снова начнут платить, когда вернут права', 'It is paid again once your licence is back'],
+  carOpens: ['{car} ochildi. Narxi {sum}', 'Открыта машина {car}. Цена {sum}', '{car} is now open to you. Price {sum}'],
+  carsOpen: ['{n} ta mashina ochildi: {cars}', 'Открыто машин: {n}. {cars}', '{n} cars are now open to you: {cars}'],
+  nextCar: ['Keyingi mashina: {car}, {n}-darajada', 'Следующая машина: {car}, на уровне {n}', 'Next car: {car}, at level {n}'],
+  xpToNext: ['{n}-darajagacha qoidaga rioya qilib yana {km} yuring', 'До уровня {n} осталось проехать без нарушений {km}', 'Drive {km} more cleanly to reach level {n}'],
+  topLevel: ['Bu eng yuqori daraja', 'Это высший уровень', 'This is the highest level'],
+  carsByLevel: ['Mashinalar va darajalar', 'Машины и уровни', 'Cars and levels'], open: ['Ochiq', 'Открыта', 'Open'],
+  salaryToday: ['Bugungi maosh', 'Зарплата за сегодня', 'Today\'s salary'],
+  salaryComes: ['Shartlar bajarildi. Maoshgacha: {time}', 'Условия выполнены. До зарплаты: {time}', 'All set. Your salary comes after {time}'],
+  salaryNeedsKm: ['Yana {km} yursangiz, bugungi maoshni olasiz', 'Проедьте ещё {km}, чтобы получить сегодняшнюю зарплату', 'Drive {km} more to earn today\'s salary'],
+  salaryNoLicence: ['Guvohnoma olib qoʻyilgan, bugun maosh berilmaydi', 'Вы лишены прав, сегодня зарплаты не будет', 'Your licence is away, so there is no salary today'],
+  driven: ['Bugun yurilgan', 'Проехано сегодня', 'Driven today'], dayEnds: ['Oʻyin kuni tugashiga', 'До конца дня', 'Day ends after'],
+  licenceHow: ['Uni qaytarish yoʻli: «Jarimalar va guvohnoma»', 'Как их вернуть: «Штрафы и права»', 'How to get it back: “Fines and licence”'],
+  cleanMeaning: ['Jarimasiz va urilishsiz yurilgan har 1 km uchun. Jarima yoki urilish hisobni noldan boshlaydi.', 'За каждый километр без штрафа и аварии. Штраф или авария начинает счёт заново.', 'For every kilometre without a fine or a crash. A fine or a crash starts the count over.'],
+  cleanNow: ['Hozirgi kilometr', 'Текущий километр', 'This kilometre'],
+} satisfies Record<string, [string, string, string]>;

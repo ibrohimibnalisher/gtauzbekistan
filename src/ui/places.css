@@ -1,0 +1,15 @@
+.business{width:360px}
+:is(.fuel-panel,.repair-panel) h2{margin:0;font:400 24px/1.1 var(--title)}:is(.fuel-panel,.repair-panel) p{margin:3px 0 0;font-size:13.5px;color:var(--dim)}:is(.fuel-panel,.repair-panel) .warn{color:var(--gold)}:is(.fuel-panel,.repair-panel) .said:empty{display:none}:is(.fuel-panel,.repair-panel) .said{color:#ff7d6b;font-weight:650}
+:is(.fuel-panel,.repair-panel) ul{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:7px}
+:is(.fuel-panel,.repair-panel) li{display:grid;grid-template-columns:1fr auto;gap:5px 12px;padding:9px 11px;border-radius:8px;background:rgba(0,0,0,.26)}
+:is(.fuel-panel,.repair-panel) .kind b{display:block;font-size:16px;line-height:1.25}:is(.fuel-panel,.repair-panel) .kind span{font-size:13px;color:var(--dim)}
+:is(.fuel-panel,.repair-panel) dl{grid-column:1/3;grid-row:2;margin:0;display:grid;grid-template-columns:.7fr .8fr 1.2fr;gap:8px}:is(.fuel-panel,.repair-panel) dt{font-size:12px;line-height:1.3;color:var(--dim)}:is(.fuel-panel,.repair-panel) dd{margin:0;font-weight:650;font-size:14px}
+:is(.fuel-panel,.repair-panel) .buy{grid-column:2;grid-row:1;min-width:140px;padding:6px 12px;border-radius:7px;background:var(--gold);color:#1b1505;font-size:13.5px;line-height:1.3}:is(.fuel-panel,.repair-panel) .buy b{display:block;font-weight:700}:is(.fuel-panel,.repair-panel) .buy:hover{background:#ffc654}:is(.fuel-panel,.repair-panel) .buy:disabled{background:#2c4447;color:var(--dim);cursor:default}
+.nearest{display:flex;align-items:center;justify-content:center;gap:9px}.nearest span{display:flex;color:var(--mark)}.nearest svg{width:20px;height:20px}
+/* A standing car needs no speedometer: the panel may use its room. */
+@media(max-height:820px){.business{max-height:calc(100vh - 160px);padding:14px}.hud:has(.business:not([hidden])) .dash{visibility:hidden}}
+@media(max-width:1180px){.hud:has(.business:not([hidden]))~.notices{left:20px;transform:none;top:120px;width:min(330px,calc(100vw - 420px))}}
+@media(max-height:640px){.business{padding:11px 12px}:is(.fuel-panel,.repair-panel) ul{margin-top:6px;gap:5px}:is(.fuel-panel,.repair-panel) li{padding:6px 10px;gap:2px 12px}:is(.fuel-panel,.repair-panel) .buy{padding:4px 10px;font-size:13px;line-height:1.25}:is(.fuel-panel,.repair-panel) dt{line-height:1.15}:is(.fuel-panel,.repair-panel) dd{line-height:1.25}}
+@media(max-width:900px){.mside{padding:12px 20px;gap:8px}.mside .list{flex-basis:40px}.mside h2{display:none}.mside .foot{flex-direction:row;flex-wrap:wrap}.mside .foot p{width:100%;min-height:0}.mside .foot button{flex:1}}
+.repair-panel .meter{grid-column:1/3;height:9px;border-radius:5px;overflow:hidden;background:rgba(243,234,215,.14)}.repair-panel .meter i{display:block;height:100%;background:#7fe6a0}.repair-panel .meter .bad{background:#ff7d6b}
+.repair-panel li{gap:10px 12px}.repair-panel dl{grid-row:auto;grid-template-columns:1fr 1fr 1.2fr}.repair-panel .buy{grid-column:1/3;grid-row:auto;display:flex;justify-content:space-between;gap:12px;padding:10px 14px;font-size:15px}.repair-panel .buy span:only-child{margin:auto}
