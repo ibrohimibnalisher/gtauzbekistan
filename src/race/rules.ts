@@ -23,6 +23,9 @@ export const FETCH = 5;
 /** Seconds after which a driver of the game that cannot move is put back on the track. */
 export const STUCK = 4;
 
+/** Seconds after the player's finish until the place among friends is settled. */
+export const SETTLE = 1;
+
 /** How much of the best pace each driver of the game finds: the first of the field and the last. */
 export const SKILL = { best: 0.985, worst: 0.86 };
 /** Drivers far ahead of the player ease off and those far behind push, by this share at most, reached this many metres away. */

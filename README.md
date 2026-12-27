@@ -17,6 +17,7 @@ npm run smoke:phone  # xuddi shuni telefon ekranida, barmoqlar bilan
 npm run smoke:race   # bitta poygani boshidan natijalarigacha o'ynaydi, kompyuterda va telefonda
 npm run smoke:exam   # imtihon markazini sinaydi: nazariya, bitta mashq va haydash imtihoni, kompyuterda va telefonda
 npm run smoke:story  # tayyor epizodlarni boshidan oxirigacha o'ynaydi, kompyuterda va telefonda
+npm run smoke:friends  # serverni shu kompyuterda yoqib, ikki brauzerni bir-biri bilan poyga qildiradi (avval: cd server && npm install)
 node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha haydashni taksi va poyga daromadini hisoblaydi
 ```
 
@@ -32,6 +33,8 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/modes/`: haydash ustiga qo'shiladigan rejimlar uchun umumiy ulanish joyi
 - `src/taxi/`, `src/taxi-scene.ts`, `src/ui/taxi-*.ts`: taksi va yetkazib berish qoidalari (`rules.ts`), bekatlar, reyting, yo'lovchi ko'rinishi, buyurtma kartasi va xizmatlar oynasi
 - `src/race/`, `src/race-view.ts`, `src/ui/race-*.ts`: poyga: trassalar (`tracks.json`, ularni `tools/bake-tracks.mjs` xaritadan yasaydi), raqiblar (`racer.ts`), aylana hisobi va natijalar (`race.ts`), mukofot (`rules.ts`), darvoza va burilish taxtalari, oynalar
+- `src/friends/`, `src/race/guest.ts`, `src/ui/friends-dialog.ts`: do'stlar bilan poyga: xona va umumiy soat (`party.ts`), o'yinchilar bir-biriga yuboradigan karta (`card.ts`), aloqa (`lines.ts`), do'stning mashinasi (`guest.ts`), xona oynasi
+- `server/`: Cloudflare serveri: o'yin fayllari va xonalar (`hall.mjs`), pastda
 - `src/exam/`, `src/exam-view.ts`, `src/ui/exam-*.ts`: imtihon markazi: savollar (`questions.ts`, birinchi javob doim to'g'ri), nazariy imtihon (`theory.ts`), avtodrom chizmasi (`course.ts`), 15 mashqning qoidalari (`exercises.ts`), imtihon borishi (`yard.ts`), chegaralar va jarima ballari (`rules.ts`); yo'l belgilari `src/ui/road-signs.ts` da chiziladi
 - `src/story/`, `src/story-scene.ts`, `src/ui/story-*.ts`: hikoya: epizodlar (`episodes/`, faqat ma'lumot), qahramonlar (`cast.ts`), epizodning borishi (`story.ts`), qarz va taksi parki (`record.ts`), qahramonlar va suhbat kamerasi, oynalar; ssenariy `docs/story.md` da
 - `src/places.ts`, `src/place-view.ts`, `src/place-kinds.ts`: yo'l bo'yidagi shoxobcha, ustaxona va avtosalon joylari, binolari, belgilari va tugmalari
@@ -52,6 +55,21 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/world/landmarks.ts`: mashhur binolar
 - `src/world/centre.ts`, `src/world/carved.ts`: xiyobon atrofidagi alohida modellangan binolar: har devorning derazasi, ustuni va bezagi metrda yozilgan, `carved.ts` shundan devor yasaydi
 - `src/world/survey.ts`: ko'cha panoramasiga qarab belgilangan haqiqiy binolar: joyi, fasad turi, rangi, kerak bo'lsa balandligi. Yangi bino qo'shish uchun shu ro'yxatga bitta qator yoziladi. Panorama rasmlari o'yinga olinmaydi
+
+## Do'stlar bilan poyga serveri
+
+Server kartalarni xonadagilarga tarqatadi, xolos: poyga qoidalarini bilmaydi va hech narsa saqlamaydi. Cloudflare'ning bepul tarifiga mo'ljallangan.
+
+```
+cd server && npm install
+npx wrangler login    # brauzerda ruxsat so'raydi
+VITE_FRIENDS_HOME=https://<manzil> npm --prefix .. run build
+npm run deploy
+```
+
+`VITE_FRIENDS_HOME` serverning manzili, u o'yin ichiga yoziladi. Manzilsiz qurilgan o'yinda do'stlar bilan poyga o'chiq turadi (claude.ai sahifasidan tashqari, u yerda aloqani sahifaning o'zi beradi).
+
+Trassa, mashina fizikasi yoki karta o'zgarsa, `src/friends/card.ts` dagi `VERSION` ni oshiring: har xil versiyadagi o'yinlar birga poyga qila olmaydi.
 
 ## Xarita
 
