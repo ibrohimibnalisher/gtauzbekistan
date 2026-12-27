@@ -299,7 +299,8 @@ wide_ = np.array([e['c'] in ('trunk', 'primary', 'secondary') and not e['lk'] fo
 L_lawn = Layer(buffers(every[wide_], 11))
 L_wood = Layer([r['g'] for r in land if areal(r) and r['subtype'] == 'forest'])
 L_garden = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('park', 'orchard')])
-fences = [[*r['g'].coords[0], flat(r['g'].simplify(.2).coords) + [0 if r['class'] == 'fence' else 1 if r['class'] == 'wall' else 2]]
+# Around the square every fence is the low one with red-brown posts.
+fences = [[*r['g'].coords[0], flat(r['g'].simplify(.2).coords) + [4 if r['class'] == 'fence' and r['g'].distance(Point(0, 0)) < 260 else 0 if r['class'] == 'fence' else 1 if r['class'] == 'wall' else 2]]
           for r in infra if r['class'] in ('fence', 'wall', 'hedge') and r['g'].geom_type == 'LineString' and AREA.contains(r['g']) and not len(L_main.t.query(r['g'], 'intersects'))]
 furn = [[r['class'], r['g']] for r in infra if r['class'] in ('bench', 'bus_stop', 'waste_basket') and r['g'].geom_type == 'Point' and AREA.contains(r['g'])]
 furniture = []
