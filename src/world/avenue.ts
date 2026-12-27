@@ -1,0 +1,82 @@
+import { type Carving, type Front, type Metal } from './carved';
+import { lin } from './city';
+
+/** Buildings of Mustaqillik avenue and of the corner with Shahrisabz street, measured and drawn in the way of centre.ts. */
+const STONE = 0xe3d6b8, CREAM = 0xe9dfb4;
+/** The bank of cream stone: a storey of offices under four bands of dark glass, with blades against the sun over each. */
+const BANDS: Front = {
+  height: 21.6, bay: 5.2, smooth: true, wall: STONE, trim: 0xece1c8, frame: 0x23282c, base: { h: 1.2, col: 0x6a625a },
+  openings: [{ w: 3.6, y0: 1.6, y1: 4.4, bars: 2 }, ...[0, 1, 2, 3].map((i) => ({ w: 5.14, y0: 5.9 + i * 4, y1: 8.6 + i * 4, bars: 3 }))],
+  bands: [...[0, 1, 2, 3].map((i) => ({ y: 8.75 + i * 4, h: 0.1, out: 0.95, col: 0x3a3f42 })), { y: 4.8, h: 0.5, out: 0.4 }, { y: 21, h: 0.6, out: 0.9 }],
+};
+/** Its ends are stone, with windows in threes. */
+const THREES: Front = { ...BANDS, height: 21.7, bay: 6.5, openings: [0, 1, 2, 3, 4].flatMap((i) => [-1.9, 0, 1.9].map((u) => ({ u, w: 1.2, y0: i ? 2 + i * 4 : 1.6, y1: i ? 4.7 + i * 4 : 4.4, bars: 1 }))), bands: [{ y: 4.8, h: 0.5, out: 0.4 }, { y: 13.2, h: 0.3, out: 0.2 }, { y: 21, h: 0.6, out: 0.9 }] };
+/** The old three-storey house of the mortgage bank: round windows over the arched ones, white mouldings. */
+const OLD: Front = {
+  height: 13, bay: 3.5, smooth: true, wall: CREAM, trim: 0xf1ecd6, frame: 0x4a2a24, base: { h: 1.2, col: 0x5a3b36 },
+  openings: [{ w: 1.3, y0: 1.8, y1: 4, trim: 0.3 }, { w: 0.62, y0: 4.62, y1: 5.24, arch: true, trim: 0.2, bars: 0 }, { w: 1.15, y0: 6.7, y1: 8.7, trim: 0.16 }, { w: 1.15, y0: 9.9, y1: 11.7, trim: 0.16 }],
+  bands: [{ y: 5.7, h: 0.35, out: 0.28 }, { y: 9.2, h: 0.14, out: 0.12 }, { y: 12.4, h: 0.5, out: 0.55, teeth: 0.9 }],
+};
+/** Its big neighbour on Shahrisabz street: four storeys of square windows round an arch as high as the house. */
+const OFFICE: Front = {
+  height: 16.4, bay: 3.7, smooth: true, wall: 0xe6dcc6, trim: 0xf0e8d6, frame: 0x35302c, base: { h: 1.3, col: 0x6a4238 }, pier: { every: 3, w: 0.5, from: 4.8 },
+  openings: [0, 1, 2, 3].map((i) => ({ w: 1.6, y0: 1.7 + i * 3.7, y1: 3.6 + i * 3.7, trim: 0.14 })), bands: [{ y: 4.5, h: 0.3, out: 0.2 }, { y: 15.4, h: 0.4, out: 0.4 }, { y: 16, h: 0.4, out: 0.6 }],
+};
+const OFFICE_GATE: Front = { ...OFFICE, height: 18.6, bay: 11, pier: undefined, openings: [{ w: 5.4, y0: 1.3, y1: 14.6, arch: true, trim: 0.55, bars: 4 }], bands: [{ y: 17.8, h: 0.8, out: 0.6 }] };
+/** Shahrisabz 30A: tan brick, white balconies on the second floor, green awnings over every window. */
+const AWNED: Front = {
+  height: 12.2, bay: 4.1, wall: 0xd0b78e, trim: 0xf1efe8, frame: 0x2e2a28, base: { h: 0.4, col: 0x4a4644 },
+  openings: [{ w: 3.5, y0: 0.4, y1: 3.4, bars: 2 }, { w: 1.4, y0: 5.4, y1: 7.6, trim: 0.14 }, { w: 1.4, y0: 8.8, y1: 10.8, trim: 0.14 }], bands: [{ y: 4, h: 0.35, out: 1.5 }, { y: 11.6, h: 0.6, out: 0.6 }],
+};
+/** Flats of the sixties: ochre brick over a dark row of shops, and white loggias. */
+const OCHRE: Front = {
+  height: 15.2, bay: 3.7, wall: 0xcda768, trim: 0xe9e4d6, frame: 0xe4e6e2, base: { h: 0.3, col: 0x3a3836 },
+  openings: [{ w: 3.5, y0: 0.4, y1: 3.4, bars: 2 }, ...[0, 1, 2].map((i) => ({ w: 1.6, y0: 5.9 + i * 3.1, y1: 7.5 + i * 3.1, bars: 1 }))], bands: [{ y: 3.5, h: 1.1, out: 0.7, col: 0x2f3234 }, { y: 14.7, h: 0.5, out: 0.4 }],
+};
+const FLATS: Front = { ...OCHRE, height: 13.4, smooth: true, wall: 0xe7dcbd, openings: [0, 1, 2, 3].map((i) => ({ w: 1.6, y0: 1.2 + i * 3.1, y1: 2.8 + i * 3.1, bars: 1 })), base: { h: 0.7, col: 0x8b877f }, bands: [{ y: 13, h: 0.4, out: 0.35 }] };
+/** The end walls of those flats carry a lattice of yellow blocks between white floors. */
+const LATTICE: Front = { ...FLATS, bay: 99, openings: [], bands: [...[0, 1, 2, 3].map((i) => ({ y: 0.9 + i * 3.1, h: 2.2, out: 0.06, col: 0xcaa648 })), { y: 13, h: 0.4, out: 0.35 }] };
+/** One storey of shops at the feet of the towers: glass, a black strip, a white one. */
+const SHOPS: Front = { height: 6.6, bay: 4.6, smooth: true, wall: 0x3a3d40, trim: 0xe9eae7, frame: 0x26292b, base: { h: 0.35, col: 0x3a3836 }, openings: [{ w: 4.5, y0: 0.4, y1: 3.5, bars: 2 }], bands: [{ y: 3.6, h: 1.3, out: 0.12, col: 0x34373a }, { y: 4.9, h: 1.7, out: 0.3 }] };
+/** The yellow hall under a red roof, with round-headed windows of green glass through both storeys. */
+const YELLOW: Front = {
+  height: 11, bay: 5.2, smooth: true, wall: 0xdcb851, trim: 0xf6f4ec, frame: 0x24483f, base: { h: 0.9, col: 0x7a4334 }, pier: { every: 1, w: 0.7, col: 0xe6c768 },
+  openings: [{ w: 2.2, y0: 1.5, y1: 9, arch: true, trim: 0.32, bars: 2 }], bands: [{ y: 10.2, h: 0.8, out: 0.6 }],
+};
+const ROOF = { bank: { col: 0xc2303c, rise: 0.8, from: 20.8, solar: true }, salmon: { col: 0xc2604c, rise: 3.6, solar: true }, crimson: { col: 0xa8374a, rise: 4.2, solar: true }, orange: { col: 0xd89a55, rise: 4.6 }, pale: { col: 0xc3cbca, rise: 1.6, solar: true }, red: { col: 0xb04a54, rise: 4.4 } } satisfies Record<string, Metal>;
+
+export type OnAvenue = 'bands' | 'old' | 'office' | 'orange' | 'awned' | 'ochre' | 'flats' | 'shops' | 'yellow';
+export function carveAvenue(kind: OnAvenue, ring: number[], c: Carving) {
+  const n = ring.length / 2, P = (i: number) => { const k = ((i % n) + n) % n; return [ring[2 * k] / 10, ring[2 * k + 1] / 10]; }, long = (i: number) => { const a = P(i), b = P(i + 1); return Math.hypot(b[0] - a[0], b[1] - a[1]); }, edge = (i: number) => c.side(P(i), P(i + 1));
+  const white = lin(0xeeece4), stone = lin(STONE), dark = lin(0x22282c), grey = lin(0x8a847a);
+  if (kind === 'bands') {
+    c.round(ring, (_, i) => (i === 4 || i === 5 ? BANDS : THREES), ROOF.bank); const a = edge(4), b = edge(5);
+    c.stand(a, 0.05, 13.5, 0.3, 0, THREES); c.stand(b, b.l - 13.5, b.l - 0.05, 0.3, 0, THREES);
+    // The corner over the steps is cut away on both sides: glass three storeys high behind square columns.
+    for (const [s, u0, u1] of [[a, a.l - 12, a.l], [b, 0, 12]] as const) { s.face(u0, 1.2, u1, 9.1, 0.05, dark, c.pane); s.block(u0, 9.1, u1, 10.2, 0, 1.7, stone); for (const u of [u0 + 0.6, (u0 + u1) / 2, u1 - 0.6]) s.block(u - 0.55, 1.2, u + 0.55, 9.1, 0.5, 1.6, stone); for (let i = 0; i < 6; i++) s.block(u0 - i * 0.2, 0, u1 + i * 0.2, 1.3 - i * 0.21, 0, 2 + i * 0.4, grey); }
+  }
+  if (kind === 'old') {
+    c.round(ring, () => OLD, ROOF.salmon); const s = edge(4), iron = lin(0x2a2c2e);
+    // Three bays with a door, a balcony and a small pediment on the long side, one on the rounded corner.
+    for (const u of [9, s.l / 2, s.l - 9]) { s.block(u - 2.6, 0, u - 2.2, 12.4, 0, 0.22, white); s.block(u + 2.2, 0, u + 2.6, 12.4, 0, 0.22, white); s.block(u - 2, 6.2, u + 2, 6.4, 0, 1.1, white); s.block(u - 2, 7.2, u + 2, 7.27, 1.02, 1.09, iron); for (let k = -1.9; k <= 1.95; k += 0.25) s.block(u + k, 6.4, u + k + 0.04, 7.2, 1.03, 1.07, iron); s.block(u - 1, 0, u + 1, 3.9, 0, 0.12, iron); s.bow(u - 2.6, u + 2.6, 12.9, 1.3, -0.6, 0.3, lin(CREAM), white); for (let i = 0; i < 4; i++) s.block(u - 2, 0, u + 2, 1 - i * 0.25, 0, 1 + i * 0.35, grey); }
+    const e = edge(3); e.block(0.3, 6.2, e.l - 0.3, 6.4, 0, 1, white); e.block(0.3, 7.2, e.l - 0.3, 7.27, 0.92, 0.99, iron);
+  }
+  if (kind === 'office') {
+    c.round(ring, () => OFFICE, ROOF.crimson); let k = 0; for (let i = 5; i < 25; i++) if (long(i) > 23.5) k = i; if (long(k) > 12) c.stand(edge(k), long(k) / 2 - 5.5, long(k) / 2 + 5.5, 1.4, 4, OFFICE_GATE);
+  }
+  if (kind === 'orange') c.round(ring, () => ({ ...FLATS, height: 10.8, openings: FLATS.openings.slice(0, 3), bands: [{ y: 10.4, h: 0.4, out: 0.35 }] }), ROOF.orange);
+  if (kind === 'awned') {
+    c.round(ring, (l) => (l < 20 ? { ...AWNED, openings: AWNED.openings.slice(1) } : AWNED), ROOF.pale); const s = edge(3), green = lin(0x1f5a3c), k = Math.round(s.l / AWNED.bay);
+    for (let i = 0; i < k; i++) { const u = ((i + 0.5) * s.l) / k; for (const y of [7.1, 10.3]) { s.bow(u - 0.95, u + 0.95, y, 0.75, 0, 0.6, green, green); s.block(u - 0.95, y - 0.25, u + 0.95, y, 0.05, 0.62, green); } s.block(u - 1.1, 8.1, u + 1.1, 8.25, 0, 0.6, white); }
+    for (const u of [0.9, s.l * 0.2, s.l * 0.8, s.l - 0.9]) s.block(u - 0.4, 4.3, u + 0.4, 11.6, 0, 0.7, white); s.block(0, 5.2, s.l, 5.3, 1.35, 1.48, white); for (let u = 0.2; u < s.l; u += 0.45) s.block(u, 4.35, u + 0.14, 5.2, 1.37, 1.46, white); s.block(s.l / 2 - 4, 3.1, s.l / 2 + 4, 3.8, 1.5, 3.6, green);
+  }
+  if (kind === 'ochre' || kind === 'flats') {
+    c.round(ring, (l) => (l < 16 ? (kind === 'flats' ? LATTICE : { ...OCHRE, openings: [] }) : kind === 'flats' ? FLATS : OCHRE)); const y0 = kind === 'flats' ? 3.6 : 5.3, floors = 3;
+    // Loggias stand out of the wall in columns, every fourth bay.
+    for (let i = 0; i < n; i++) if (long(i) > 30) { const s = edge(i), k = Math.round(s.l / 3.7), w = s.l / k; for (let q = 1; q < k; q += 4) for (let f = 0; f < floors; f++) { const y = y0 + f * 3.1; s.block(q * w + 0.1, y, (q + 1) * w - 0.1, y + 1.05, 0, 1.15, white); s.face(q * w + 0.3, y + 1.1, (q + 1) * w - 0.3, y + 2.6, 0.7, [1, 1, 1], c.pane); s.block(q * w + 0.1, y + 2.65, (q + 1) * w - 0.1, y + 2.8, 0, 1.15, white); } }
+  }
+  if (kind === 'shops') c.round(ring, () => SHOPS);
+  if (kind === 'yellow') c.round(ring, () => YELLOW, ROOF.red);
+}
+/** A point inside each of them. */
+export const AVENUE: Record<OnAvenue, { x: number; z: number; whole: true }> = Object.fromEntries(([['bands', 440.3, -299.7], ['old', 477.4, -320.6], ['office', 392, -440], ['orange', 395, -386], ['awned', 471.2, -363.6], ['ochre', 627.4, -414.8], ['flats', 655.3, -345.2], ['shops', 806.5, -423], ['yellow', 836.9, -532.4]] as const).map(([k, x, z]) => [k, { x, z, whole: true }])) as Record<OnAvenue, { x: number; z: number; whole: true }>;
