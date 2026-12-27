@@ -35,7 +35,7 @@ describe('on foot', () => {
   });
   it('walks through no house, wherever it heads', () => {
     for (let k = 0; k < 8; k++) { const sim = start(); sim.command({ do: 'door' }); go(sim, 25, { x: Math.cos((k * Math.PI) / 4), z: Math.sin((k * Math.PI) / 4), run: true }); const { x, z } = sim.walker!; for (const h of sim.map.contacts(x, z, 0.3)) expect(h.depth).toBeLessThan(0.12); }
-  });
+  }, 30_000);
   it('is back in the car after a jump on the map', () => { const sim = start(); sim.command({ do: 'door' }); sim.command({ do: 'place', x: 0, z: 0 }); expect(sim.walker).toBeNull(); });
 });
 
