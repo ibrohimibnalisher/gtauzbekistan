@@ -107,8 +107,10 @@ const PAVILION: Front = { height: 4.6, bay: 4, smooth: true, wall: 0xdccba6, tri
 const LOBBY: Front = { height: 7.2, bay: 5, smooth: true, wall: 0xd9cfb6, trim: 0xe5dcc4, frame: 0x26282a, base: { h: 0.4, col: 0x9a4b38 }, openings: [{ w: 4.6, y0: 0.4, y1: 2.9, bars: 2 }, { w: 4.6, y0: 4, y1: 6, bars: 2 }], bands: [{ y: 3, h: 0.9, out: 1.1 }, { y: 6.1, h: 1, out: 0.9 }] };
 /** Flats that are still being built behind Matbuotchilar: grey panels and blue glass. */
 const FLATS: Front = { height: 46, bay: 7, smooth: true, wall: 0x74787b, trim: 0x8b8f91, frame: 0xb9c6cc, base: { h: 5, col: 0xb7b2a6 }, openings: [{ w: 4.9, y0: 6, y1: 44, bars: 3 }], bands: [{ y: 45.4, h: 0.6, out: 0.2 }] };
+/** Mustaqillik 5A is being rebuilt: the house stands behind sheets of pale cloth on a scaffold. */
+const WRAPPED: Front = { height: 14.5, bay: 6, smooth: true, wall: 0xd6cdbb, trim: 0xc9bfac, frame: 0x8f897c, base: { h: 0.2, col: 0x8f897c }, pier: { every: 1, w: 0.12, col: 0xb8ae9b }, openings: [], bands: [{ y: 4.7, h: 0.06, out: 0.05 }, { y: 9.5, h: 0.06, out: 0.05 }, { y: 14.2, h: 0.25, out: 0.1 }] };
 
-export type Carved = 'slab' | 'hall' | 'slits' | 'palace' | 'gallery' | 'corner' | 'ribbed' | 'pavilion' | 'lobby' | 'flats' | 'lawOne' | 'lawTwo' | 'bank' | 'columns' | 'ministry' | 'turrets' | 'poytaxt';
+export type Carved = 'site' | 'slab' | 'hall' | 'slits' | 'palace' | 'gallery' | 'corner' | 'ribbed' | 'pavilion' | 'lobby' | 'flats' | 'lawOne' | 'lawTwo' | 'bank' | 'columns' | 'ministry' | 'turrets' | 'poytaxt';
 /** Adds one of them to `c`: those of one square share their meshes, so that they cost few draw calls. */
 export function carve(kind: Carved, ring: number[], c: Carving) {
   const n = ring.length / 2, P = (i: number) => { const k = ((i % n) + n) % n; return [ring[2 * k] / 10, ring[2 * k + 1] / 10]; }, long = (i: number) => { const a = P(i), b = P(i + 1); return Math.hypot(b[0] - a[0], b[1] - a[1]); };
@@ -116,6 +118,7 @@ export function carve(kind: Carved, ring: number[], c: Carving) {
   const gate = (i: number, l: number) => { if (l < 7.5 || l > 10.6 || long(i - 1) > 2.6 || long(i + 1) > 2.6) return false; const a = P(i), b = P(i + 1), z = P(i - 1), nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l; return (z[0] - a[0]) * nx + (z[1] - a[1]) * nz < -0.8; };
   const edge = (i: number) => c.side(P(i), P(i + 1));
   if (kind === 'corner') c.round(ring, () => CORNER);
+  if (kind === 'site') c.round(ring, () => WRAPPED);
   if (kind === 'pavilion') c.round(ring, () => PAVILION);
   if (kind === 'ribbed') c.round(ring, (l) => (l < 30 ? RIBBED_END : RIBBED));
   if (kind === 'slab') {
@@ -186,4 +189,4 @@ export function carve(kind: Carved, ring: number[], c: Carving) {
   }
 }
 /** A point inside each of them. */
-export const CARVED: Record<Carved, { x: number; z: number; whole: true }> = { lawOne: { x: -174.8, z: 1.9, whole: true }, lawTwo: { x: -125.9, z: -129.8, whole: true }, bank: { x: -62.3, z: 155.1, whole: true }, columns: { x: 126, z: -147.4, whole: true }, ministry: { x: -192.3, z: -54.2, whole: true }, turrets: { x: -184.2, z: -165.1, whole: true }, slab: { x: 223.1, z: -170.8, whole: true }, hall: { x: 136.1, z: 227.4, whole: true }, slits: { x: -72, z: 264.2, whole: true }, palace: { x: 33.1, z: 337, whole: true }, gallery: { x: -134.6, z: -203.1, whole: true }, corner: { x: -107.2, z: -192.4, whole: true }, ribbed: { x: -323.6, z: 91.5, whole: true }, pavilion: { x: -302.4, z: 52.6, whole: true }, lobby: { x: 287.8, z: -59.4, whole: true }, flats: { x: -240, z: 160, whole: true }, poytaxt: { x: -326.5, z: -12.5, whole: true } };
+export const CARVED: Record<Carved, { x: number; z: number; whole: true }> = { lawOne: { x: -174.8, z: 1.9, whole: true }, lawTwo: { x: -125.9, z: -129.8, whole: true }, bank: { x: -62.3, z: 155.1, whole: true }, columns: { x: 126, z: -147.4, whole: true }, ministry: { x: -192.3, z: -54.2, whole: true }, turrets: { x: -184.2, z: -165.1, whole: true }, site: { x: 146.3, z: -127.9, whole: true }, slab: { x: 223.1, z: -170.8, whole: true }, hall: { x: 136.1, z: 227.4, whole: true }, slits: { x: -72, z: 264.2, whole: true }, palace: { x: 33.1, z: 337, whole: true }, gallery: { x: -134.6, z: -203.1, whole: true }, corner: { x: -107.2, z: -192.4, whole: true }, ribbed: { x: -323.6, z: 91.5, whole: true }, pavilion: { x: -302.4, z: 52.6, whole: true }, lobby: { x: 287.8, z: -59.4, whole: true }, flats: { x: -240, z: 160, whole: true }, poytaxt: { x: -326.5, z: -12.5, whole: true } };

@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CityMap, SERVICE } from '../src/world/data';
 import { findRoute } from '../src/world/route';
 import { ALLEY_TREES, inMetro, KIOSKS } from '../src/alley';
+import { YARDS } from '../src/yards';
 import { fetchMapWith, loadSquare, loadStreets } from '../src/world/squares';
 import { Sim } from '../src/sim';
 
@@ -26,6 +27,10 @@ describe('the whole city', () => {
     const q = await loadSquare(-1, -1), east = await loadSquare(0, -1), has = (x: number, z: number) => q.trees.some((_, i) => i % 3 === 0 && Math.abs(q.trees[i] / 10 - x) < 0.1 && Math.abs(q.trees[i + 1] / 10 - z) < 0.1);
     expect(ALLEY_TREES.every((t) => has(t.x, t.z))).toBe(true); expect(KIOSKS.length).toBeGreaterThan(15);
     for (let i = 0; i < east.trees.length; i += 3) expect(inMetro(east.trees[i] / 10, east.trees[i + 1] / 10)).toBe(false);
+  });
+  it('has the fences seen in the panoramas, and no low one before the palace', async () => {
+    const fences = [...(await loadSquare(-1, 0)).fences, ...(await loadSquare(-1, -1)).fences, ...(await loadSquare(0, -1)).fences], kinds = new Set(fences.map((f) => f[f.length - 1]));
+    for (const { kind } of YARDS) expect(kinds.has(kind)).toBe(true); expect(fences.some((f) => f[f.length - 1] === 4 && f[0] > -250 && f[0] < -150 && f[1] > 3000 && f[1] < 3600)).toBe(false);
   });
   it('stays small enough for any web host', () => { expect(existsSync('public/map/city.js')).toBe(true); const files = readdirSync('public/map'); expect(files.length).toBeLessThan(250); for (const f of files) expect(statSync(`public/map/${f}`).size, f).toBeLessThan(25 * 1024 ** 2); });
 });
