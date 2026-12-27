@@ -312,7 +312,7 @@ L_paved = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pedestrian',
 L_foot = Layer([s['g'].buffer({'pedestrian': 3.5, 'steps': 1.3}.get(s['class'], 1.25), cap_style='round', quad_segs=3) for s in seg])
 GREEN = ('park', 'grass', 'garden', 'flowerbed', 'recreation_ground', 'farmland', 'orchard', 'meadow', 'vineyard', 'allotments', 'cemetery', 'green', 'fairway')
 L_park = Layer([r['g'] for r in lu if areal(r) and r['class'] in GREEN] + [r['g'] for r in land if areal(r) and r['subtype'] in ('forest', 'grass', 'shrub', 'wetland')])
-L_pave, L_bed, L_pool = (Layer([Polygon(p).buffer(0) for p in q]) for q in (byhand.PAVE, byhand.LAWN, byhand.POOL))
+L_pave, L_bed, L_pool = (Layer([Polygon(p).buffer(0) for p in q]) for q in (byhand.PAVE + byhand.GROUND, byhand.LAWN, byhand.POOL))
 L_pitch = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pitch', 'track', 'playground', 'stadium')])
 # Lawn between the pavement of a main street and the houses behind it.
 wide_ = np.array([e['c'] in ('trunk', 'primary', 'secondary') and not e['lk'] for e in edges])
