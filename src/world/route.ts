@@ -3,8 +3,13 @@ import { along, SERVICE, type Arc, type CityMap } from './data';
 /** Shortest drivable way: A* over arcs, respecting one-way streets and disliking back yards. */
 export interface Route { pts: Float32Array; cum: Float32Array; len: number; arcs: Arc[]; tx: number; tz: number }
 export function findRoute(map: CityMap, x: number, z: number, yaw: number, tx: number, tz: number): Route | null {
-  const main = (e: { cls: number }) => e.cls !== SERVICE;
-  const s = map.nearest(x, z, 40, main) ?? map.nearest(x, z, 150), t = map.nearest(tx, tz, 160, main) ?? map.nearest(tx, tz, 300);
+  const near = map.nearest(x, z, 40, main) ?? map.nearest(x, z, 150), way = search(map, near, yaw, tx, tz); if (way || near?.edge.cls !== SERVICE) return way;
+  // Some yards are not joined to the streets on the map: start from the street beside them.
+  return search(map, map.nearest(x, z, 200, main), yaw, tx, tz);
+}
+const main = (e: { cls: number }) => e.cls !== SERVICE;
+function search(map: CityMap, s: ReturnType<CityMap['nearest']>, yaw: number, tx: number, tz: number): Route | null {
+  const t = map.nearest(tx, tz, 160, main) ?? map.nearest(tx, tz, 300);
   if (!s || !t) return null;
   const pos = (a: Arc, q: number) => (a.dir ? a.edge.len - q : q);
   const cost = (a: Arc, l: number) => l * (a.edge.cls === SERVICE ? 3 : a.edge.cls >= 5 ? 1.35 : 1) * (60 / Math.max(20, a.edge.speed)) ** 0.5;
