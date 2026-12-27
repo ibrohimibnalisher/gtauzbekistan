@@ -1,4 +1,5 @@
 import { carById } from '../car/specs';
+import { newRaceRecord, noteRace, type RaceRecord } from '../race/record';
 import { newTaxiRecord, type TaxiRecord } from '../taxi/record';
 import { LineWatch, type Checkpoint, type LocalName, type ReadSignal } from './checkpoints';
 import {
@@ -40,6 +41,8 @@ export interface CareerState {
   cleanKm: number; salaryKm: number;
   /** Reviews and orders of taxi work. */
   taxi: TaxiRecord;
+  /** Races driven to the end, by track. */
+  races: RaceRecord;
 }
 export type CareerEvent =
   /** `checkpoint` names the camera or radar that saw it. */
@@ -73,12 +76,12 @@ const unmarked = (): OwnedCar['marks'] => ({ front: 0, rear: 0, left: 0, right: 
 const harm = (impact: number) => (impact > SOFT_HIT ? DAMAGE_RATE * (impact - SOFT_HIT) ** 2 : 0);
 const carsAt = (level: number) => (Object.keys(CAR_COSTS) as CarId[]).filter((id) => CAR_COSTS[id].level === level);
 const newCar = (id: CarId): OwnedCar => ({ color: carById(id).colors[0], fuel: tankSize(id, 'petrol'), fuelKind: 'petrol', damage: 0, marks: unmarked() });
-const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, rent: null, day: 0, penaltyPoints: 0, licence: true, settledOn: null, fines: [], nextFine: 1, stop: null, cleanKm: 0, salaryKm: 0, taxi: newTaxiRecord() });
+const newCareer = (): CareerState => ({ money: START_MONEY, xp: 0, current: FIRST_CAR, cars: { [FIRST_CAR]: newCar(FIRST_CAR) }, rent: null, day: 0, penaltyPoints: 0, licence: true, settledOn: null, fines: [], nextFine: 1, stop: null, cleanKm: 0, salaryKm: 0, taxi: newTaxiRecord(), races: newRaceRecord() });
 
 /** The player's money, record and garage. Knows nothing about graphics, sound or the browser. */
 export class Career {
   private data: CareerState;
-  /** While the player practises, driving costs and brings nothing: no fines, no wear, no rewards, and no game day passes. */
+  /** While the player practises or races, driving costs and brings nothing: no fines, no wear, no rewards, and no game day passes. */
   training = false;
   private clock = 0;
   /** The hit going on now: its hardest moment, and when it was last felt. */
@@ -175,9 +178,11 @@ export class Career {
     return { ok: true };
   }
 
-  /** Pay or reward from a mode. */
+  /** Notes a race driven to the end, and tells whether its best lap is the best ever on this track. */
+  finishRace(track: string, won: boolean, lap: number): boolean { return noteRace(this.data.races, track, won, lap); }
   /** Pays for something small, such as food. */
   spend(money: number): Result { if (!(money > 0)) return { ok: false, reason: 'unknown' }; if (money > this.data.money) return { ok: false, reason: 'money' }; this.data.money -= money; return { ok: true }; }
+  /** Pay or reward from a mode. */
   earn({ money, xp }: { money: number; xp: number }): CareerEvent[] {
     const before = this.level;
     this.data.money += money; this.data.xp += xp;

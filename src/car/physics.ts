@@ -29,6 +29,8 @@ export class CarBody {
   get pending() { return this.acc; }
   get kmh() { return Math.abs(this.u) * 3.6; }
   get reversing() { return this.gear < 0; }
+  /** How far the front wheels turn at this speed with the wheel fully over, in radians. */
+  get lock() { return Math.min(0.6, 0.05 + (this.spec.wheelbase * this.spec.grip * 9.6) / Math.max(9, this.u * this.u)); }
   place(x: number, z: number, yaw: number) { Object.assign(this, { x, z, yaw, u: 0, v: 0, r: 0, steer: 0, gear: 1, rpm: 900, ax: 0, ay: 0, slip: 0 }); }
 
   /** Engine torque in N·m at full throttle: a curve through peak torque and peak power. */
@@ -59,8 +61,7 @@ export class CarBody {
     if (this.gear < 0) { throttle = c.brake; brake = c.throttle; }
 
     // The wheel turns less at speed, so the keyboard stays usable.
-    const maxSteer = Math.min(0.6, 0.05 + (L * s.grip * 9.6) / Math.max(9, speed * speed));
-    const target = c.steer * maxSteer;
+    const target = c.steer * this.lock;
     const rate = (Math.sign(target) === Math.sign(this.steer) && Math.abs(target) > Math.abs(this.steer) ? 1.5 : 3.2) / (1 + speed * 0.02);
     this.steer += clamp(target - this.steer, -rate * dt, rate * dt);
 
