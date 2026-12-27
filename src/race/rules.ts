@@ -18,6 +18,8 @@ export const BEHIND = 1;
 export const OFF_TRACK = 6;
 /** Seconds of driving the wrong way or off the track before the driver is told. */
 export const PATIENCE = 1.2;
+/** Seconds from that word until a car off the track is put back on it. */
+export const FETCH = 5;
 /** Seconds after which a driver of the game that cannot move is put back on the track. */
 export const STUCK = 4;
 

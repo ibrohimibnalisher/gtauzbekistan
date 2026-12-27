@@ -53,10 +53,10 @@ describe('a race', () => {
     begin({ laps: 3 }); finish(1); expect(of('raceLap').map((e) => e.lap)).toEqual([1, 2]); const { outcome } = race().heat!; expect(outcome!.time).toBeCloseTo(outcome!.bestLap * 3, -1.5); expect(outcome!.time).toBeGreaterThan(outcome!.bestLap * 3 - 0.01);
     const t = race().standing!.time; run(4, GAS); expect(race().standing!.time).toBe(t); expect(sim.car.kmh).toBeLessThan(20);
   });
-  it('does not count a lap that was cut short', () => {
+  it.each(['the driver', 'the clock'])('does not count a lap that was cut short, and %s brings the car back', (by) => {
     begin(); run(COUNTDOWN + 0.2); const { track } = race().heat!, half = track.at(track.len * 0.5), put = (p: { x: number; z: number; h: number }) => sim.car.place(p.x, p.z, p.h);
     run(4, GAS); const s = race().standing!.share; put(half); run(6, GAS); expect(race().standing!.share).toBeLessThan(s + 0.05); expect(race().heat!.phase).toBe('race'); expect(race().heat!.astray).toBe('offTrack');
-    sim.command({ do: 'reset' }); run(0.2); expect(race().heat!.astray).toBe(null); const back = track.at(race().standing!.at); expect(Math.hypot(sim.car.x - back.x, sim.car.z - back.z)).toBeLessThan(10);
+    if (by === 'the driver') sim.command({ do: 'reset' }); else run(1); run(0.2); expect(of('raceFetched')).toHaveLength(by === 'the clock' ? 1 : 0); expect(race().heat!.astray).toBe(null); const back = track.at(race().standing!.at); expect(Math.hypot(sim.car.x - back.x, sim.car.z - back.z)).toBeLessThan(10);
   });
   it('does not count backing over the line and driving over it again', () => { begin({ rivals: 1 }); run(COUNTDOWN + 0.1); const { track } = race().heat!; for (const s of [5, -10, 5, -10, 5]) { const p = track.at(s); sim.car.place(p.x, p.z, p.h); run(0.2); } expect(race().heat!.phase).toBe('race'); expect(race().standing!.share).toBeLessThan(0.1); });
   it('tells a driver who has turned round', () => { begin(); run(COUNTDOWN + 0.1); const { track } = race().heat!, p = track.at(60); sim.car.place(p.x, p.z, p.h + Math.PI); run(4, GAS); expect(race().heat!.astray).toBe('wrongWay'); });

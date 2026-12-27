@@ -20,7 +20,7 @@ const EDGE = 0.7;
 export class Racer implements Runner {
   readonly body: CarBody; s = 0; off = 0; splits: number[] = []; private aim = 0; private still = 0; /** Seconds left of backing away from a wall. */ private backing = 0; private pace: Float64Array; private grip = 0;
   readonly controls: Controls = { throttle: 0, brake: 0, steer: 0, handbrake: true, nitro: false };
-  /** How far the wheels have rolled, in radians, for the picture. */
+  /** How far the wheels have rolled, as the traffic counts it, for the picture. */
   roll = 0;
   /** `who` is a row of RACERS in src/texts/race.ts, `skill` the share of the best pace this driver finds. */
   constructor(readonly who: number, readonly car: CarId, readonly color: number, readonly skill: number, private track: Track) { this.body = new CarBody(carById(car)); this.pace = track.pace(this.body.spec.grip); }
@@ -52,7 +52,7 @@ export class Racer implements Runner {
     if (c.kmh < 4 && this.still > 0.5 && this.backing <= 0 && Math.abs(err) > 0.45) this.backing = 1.3;
     if (this.backing > 0) { this.backing -= dt; k.throttle = 0; k.brake = 0.8; k.steer = -Math.sign(err); }
     this.still = c.kmh < 4 ? this.still + dt : this.backing > 0 ? this.still : 0; if (this.still > STUCK) this.free(all);
-    this.roll += (c.u * dt) / c.spec.wheelRadius;
+    this.roll += (c.u * dt) / 0.3;
   }
   /** Back on the track where nobody stands. */
   private free(all: readonly Runner[]) { for (const back of [0, 8, 16, 24]) { const s = this.s - back, off = this.track.lineAt(s), p = this.track.at(s, off); if (back === 24 || all.every((o) => o === this || Math.hypot(o.body.x - p.x, o.body.z - p.z) > 6)) { this.put(s, off); return; } } }

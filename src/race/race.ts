@@ -7,7 +7,7 @@ import type { Hit } from '../traffic';
 import type { Route } from '../world/route';
 import { touch } from './contact';
 import { Racer, type Runner } from './racer';
-import { BEHIND, canRace, COUNTDOWN, fieldFor, GRID, LAPS, MAX_RIVALS, OFF_TRACK, PATIENCE, prize, SKILL, type Laps } from './rules';
+import { BEHIND, canRace, COUNTDOWN, FETCH, fieldFor, GRID, LAPS, MAX_RIVALS, OFF_TRACK, PATIENCE, prize, SKILL, type Laps } from './rules';
 import { trackById, type Track, type TrackId } from './track';
 
 /** `cars`: what the rivals drive, in turn; without it the core picks an even field. */
@@ -23,12 +23,16 @@ export interface Heat {
   wait: number; clock: number;
   /** What the driver should be told: turned round, or off the track. */
   astray: 'wrongWay' | 'offTrack' | null;
+  /** Seconds until a car off the track is put back on it. */
+  fetch: number;
   outcome: Outcome | null;
 }
 export type RaceEvent =
   | { type: 'raceCount'; left: number } | { type: 'raceGo' }
   /** The player ended a lap that is not the last one. */
   | { type: 'raceLap'; lap: number; time: number }
+  /** Too long off the track: the car was put back. */
+  | { type: 'raceFetched' }
   | { type: 'raceDone'; outcome: Outcome }
   | { type: 'raceOver' } | { type: 'raceRefused'; reason: 'unknown' };
 const COMMANDS: Record<RaceCommand['do'], true> = { raceStart: true, raceRestart: true, raceEnd: true };
@@ -64,7 +68,7 @@ export class Race implements Mode<RaceCommand> {
     const { rnd } = this.shell, track = trackById(setup.track)!, n = setup.rivals, cars = setup.cars?.length ? setup.cars : fieldFor(setup.car, 4, rnd), shuffle = <T>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const names = shuffle(Array.from({ length: NAMES }, (_, i) => i)), skills = shuffle(Array.from({ length: n }, (_, i) => SKILL.best - ((SKILL.best - SKILL.worst) * i) / Math.max(1, n - 1))); if (n === 1) skills[0] = (SKILL.best + SKILL.worst) / 2;
     this.racers = skills.map((skill, i) => { const car = cars[i % cars.length], { colors } = carById(car); return new Racer(names[i], car, colors[Math.floor(rnd() * colors.length)], skill, track); });
-    this.heat = { setup, track, phase: 'grid', wait: COUNTDOWN, clock: 0, astray: null, outcome: null }; this.wrong = this.lost = 0; this.away = false; if (!this.way || this.way.tx !== track.x[0]) this.way = track.route();
+    this.heat = { setup, track, phase: 'grid', wait: COUNTDOWN, clock: 0, astray: null, fetch: FETCH, outcome: null }; this.wrong = this.lost = 0; this.away = false; if (!this.way || this.way.tx !== track.x[0]) this.way = track.route();
     const mine = n - (n > BEHIND ? BEHIND : 0), row = Math.max(GRID.row, GRID.gap + Math.max(carById(setup.car).length, ...this.racers.map((r) => r.body.spec.length))); let k = 0;
     for (let i = 0; i <= n; i++) {
       const s = -GRID.line - Math.floor(i / 2) * row - (i % 2) * 2, { left, right } = track.room(s), half = (left + right) / 2, off = (right - left) / 2 + (i % 2 ? 1 : -1) * Math.min(GRID.column, half);
@@ -102,7 +106,8 @@ export class Race implements Mode<RaceCommand> {
     if (!this.away) { me.s = spot.s; me.off = spot.off; }
     const lap = this.split(me, before, h.clock, dt); h.clock += dt;
     if (h.phase !== 'race') return out;
-    const against = seen.kmh > 10 && Math.cos(seen.yaw - track.at(spot.s).h) < -0.3; this.wrong = against ? this.wrong + dt : 0; this.lost = this.away ? this.lost + dt : 0; h.astray = this.lost > PATIENCE ? 'offTrack' : this.wrong > PATIENCE ? 'wrongWay' : null;
+    const against = seen.kmh > 10 && Math.cos(seen.yaw - track.at(spot.s).h) < -0.3; this.wrong = against ? this.wrong + dt : 0; this.lost = this.away ? this.lost + dt : 0; h.astray = this.lost > PATIENCE ? 'offTrack' : this.wrong > PATIENCE ? 'wrongWay' : null; h.fetch = Math.max(0, FETCH + PATIENCE - this.lost);
+    if (h.astray === 'offTrack' && !h.fetch) { this.recover(); out.push({ type: 'raceFetched' }); }
     if (lap && me.splits.length < h.setup.laps) out.push({ type: 'raceLap', lap: me.splits.length, time: lapTimes(me.splits).at(-1)! });
     if (lap && me.splits.length === h.setup.laps) {
       const place = this.results().findIndex((r) => r.who === null) + 1, bestLap = Math.min(...lapTimes(me.splits)), { career } = this.shell, gain = prize((track.len * h.setup.laps) / 1000, h.setup.rivals + 1 - place);
