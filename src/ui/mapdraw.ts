@@ -5,7 +5,7 @@ import { li } from '../i18n';
 export const MAPC = { bg: '#12282c', park: '#1c4a3c', water: '#1d6f86', bld: '#24444a', bldHi: '#3a676e', road: '#5d7f86', main: '#a9c3c2', route: '#ffb627', text: '#f3ead7', me: '#ffffff' };
 /** Dots of shops, cafés and other places, by what they are. */
 const EAT = '#ffb27a', BUY = '#8fd0ff', CARE = '#9fe0b0', REST = '#d9c3ff';
-export const VENUE_COLORS: Record<VenueKind, string> = { market: BUY, clothes: BUY, tech: BUY, goods: BUY, mall: BUY, food: EAT, cafe: EAT, pharmacy: CARE, clinic: CARE, beauty: CARE, gym: CARE, bank: REST, hotel: REST, school: REST, culture: REST };
+const VENUE_COLORS: Record<VenueKind, string> = { market: BUY, clothes: BUY, tech: BUY, goods: BUY, mall: BUY, food: EAT, cafe: EAT, pharmacy: CARE, clinic: CARE, beauty: CARE, gym: CARE, bank: REST, hotel: REST, school: REST, culture: REST };
 interface Box { x0: number; z0: number; x1: number; z1: number }
 interface Plan { classes: Edge[][]; cover: { color: string; box: Box; ring: number[] }[] }
 const plans = new WeakMap<CityMap, Plan>();

@@ -1,6 +1,7 @@
 import type { Detail, RawMap } from './data';
 
-/** The files of the city: `city` with every street, and `column_row` for the detail of one square. tools/bake-city.py writes them. */
+/** The files of the city: `city` with every street, and `p<column>_<row>` for the detail of 4 by 4 squares, each under its own `column_row`. tools/pack-city.mjs writes them. */
+const PACK = 4;
 const files = new Map<string, string>();
 (globalThis as unknown as { mapFile: unknown }).mapFile = (name: string, body: string) => { files.set(name, body); };
 /** Scripts, like the cars: they also load beside a page that was opened from a folder, where fetch does not. */
@@ -9,8 +10,11 @@ let fetchFile = (name: string) => new Promise<void>((done, fail) => {
 });
 export const fetchMapWith = (f: typeof fetchFile) => { fetchFile = f; };
 
-async function read(name: string): Promise<unknown> {
-  await fetchFile(name); const body = files.get(name); if (!body) throw new Error(`map/${name}.js`); files.delete(name);
+/** Files on their way: squares side by side often wait for the same one. */
+const coming = new Map<string, Promise<void>>();
+function fetchOnce(file: string) { let p = coming.get(file); if (!p) coming.set(file, (p = fetchFile(file).finally(() => coming.delete(file)))); return p; }
+async function read(name: string, file = name): Promise<unknown> {
+  if (!files.has(name)) await fetchOnce(file); const body = files.get(name); if (!body) throw new Error(`map/${name}.js`); files.delete(name);
   const bytes = Uint8Array.from(atob(body), (c) => c.charCodeAt(0)); return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json();
 }
 /** Undoes `deltas` in bake-city.py: each number is stored as the difference to the one `step` places before it. */
@@ -20,7 +24,7 @@ export async function loadStreets(): Promise<RawMap> {
   const raw = (await read('city')) as RawMap; sum(raw.nodes, 2); for (const e of raw.edges) sum(e[9], 2);
   if ('cover' in raw) for (const rings of Object.values(raw.cover)) for (const r of rings) sum(r, 2); return raw;
 }
-export const loadSquare = async (i: number, j: number) => squareFrom((await read(`${i}_${j}`)) as Detail);
+export const loadSquare = async (i: number, j: number) => squareFrom((await read(`${i}_${j}`, `p${Math.floor(i / PACK)}_${Math.floor(j / PACK)}`)) as Detail);
 export function squareFrom(d: Detail): Detail {
   for (const m of Object.values(d.ground)) { sum(m.v, 2); sum(m.i, 1); }
   for (const k of d.kerbs) sum(k, 2, 1); for (const b of d.buildings) for (const r of b[6]) sum(r, 2); sum(d.trees, 3); sum(d.lamps, 4); return d;

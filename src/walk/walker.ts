@@ -23,13 +23,13 @@ export class Walker {
     for (const side of [-1, 1]) { const o = car.spec.width / 2 + 0.55, x = car.x - Math.sin(car.yaw) * o * side, z = car.z + Math.cos(car.yaw) * o * side; if (this.map.contacts(x, z, GIRTH).length || !this.map.holds(x, z, 2)) continue; this.x = x; this.z = z; this.yaw = car.yaw + (side * Math.PI) / 2; this.v = 0; return true; }
     return false;
   }
-  goIn(venue: Venue) { this.inside = { venue, room: roomOf(venue) }; this.x = 0; this.z = 0.8; this.yaw = Math.PI / 2; this.v = 0; }
+  goIn(venue: Venue) { this.inside = { venue, room: roomOf(venue) }; this.x = 0; this.z = 1.9; this.yaw = Math.PI / 2; this.v = 0; }
   goOut() { const v = this.inside!.venue, p = before(v, 1.1); this.inside = null; this.x = p.x; this.z = p.z; this.yaw = v.heading; this.v = 0; }
   /** Food and drink give strength back. */
   eat(energy: number) { this.breath = Math.min(1, this.breath + energy); }
 
   chance(car: CarBody): Chance | null {
-    if (this.inside) { const { till } = this.inside.room; return this.z < 1.5 && Math.abs(this.x) < 1.4 ? { do: 'goOut' } : Math.hypot(till.x - this.x, till.z - this.z) < 1.3 ? { do: 'buy' } : null; }
+    if (this.inside) { const { till } = this.inside.room; return this.z < 2.2 && Math.abs(this.x) < 1.4 ? { do: 'goOut' } : Math.hypot(till.x - this.x, till.z - this.z) < 1.3 ? { do: 'buy' } : null; }
     if (Math.hypot(this.x - this.from.x, this.z - this.from.z) > 20) { this.from = { x: this.x, z: this.z }; this.near = this.map.venues.filter((v) => Math.hypot(v.x - this.x, v.z - this.z) < 30); }
     let best: Venue | null = null, d = 2.3; for (const v of this.near) { const p = before(v, 0.6), e = Math.hypot(p.x - this.x, p.z - this.z); if (e < d) { d = e; best = v; } }
     if (best) return { do: 'goIn', venue: best };

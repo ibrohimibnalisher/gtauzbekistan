@@ -135,6 +135,7 @@ function sites(q: Square) {
   for (const [k, { x, z, open }] of Object.entries(SITES)) if (q.holds(x, z)) { if (open) { out.push([k, [], []]); continue; } const b = q.raw.buildings.find((o) => !o[1] && inside(o[6][0], x * 10, z * 10)); if (b) out.push([k, b[6][0], b[6]]); }
   return out;
 }
+const BEAM = lin(0xe9e4d8);
 function* buildings(q: Square, group: THREE.Group): Generator<void> {
   let n = 0; const own = new Set(sites(q).filter(([k]) => SITES[k].whole).map(([, , rings]) => rings));
   const walls = new Map<string, Soup>(), roofs = new Map<string, Soup>(), get = (m: Map<string, Soup>, k: string) => { let s = m.get(k); if (!s) m.set(k, (s = new Soup())); return s; };
@@ -143,6 +144,8 @@ function* buildings(q: Square, group: THREE.Group): Generator<void> {
     const r0 = rings[0], h = h10 / 10, mh = m10 / 10, r = rng(key + 3), kind = STYLES[st], cx = r0[0] / 10, cz = r0[1] / 10, ck = `${Math.floor(cx / CHUNK)},${Math.floor(cz / CHUNK)}`;
     const tint = lin(TINT[kind][(r() * TINT[kind].length) | 0]), W = get(walls, `${ck},${st}`), R = get(roofs, ck), seed = Math.floor(r() * 400) + 0.5;
     const flat = !pitched, top = h + (flat && h > 5 ? 0.7 : 0);
+    // A beam or canopy held up by posts has no windows.
+    if (mh > 4 && h - mh < 5) { for (const ring of rings) for (let i = 0, n = ring.length; i < n; i += 2) { const j = (i + 2) % n, ax = ring[i] / 10, az = ring[i + 1] / 10, bx = ring[j] / 10, bz = ring[j + 1] / 10, l = Math.hypot(bx - ax, bz - az); if (l > 0.05) R.quad([ax, mh, az], [ax, top, az], [bx, top, bz], [bx, mh, bz], [(bz - az) / l, 0, -(bx - ax) / l], BEAM); } } else
     for (const ring of rings) wallRing(W, ring, mh, top, FACADES[kind], tint, seed);
     if (flat) { capRing(R, rings, h, FLAT[key % 3]); if (mh > 1) capRing(R, rings, mh, FLAT[1]);
       if (h > 5) for (const ring of rings) coping(R, ring, top, tint.map((v) => v * 0.8));

@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { li, sum } from '../i18n';
 import { LOOKS, Person } from '../person';
-import { VENUE_COLORS } from '../ui/mapdraw';
 import { lit } from '../world/light';
 import { box, paint } from '../world/painted';
+import { boardColor } from '../world/shopfronts';
 import { canvas, rng, tex } from '../world/textures';
 import { GOODS } from './goods';
 import type { Block, Room } from './room';
@@ -37,7 +37,7 @@ export class WalkView {
   }
   private build(at: { venue: Venue; room: Room } | null) {
     this.shell?.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const m = o.material as THREE.MeshStandardMaterial; if (m !== this.plain && m !== this.packs) { m.map?.dispose(); m.dispose(); } if (o instanceof THREE.InstancedMesh) o.dispose(); } }); this.shell?.removeFromParent(); this.shell = null; this.people = []; this.built = at?.venue ?? null; if (!at) return;
-    const { venue, room } = at, { width: W, depth: D, height: H } = room, g = (this.shell = new THREE.Group()), rnd = rng(venue.id + 1), tint = new THREE.Color(VENUE_COLORS[venue.kind]).offsetHSL((rnd() - 0.5) * 0.12, 0.05, -0.12), wall = new THREE.Color(0xf1ece0).lerp(tint, 0.1).getHex(), accent = tint.getHex(), parts: THREE.BufferGeometry[] = [], add = (l: number, h: number, w: number, x: number, y: number, z: number, hex: number) => parts.push(box(l, h, w, x, y, z, hex));
+    const { venue, room } = at, { width: W, depth: D, height: H } = room, g = (this.shell = new THREE.Group()), rnd = rng(venue.id + 1), tint = new THREE.Color(boardColor(venue)), wall = new THREE.Color(0xf1ece0).lerp(tint, 0.1).getHex(), accent = tint.getHex(), parts: THREE.BufferGeometry[] = [], add = (l: number, h: number, w: number, x: number, y: number, z: number, hex: number) => parts.push(box(l, h, w, x, y, z, hex));
     const flat = (map: THREE.Texture, w: number, h: number, glow = 0) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: 0.6, ...(glow ? { emissive: 0xffffff, emissiveMap: map, emissiveIntensity: glow } : {}) }));
     // Tiles of 60 cm, each a little different.
     const wooden = venue.kind === 'cafe' || venue.kind === 'food' || venue.kind === 'clothes' || venue.kind === 'hotel', tile = tex(canvas(512, 512, (c) => { const n = wooden ? 8 : 4, s = 512 / n; for (let i = 0; i < n; i++) for (let j = 0; j < (wooden ? 2 : n); j++) { const v = rnd() * 9 - 4; c.fillStyle = wooden ? `hsl(30 34% ${47 + v}%)` : `hsl(40 12% ${80 + v * 0.5}%)`; const h = wooden ? 256 : s; c.fillRect(i * s, j * h, s, h); c.strokeStyle = wooden ? 'rgba(50,28,12,.5)' : 'rgba(90,84,74,.45)'; c.lineWidth = 2; c.strokeRect(i * s, j * h, s, h); } })); tile.repeat.set(W / 2.4, D / 2.4); tile.anisotropy = 8;
@@ -51,7 +51,7 @@ export class WalkView {
     if (goods.length) { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.packs, goods.length), q = new THREE.Matrix4(), c = new THREE.Color(); goods.forEach((o, i) => { m.setMatrixAt(i, q.makeScale(o.w, o.h, o.d).setPosition(o.x, o.y, o.z)); m.setColorAt(i, c.set(o.hex)); }); m.castShadow = m.receiveShadow = true; g.add(m); }
     const body = new THREE.Mesh(mergeGeometries(parts)!, this.plain); body.castShadow = body.receiveShadow = true; g.add(body);
     // The name of the place on the wall opposite the door, in our own lettering, and the prices beside the till.
-    const back = room.blocks.some((b) => b.z > D - 1 && b.what !== 'plant'), name = flat(tex(canvas(1024, 192, (c) => { c.fillStyle = '#' + new THREE.Color(accent).multiplyScalar(0.55).getHexString(); c.fillRect(0, 0, 1024, 192); c.fillStyle = '#fff8ea'; c.font = '400 104px "Russo One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(venue.sign, 512, 100, 960); }), true, false), Math.min(5, W - 2), Math.min(5, W - 2) * 0.1875, 0.35); name.rotation.y = Math.PI; name.position.set(0, back ? H - 0.65 : H - 0.8, D - 0.02); g.add(name);
+    const back = room.blocks.some((b) => b.z > D - 1 && b.what !== 'plant'), name = flat(tex(canvas(1024, 192, (c) => { c.fillStyle = '#' + new THREE.Color(accent).getHexString(); c.fillRect(0, 0, 1024, 192); c.fillStyle = '#fff8ea'; c.font = '400 104px "Russo One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(venue.sign, 512, 100, 960); }), true, false), Math.min(5, W - 2), Math.min(5, W - 2) * 0.1875, 0.35); name.rotation.y = Math.PI; name.position.set(0, back ? H - 0.65 : H - 0.8, D - 0.02); g.add(name);
     const list = GOODS[venue.kind]; if (list) { const right = room.till.x > 1, board = flat(tex(canvas(768, 420, (c) => { c.fillStyle = '#20282b'; c.fillRect(0, 0, 768, 420); c.font = '600 44px "Onest Variable", sans-serif'; c.textBaseline = 'middle'; list.slice(0, 5).forEach((o, i) => { c.textAlign = 'left'; c.fillStyle = '#f3ead7'; c.fillText(o.name[li()], 36, 60 + i * 74, 430); c.textAlign = 'right'; c.fillStyle = '#ffb627'; c.fillText(sum(o.price), 732, 60 + i * 74, 260); }); }), true, false), 1.9, 1.04, 0.5); if (right) { board.rotation.y = -Math.PI / 2; board.position.set(W / 2 - 0.02, 2.2, 3.1); } else { board.rotation.y = Math.PI; board.position.set(W / 2 - 1.3, 1.95, D - 0.02); } g.add(board); }
     const folk = [{ ...room.keeper, turn: Math.atan2(room.till.z - room.keeper.z, room.till.x - room.keeper.x) }, ...room.guests]; folk.forEach((f, i) => { const person = new Person(i ? LOOKS[(venue.id + i) % LOOKS.length] : { ...LOOKS[(venue.id >> 2) % 2], coat: accent }, this.plain); person.put(f, 0, 0, f.turn, false, 0); g.add(person.group); this.people.push({ person, ...f }); });
     this.room.add(g);

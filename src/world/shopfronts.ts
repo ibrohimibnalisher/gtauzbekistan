@@ -14,6 +14,8 @@ const LOOKS: Record<VenueKind, { boards: number[]; window: number }> = {
   beauty: { boards: [0x9c3f6d, 0x5b3a70], window: 4 }, bank: { boards: [0x14406b, 0x17624d], window: 6 }, hotel: { boards: [0x2c2a3a, 0x6b4a1e], window: 7 }, gym: { boards: [0x23262b, 0x8f2a22], window: 7 },
   clinic: { boards: [0x1f7fa3, 0x2f8f7a], window: 6 }, school: { boards: [0x23557f, 0x2b6b4a], window: 6 }, culture: { boards: [0x5a2a2a, 0x2c3f5a], window: 7 },
 };
+/** The same for every branch of a chain, outside and inside. */
+export const boardColor = (v: Venue) => { const { boards } = LOOKS[v.kind]; let h = 0; for (const ch of v.sign) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return boards[h % boards.length]; };
 const GRID = 3, DOOR = 8, SIGN = { w: 512, h: 72 };
 
 /** Eight shop windows and a door, painted into one picture. */
@@ -45,7 +47,7 @@ export class Shopfronts {
   add(q: Square) {
     const here = this.bySquare.get(`${q.x},${q.z}`); if (!here) return; const group = new THREE.Group(), body = new Soup(), glass = new Soup(), sign = new Soup(); group.position.set(q.x, 0, q.z);
     // Signs share one picture; two places with the same sign and board share the lettering.
-    const rows = new Map<string, { row: number; v: Venue; board: number }>(), row = (v: Venue) => { const boards = LOOKS[v.kind].boards; let h = 0; for (const ch of v.sign) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const board = boards[h % boards.length], k = `${v.sign}|${board}`; let o = rows.get(k); if (!o) rows.set(k, (o = { row: rows.size, v, board })); return o; };
+    const rows = new Map<string, { row: number; v: Venue; board: number }>(), row = (v: Venue) => { const board = boardColor(v), k = `${v.sign}|${board}`; let o = rows.get(k); if (!o) rows.set(k, (o = { row: rows.size, v, board })); return o; };
     const placed = here.map((v) => ({ v, sign: row(v) })), cols = rows.size > 28 ? 2 : 1, lines = Math.ceil(rows.size / cols);
     for (const { v, sign: s } of placed) this.front(v, s.row, s.board, cols, lines, body, glass, sign);
     const w = SIGN.w * this.px, h = SIGN.h * this.px, c = canvas(w * cols, h * lines, (g) => { g.textAlign = 'center'; g.textBaseline = 'middle'; for (const { row: i, v, board } of rows.values()) { const x = (i % cols) * w, y = Math.floor(i / cols) * h; g.fillStyle = `#${board.toString(16).padStart(6, '0')}`; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(x, y, w, h * 0.07); g.fillStyle = '#fdf7ea'; g.font = `400 ${h * 0.62}px "Russo One", "Onest Variable", sans-serif`; g.fillText(v.sign, x + w / 2, y + h * 0.54, w * 0.93); } });
