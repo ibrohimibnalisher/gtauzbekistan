@@ -1,0 +1,56 @@
+// The Windows program: one window around the built game in game/, without a browser or a server.
+import { app, BrowserWindow, protocol, shell } from 'electron';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { extname, join, normalize, sep } from 'node:path';
+
+const ROOT = join(import.meta.dirname, 'game'), HOME = 'app://game/';
+// Named here and not asked from Windows: its registry can call .js plain text, and then the game would not start.
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg' };
+/** --check=<folder>: open the game, start driving, write what was seen into the folder and close. */
+const check = app.commandLine.getSwitchValue('check');
+
+// Laptops have two graphics cards and Windows hands out the weak one unless asked.
+app.commandLine.appendSwitch('force_high_performance_gpu');
+// The game's own address keeps the saved progress in one place, wherever the folder is moved.
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+
+async function serve(request) {
+  const file = normalize(join(ROOT, decodeURIComponent(new URL(request.url).pathname)));
+  if (!file.startsWith(ROOT + sep)) return new Response(null, { status: 403 });
+  try { return new Response(await readFile(file), { headers: { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' } }); } catch { return new Response(null, { status: 404 }); }
+}
+
+async function report(win, errors) {
+  const run = (code) => win.webContents.executeJavaScript(code), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (code) => { for (const end = Date.now() + 120000; Date.now() < end; await wait(250)) if (await run(code)) return; throw new Error(`waited too long for ${code}`); };
+  const seen = { version: app.getVersion() };
+  try {
+    await until('!!window.__game'); await run("document.querySelector('#go').click()"); await until("window.__game.mode === 'drive'"); await wait(5000);
+    Object.assign(seen, await run(`(async () => {
+      const gl = window.__game.renderer.getContext(), named = gl.getExtension('WEBGL_debug_renderer_info');
+      let frames = 0; const from = performance.now(); while (performance.now() - from < 5000) { await new Promise(requestAnimationFrame); frames++; }
+      return { card: gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER), framesPerSecond: Math.round(frames / 5), size: [innerWidth, innerHeight], weather: window.__game.sim.weather, mode: window.__game.mode };
+    })()`));
+    await mkdir(check, { recursive: true }); await writeFile(join(check, 'check.png'), (await win.webContents.capturePage()).toPNG());
+  } catch (e) { errors.push(String(e)); }
+  await mkdir(check, { recursive: true }); await writeFile(join(check, 'check.json'), JSON.stringify({ ...seen, errors }, null, 2)); win.close();
+}
+
+function open() {
+  const win = new BrowserWindow({ width: 1280, height: 760, show: false, backgroundColor: '#0d1420', autoHideMenuBar: true, title: 'Toshkent Koʻchalari', webPreferences: { autoplayPolicy: 'no-user-gesture-required' } });
+  // Without a menu its shortcuts are gone too: Ctrl+W or Ctrl+R while driving would end the game.
+  win.removeMenu(); win.maximize(); win.show();
+  win.webContents.on('before-input-event', (event, key) => { if (key.type === 'keyDown' && key.code === 'F11' && !key.isAutoRepeat) { win.setFullScreen(!win.isFullScreen()); event.preventDefault(); } });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (event) => { if (!event.url.startsWith(HOME)) event.preventDefault(); });
+  if (check) { const errors = []; win.webContents.on('console-message', (e) => { if (e.level === 'error') errors.push(e.message); }); win.webContents.once('did-finish-load', () => report(win, errors)); }
+  win.loadURL(`${HOME}index.html`); return win;
+}
+
+// Two windows would write over each other's save.
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  let win; app.on('second-instance', () => { if (win.isMinimized()) win.restore(); win.focus(); });
+  app.on('window-all-closed', () => app.quit());
+  app.whenReady().then(() => { protocol.handle('app', serve); win = open(); });
+}
