@@ -58,12 +58,12 @@ export const NAVOI = {
 export type OnNavoi = keyof typeof NAVOI;
 
 /** Turns a profile of [radius, height] round an upright line: domes, drums and spires. */
-function turned(c: Carving, x: number, z: number, line: [number, number][], col: number[], n = 24) {
+export function turned(c: Carving, x: number, z: number, line: [number, number][], col: number[], n = 24) {
   for (let k = 0; k + 1 < line.length; k++) { const [r0, y0] = line[k], [r1, y1] = line[k + 1], up = r0 - r1, h = y1 - y0, m = Math.hypot(up, h) || 1; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2, t = (a + b) / 2, P = (q: number, r: number, y: number) => [x + Math.cos(q) * r, y, z + Math.sin(q) * r]; c.plain.quad(P(a, r0, y0), P(a, r1, y1), P(b, r1, y1), P(b, r0, y0), [(Math.cos(t) * h) / m, up / m, (Math.sin(t) * h) / m], col); } }
 }
-const bulb = (r: number, y: number, h: number): [number, number][] => [...Array.from({ length: 7 }, (_, i): [number, number] => { const t = (i / 7) * (Math.PI / 2); return [Math.cos(t) * r, y + Math.sin(t) * h]; }), [0.12, y + h], [0.1, y + h * 1.35], [0.01, y + h * 1.55]];
+export const bulb = (r: number, y: number, h: number): [number, number][] => [...Array.from({ length: 7 }, (_, i): [number, number] => { const t = (i / 7) * (Math.PI / 2); return [Math.cos(t) * r, y + Math.sin(t) * h]; }), [0.12, y + h], [0.1, y + h * 1.35], [0.01, y + h * 1.55]];
 /** Blue glass in panes from `u0` to `u1`, its head bent like a bow when `rise` is given. */
-function glazed(c: Carving, s: Side, u0: number, u1: number, y0: number, y1: number, tone: number[][], o: { step?: number; floor?: number; d?: number; rise?: number; edge?: number[] } = {}) {
+export function glazed(c: Carving, s: Side, u0: number, u1: number, y0: number, y1: number, tone: number[][], o: { step?: number; floor?: number; d?: number; rise?: number; edge?: number[] } = {}) {
   const d = o.d ?? 0.05, k = Math.max(1, Math.round((u1 - u0) / (o.step ?? 1.6))), w = (u1 - u0) / k, f = Math.max(1, Math.round((y1 - y0) / (o.floor ?? 3.2))), h = (y1 - y0) / f;
   for (let i = 0; i < k; i++) for (let j = 0; j < f; j++) s.face(u0 + i * w + 0.03, y0 + j * h + 0.04, u0 + (i + 1) * w - 0.03, y0 + (j + 1) * h - 0.04, d, tone[(i * 2 + j * 3) % tone.length], c.tint);
   if (o.rise) for (let i = 0; i < k; i++) { const at = (u: number) => y1 + o.rise! * (1 - ((2 * (u - u0)) / (u1 - u0) - 1) ** 2), a = u0 + i * w, b = a + w, n = s.at(0, 0, 1).map((v, q) => v - s.at(0, 0, 0)[q]); c.tint.quad(s.at(a, y1, d), s.at(a, at(a), d), s.at(b, at(b), d), s.at(b, y1, d), n, tone[i % tone.length]); }

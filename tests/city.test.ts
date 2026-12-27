@@ -12,6 +12,7 @@ import { AVENUE } from '../src/world/avenue';
 import { PARK } from '../src/world/citypark';
 import { TEMUR } from '../src/world/temur';
 import { TEMUR_SOUTH } from '../src/world/temur-south';
+import { RASHIDOV } from '../src/world/rashidov';
 import { NAVOI } from '../src/world/navoi-street';
 
 fetchMapWith(async (name) => { new Function('mapFile', readFileSync(`public/map/${name}.js`, 'utf8'))((globalThis as unknown as { mapFile: unknown }).mapFile); });
@@ -48,7 +49,7 @@ describe('the whole city', () => {
 
 describe('buildings made by hand', () => {
   it('never share a name between two streets, or one would take the place of the other', () => {
-    const names = [CARVED, AVENUE, PARK, TEMUR, TEMUR_SOUTH, NAVOI].flatMap((street) => Object.keys(street)), twice = names.filter((k, i) => names.indexOf(k) !== i);
+    const names = [CARVED, AVENUE, PARK, TEMUR, TEMUR_SOUTH, NAVOI, RASHIDOV].flatMap((street) => Object.keys(street)), twice = names.filter((k, i) => names.indexOf(k) !== i);
     expect(twice).toEqual([]); for (const k of names) expect(SITES[k]).toBeDefined();
   });
 });
