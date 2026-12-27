@@ -37,8 +37,8 @@ export type SimEvent = { type: 'crash'; speed: number } | { type: 'arrived' | 'r
 export interface SimOptions { career?: Career; places?: Place[]; at?: { x: number; z: number }; /** The kinds of car in the traffic, see castTraffic. */ cast?: number[] }
 export interface Lamps { on: boolean; high: boolean; left: boolean; right: boolean; hazard: boolean }
 
-const GRIP: Record<Surf, number> = { [Surf.Yard]: 0.8, [Surf.Road]: 1, [Surf.Walk]: 0.95, [Surf.Park]: 0.62, [Surf.Water]: 0.45, [Surf.Pitch]: 0.8 };
-const HEIGHT: Record<Surf, number> = { [Surf.Yard]: 0.1, [Surf.Road]: 0, [Surf.Walk]: 0.14, [Surf.Park]: 0.11, [Surf.Water]: -0.02, [Surf.Pitch]: 0.12 };
+const GRIP: Record<Surf, number> = { [Surf.Yard]: 0.8, [Surf.Road]: 1, [Surf.Walk]: 0.95, [Surf.Park]: 0.62, [Surf.Water]: 0.45, [Surf.Pitch]: 0.8, [Surf.Lot]: 1 };
+const HEIGHT: Record<Surf, number> = { [Surf.Yard]: 0.1, [Surf.Road]: 0, [Surf.Walk]: 0.14, [Surf.Park]: 0.11, [Surf.Water]: -0.02, [Surf.Pitch]: 0.12, [Surf.Lot]: 0 };
 /** The car cannot get closer than this to the edge of the map, in metres. */
 const EDGE = 15;
 /** Ways are worked out to this many places of a kind, the nearest as the crow flies. */

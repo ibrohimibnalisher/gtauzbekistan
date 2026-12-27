@@ -154,7 +154,7 @@ def clear_of_roads(x, z, gap):
     ok[q[shapely.distance(P[q], G[j]) < WID[j]/2 + gap]] = False; return ok
 
 # ---------------------------------------------------------------- signals, crossings
-infra = load('infrastructure', ['class', 'names'])
+infra = load('infrastructure', ['class', 'names', 'source_tags'])
 def near_edges(p, r, main=True):
     return [(edges[j]['g'].distance(p), j) for j in E_T.query(p, 'dwithin', r) if not main or edges[j]['c'] in MAIN]
 raw = [r['g'] for r in infra if r['class'] == 'traffic_signals' and r['g'].geom_type == 'Point' and AREA.contains(r['g'])]
@@ -296,6 +296,7 @@ L_park = Layer([r['g'] for r in lu if areal(r) and r['class'] in GREEN] + [r['g'
 L_pitch = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pitch', 'track', 'playground', 'stadium')])
 # Lawn between the pavement of a main street and the houses behind it.
 wide_ = np.array([e['c'] in ('trunk', 'primary', 'secondary') and not e['lk'] for e in edges])
+L_cars = Layer([r['g'].buffer(0) for r in infra if r['class'] == 'parking' and areal(r) and dict(r['source_tags'] or []).get('parking', 'surface') in ('surface', 'street_side', 'lane') and r['g'].area > 60])
 L_lawn = Layer(buffers(every[wide_], 11))
 L_wood = Layer([r['g'] for r in land if areal(r) and r['subtype'] == 'forest'])
 L_garden = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('park', 'orchard')])
@@ -485,6 +486,25 @@ def less(a, *b):
     for q in b: a = areas(shapely.difference(a, areas(q), grid_size=GRID))
     return a
 
+def bays(lot):
+    """Rows of marked bays, 5 m deep: where a row begins, which way it runs and how long it is."""
+    out = []
+    for p in polys(lot):
+        r = list(p.minimum_rotated_rectangle.exterior.coords)[:4]; u, v = (np.array(r[1]) - r[0], np.array(r[3]) - r[0])
+        if np.hypot(*u) < np.hypot(*v): u, v = v, u
+        L, S = np.hypot(*u), np.hypot(*v); u, v = u/L, v/S; free = p.buffer(-.25); shapely.prepare(free)
+        if S < 5.2 or L < 6: continue
+        d, up = .3, []                                                       # rows in pairs back to back, six metres to drive between pairs
+        while d + 5 < S: up.append(d); d += 5 if len(up) % 2 == 0 else 11
+        for d in up:
+            n = int((L - .6) // 2.5); k = np.arange(n + 1)*2.5 + .3; base = np.array(r[0]) + k[:, None]*u + d*v
+            ok = shapely.contains(free, shapely.linestrings(np.stack([base, base + 5*v], 1))); a = None
+            for i in range(n + 2):
+                if i <= n and ok[i]: a = i if a is None else a; continue
+                if a is not None and i - a >= 3: out.append([dm(base[a][0]), dm(base[a][1]), int(round(math.degrees(math.atan2(u[1], u[0])))), int(i - a), int(u[0]*v[1] - u[1]*v[0] > 0)])
+                a = None
+    return out
+
 def bake(tile):
     i, j = tile; T = box(i*TILE, j*TILE, (i+1)*TILE, (j+1)*TILE); W = T.buffer(AROUND, join_style='mitre'); rnd = random.Random(i*1009 + j)
     main = L_main.near(W)
@@ -493,15 +513,16 @@ def bake(tile):
     road = both(*[p for p in polys(road) if p.area > 30])
     road = within(both(*[Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area > 14]) for p in polys(road)]), T)   # no slivers of pavement inside junctions
     near = BT.query(W, 'intersects'); bun = both(*[bfoot[k] for k in near]); foot = L_foot.near(W)
+    cars = less(L_cars.near(W), road, bun, L_wat.near(W), L_walk.near(W)); cars = both(*[p for p in polys(areas(cars.buffer(-.7, quad_segs=2)).buffer(.7, quad_segs=2)) if p.area > 30]); cars = less(cars, road, bun); lot = within(cars, T).simplify(.05)
     wat = within(less(L_wat.near(W), road, bun), T)
-    walk = within(less(both(L_walk.near(W), L_paved.near(W), foot), road, wat).simplify(.08), T)
+    walk = within(less(both(L_walk.near(W), L_paved.near(W), foot), road, wat, cars).simplify(.08), T)
     walk = both(*[p for p in polys(walk) if p.area > 3])
-    pitch = less(L_pitch.near(T), road, walk, wat)
-    park = less(both(L_park.near(T), less(L_lawn.near(T), bun)), road, walk, wat, pitch).simplify(.1)
-    yard = less(T, road, walk, wat, park, pitch).simplify(.1)
-    ground = {k: tri(v) for k, v in dict(road=road, walk=walk, park=park, yard=yard, water=wat, pitch=pitch).items()}
+    pitch = less(L_pitch.near(T), road, walk, wat, lot)
+    park = less(both(L_park.near(T), less(L_lawn.near(T), bun)), road, walk, wat, pitch, lot).simplify(.1)
+    yard = less(T, road, walk, wat, park, pitch, lot).simplify(.1)
+    ground = {k: tri(v) for k, v in dict(road=road, walk=walk, park=park, yard=yard, water=wat, pitch=pitch, lot=lot).items()}
     kerbs, inner = [], T.buffer(-.05)
-    for p in polys(road):
+    for p in polys(both(road, lot)):
         for ring in [p.exterior, *p.interiors]:
             ls = LineString(ring.coords).intersection(inner)
             for l in getattr(ls, 'geoms', [ls]):
@@ -525,7 +546,7 @@ def bake(tile):
                 if pl.add(x, z): t = foot.boundary.interpolate(foot.boundary.project(q)); lamps.append([x, z, math.atan2(t.y-z, t.x-x), 0])
     if spots:
         X, Z = np.array([s[0] for s in spots]), np.array([s[1] for s in spots]); chk = np.array([s[3] for s in spots]); P = shapely.points(X, Z)
-        nogo = unary_union([road.buffer(.5), wat, foot]); shapely.prepare(nogo); shapely.prepare(road)
+        nogo = unary_union([road.buffer(.5), wat, foot, lot]); shapely.prepare(nogo); shapely.prepare(road)
         ok = ~shapely.contains(road, P) & ~(chk & shapely.contains(nogo, P)) & ~in_lot(X, Z)
         q, _ = BT.query(P, 'dwithin', 1.2); hit = np.zeros(len(P), bool); hit[q] = True; ok &= ~(hit & chk)
         gap, post = Spread(3.4), STRtree(shapely.points([l[0] for l in lamps], [l[1] for l in lamps])) if lamps else None
@@ -554,7 +575,7 @@ def bake(tile):
     fu = collections.defaultdict(list)
     for c, x, z, h in T_furn[tile]: fu[c].append([x, z, h])
     data = dict(ground=ground, kerbs=kerbs, crossings=T_cross[tile], trees=deltas([v for t in trees for v in t], 3), lamps=deltas([v for l in lamps for v in (dm(l[0]), dm(l[1]), int(math.degrees(l[2])), l[3])], 4),
-                furniture=fu, fountains=T_fount[tile], fences=[f[2] for f in T_fence[tile]], medians=[m[2] for m in T_med[tile]], buildings=B, special=special)
+                furniture=fu, fountains=T_fount[tile], fences=[f[2] for f in T_fence[tile]], medians=[m[2] for m in T_med[tile]], bays=bays(lot), buildings=B, special=special)
     return tile, write(f'{i}_{j}', f'{i}_{j}', data), len(B), len(trees), len(lamps), {k: len(v['i'])//3 for k, v in ground.items()}, len(road.bounds)
 
 if __name__ == '__main__':

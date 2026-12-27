@@ -6,7 +6,7 @@ import { readVenues, type RawVenue, type Venue } from './venues';
 export type Mesh2 = { v: number[]; i: number[] };
 /** What stands and lies in one piece of the city. x = east, z = south, decimetres from the centre of Amir Temur square. */
 export interface Detail {
-  ground: Record<'road' | 'walk' | 'park' | 'yard' | 'water' | 'pitch', Mesh2>;
+  ground: Record<'road' | 'walk' | 'park' | 'yard' | 'water' | 'pitch', Mesh2> & { /** Car parks. */ lot?: Mesh2 }; /** Rows of marked bays in them: where each begins, its direction in degrees, how many lines, and 1 if the bays lie to the right of it. */ bays?: number[][];
   kerbs: number[][]; crossings: number[][]; trees: number[]; lamps: number[]; furniture: Record<string, number[][]>; fountains: number[][]; fences: number[][];
   /** Dividers between two carriageways: width in decimetres, or 0 where it is only paint, then points. */
   medians?: number[][];
@@ -43,7 +43,7 @@ export interface Edge {
 /** One direction of travel along an edge. */
 export interface Arc { id: number; edge: Edge; dir: 0 | 1; from: number; to: number; lanes: number; signal?: { s: number; group: number; phase: number }; out: Arc[]; twin?: Arc }
 export const SERVICE = 7;
-export const enum Surf { Yard, Road, Walk, Park, Water, Pitch }
+export const enum Surf { Yard, Road, Walk, Park, Water, Pitch, Lot }
 export interface Hit { x: number; z: number; nx: number; nz: number; depth: number }
 
 const CELL = 16, STREET_CELL = 40;
@@ -67,8 +67,8 @@ export class Square extends Solids {
   readonly surf: Uint8Array;
   constructor(readonly raw: Detail, /** Its north-western corner. */ readonly x: number, readonly z: number, readonly size: number) {
     super(); this.surf = new Uint8Array(size * size);
-    const order: [keyof Detail['ground'], Surf][] = [['park', Surf.Park], ['pitch', Surf.Pitch], ['walk', Surf.Walk], ['water', Surf.Water], ['road', Surf.Road]];
-    for (const [k, s] of order) this.raster(raw.ground[k], s);
+    const order: [keyof Detail['ground'], Surf][] = [['park', Surf.Park], ['pitch', Surf.Pitch], ['lot', Surf.Lot], ['walk', Surf.Walk], ['water', Surf.Water], ['road', Surf.Road]];
+    for (const [k, s] of order) { const m = raw.ground[k]; if (m) this.raster(m, s); }
     for (const b of raw.buildings) if (b[1] < 25) for (const r of b[6]) this.house(r);
     for (const s of Object.values(raw.special)) this.house(s.foot);
     for (const f of raw.fences) { const p = f.slice(0, -1); for (let i = 0; i < p.length - 2; i += 2) this.wall(p[i] / 10, p[i + 1] / 10, p[i + 2] / 10, p[i + 3] / 10); }
