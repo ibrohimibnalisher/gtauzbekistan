@@ -38,7 +38,7 @@ export class StoryHud {
   private say(line: Line | null, waits: boolean, paused: boolean) {
     this.talk.hidden = !line; if (line && waits && !paused && document.activeElement === document.body) this.next.focus({ preventScroll: true });
     if (line === this.line) return; this.line = line; if (!line) return; const [who] = line, { story } = this.host; this.since = performance.now();
-    this.talk.classList.toggle('passing', !waits); this.talk.classList.toggle('told', !who); this.ask(); this.who.replaceChildren(...(who ? [portrait(who)] : [])); this.name.textContent = who ? nameOf(who) : ''; this.role.textContent = who ? roleOf(who, !waits || story.present?.who === who || !story.present?.talking && who === 'jahongir') : ''; this.text.textContent = words(line);
+    this.talk.classList.toggle('passing', !waits); this.talk.classList.toggle('told', !who); this.ask(); this.who.replaceChildren(...(who ? [portrait(who)] : [])); this.name.textContent = who ? nameOf(who) : ''; this.role.textContent = who ? roleOf(who, !waits || story.present?.who === who || !!story.present?.talking) : ''; this.text.textContent = words(line);
   }
   /** The answers to a question of a repair, each under its number. */
   private ask() {

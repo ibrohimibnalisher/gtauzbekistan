@@ -12,7 +12,7 @@ export const CAST: Record<CastId, { name: Text; role: Text; look: Look }> = {
   nilufar: { name: ['Nilufar', 'Нилуфар', 'Nilufar'], role: ['Talaba', 'Студентка', 'Student'], look: { coat: 0xd1663a, legs: 0x2c3a55, hair: 0x2b1b12, head: 'long', woman: true } },
   hamida: { name: ['Hamida opa', 'Хамида-опа', 'Hamida opa'], role: ['Adabiyot oʻqituvchisi', 'Учитель литературы', 'Literature teacher'], look: { coat: 0x2f7a68, legs: 0x33302e, hair: 0x7a7671, head: 'long', woman: true } },
   ergash: { name: ['Ergash ota', 'Эргаш-ота', 'Ergash ota'], role: ['Nafaqadagi haydovchi', 'Водитель на пенсии', 'Retired driver'], look: { coat: 0x6b5a3e, legs: 0x3a332a, hair: 0xd9d6cf, head: 'doppi', woman: false } },
-  shuhrat: { name: ['Shuhrat', 'Шухрат', 'Shuhrat'], role: ['“Uchqur” haydovchisi', 'Водитель «Учкура»', 'Uchqur driver'], look: { coat: 0xa8322a, legs: 0x20262b, hair: 0x1c1512, head: 'hair', woman: false } },
+  shuhrat: { name: ['Shuhrat', 'Шухрат', 'Shuhrat'], role: ['Haydovchi', 'Водитель', 'Driver'], look: { coat: 0xa8322a, legs: 0x20262b, hair: 0x1c1512, head: 'hair', woman: false } },
   stranger: { name: ['Notanish kishi', 'Незнакомец', 'The stranger'], role: ['Tungi buyurtmachi', 'Ночной заказчик', 'A customer at night'], look: { coat: 0x4a4f57, legs: 0x23262b, hair: 0x6e6a66, head: 'hair', woman: false } },
   sanobar: { name: ['Sanobar opa', 'Санобар-опа', 'Sanobar opa'], role: ['Shifokor', 'Врач', 'Doctor'], look: { coat: 0xe6e9ea, legs: 0x3b4a57, hair: 0x2b1b12, head: 'scarf', woman: true } },
   kamola: { name: ['Kamola', 'Камола', 'Kamola'], role: ['Skripkachi', 'Скрипачка', 'Violinist'], look: { coat: 0x7b2d4b, legs: 0x1f1c22, hair: 0x4a2c18, head: 'long', woman: true } },
