@@ -61,7 +61,9 @@ export class Sky {
     this.pm = new THREE.PMREMGenerator(r); scene.fog = this.fog;
     const s = this.sun; s.castShadow = shadow > 0; if (shadow) { s.shadow.mapSize.set(shadow, shadow); s.shadow.bias = -0.0004; s.shadow.normalBias = 0.04; const c = s.shadow.camera; c.near = 1; c.far = 420; this.span(75); } scene.add(s, s.target);
   }
-  private span(q: number) { const c = this.sun.shadow.camera; c.left = c.bottom = -q; c.right = c.top = q; c.updateProjectionMatrix(); }
+  private spanned = 75;
+  /** How far from the point looked at, in metres, shadows fall. */
+  span(q: number) { this.spanned = q; const c = this.sun.shadow.camera; c.left = c.bottom = -q; c.right = c.top = q; c.updateProjectionMatrix(); }
   setWeather(w: Weather) { this.weather = w; this.u.cloud.value = WEATHER[w].cloud; city.wet.value = WEATHER[w].wet; city.snow.value = WEATHER[w].snow; this.lastE = 999; this.update(0, this.sun.target.position.clone()); }
   /** Preset names or a clock hour. */
   setTime(t: 'now' | 'morning' | 'day' | 'evening' | 'night' | number) {
@@ -87,7 +89,7 @@ export class Sky {
     // After dark the same light plays the moon.
     const d = this.dir.y > -0.05 ? this.dir.clone() : new THREE.Vector3(0.35, 0.72, 0.4).normalize(); d.y = Math.max(d.y, 0.09); d.normalize();
     // Snap to whole texels, so that shadow edges do not crawl while driving.
-    const step = 150 / (this.sun.shadow.mapSize.x || 2048), f = focus.clone(); f.x = Math.round(f.x / step) * step; f.z = Math.round(f.z / step) * step;
+    const step = (2 * this.spanned) / (this.sun.shadow.mapSize.x || 2048), f = focus.clone(); f.x = Math.round(f.x / step) * step; f.z = Math.round(f.z / step) * step;
     this.sun.target.position.copy(f); this.sun.position.copy(f).addScaledVector(d, 210);
   }
   get renderer() { return this.r; }
