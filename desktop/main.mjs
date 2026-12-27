@@ -32,7 +32,7 @@ async function report(win, errors) {
     await until('!!window.__game'); seen.secondsToMenu = since(); await run("document.querySelector('#go').click()"); await until("window.__game.mode === 'drive'"); seen.secondsToDrive = since(); await wait(3000); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'W' });
     const measure = () => run(`(async () => {
       const times = []; let last = performance.now(); const end = last + 10000; while (last < end) { await new Promise(requestAnimationFrame); const now = performance.now(); times.push(now - last); last = now; }
-      return { framesPerSecond: Math.round(times.length / 10), longestFrameMs: Math.round(Math.max(...times)), kmh: Math.round(window.__game.sim.car.kmh), mode: window.__game.mode };
+      return { framesPerSecond: Math.round(times.length / 10), longestFrameMs: Math.round(Math.max(...times)), longestFrameAtMs: Math.round(times.slice(0, times.indexOf(Math.max(...times))).reduce((a, b) => a + b, 0)), kmh: Math.round(window.__game.sim.car.kmh), mode: window.__game.mode };
     })()`);
     seen.street = await measure();
     Object.assign(seen, await run(`(() => { const gl = window.__game.renderer.getContext(), named = gl.getExtension('WEBGL_debug_renderer_info'); return { card: gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER), visible: document.visibilityState, size: [innerWidth, innerHeight], weather: window.__game.sim.weather }; })()`));
