@@ -65,6 +65,10 @@ describe('saving', () => {
     const { career, status } = loadCareer(storage({ [KEY]: fixture(7) }), []);
     expect(status).toBe('loaded'); expect(career.state.rent).toBeNull(); expect(career.state.taxi.services.toychoq).toEqual({ ratings: [5, 4, 5, 5], trips: 4, km: 0, earned: 0 });
   });
+  it('opens a save written by version 8, with no races yet, and keeps those driven since', () => {
+    const { career, status } = loadCareer(storage({ [KEY]: fixture(8) }), []); expect(status).toBe('loaded'); expect(career.state.races).toEqual({}); expect(career.state.money).toBe(48250);
+    const s = storage(); career.finishRace('square', true, 41.5); career.finishRace('square', false, 43); saveCareer(s, career); expect(loadCareer(s, []).career.state.races).toEqual({ square: { runs: 2, wins: 1, bestLap: 41.5 } });
+  });
   it('brings back a rented car, and refuses a rent for a car that is not there', () => {
     const s = storage(), c = new Career([]); c.earn({ money: 1e5, xp: 0 }); expect(c.rentCar('naqsh').ok).toBe(true); saveCareer(s, c);
     const back = loadCareer(s, []); expect(back.status).toBe('loaded'); expect(back.career.rents('naqsh')).toBe(true);

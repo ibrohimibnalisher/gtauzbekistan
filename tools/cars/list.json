@@ -18,9 +18,9 @@
   "file": "48db6f",
   "name": "(FREE) 1995 Fiat Punto GT",
   "length": 3.76,
-  "cockpit": true,
   "uid": "48db6facb4b64e99b60f36b8c01185e1",
-  "by": "Karol Miklas"
+  "by": "Karol Miklas",
+  "cabin": "esteem"
  },
  "k5": {
   "file": "98b27f",
@@ -36,17 +36,18 @@
    "z": 0.8
   },
   "lift": 0.17,
-  "cockpit": "alone",
   "uid": "98b27f2c284146b7b64698f094c0f7d5",
-  "by": "ua1k"
+  "by": "ua1k",
+  "cabin": "h9",
+  "windows": 0.1
  },
  "sportage": {
   "file": "f15205",
   "name": "Kia Sportage (SL 2011-2014)",
   "length": 4.44,
-  "cockpit": true,
   "uid": "f15205a444fb42f7a2ebf6765a36026a",
-  "by": "farhad.Guli"
+  "by": "farhad.Guli",
+  "cabin": "h9"
  },
  "tucson": {
   "file": "7674a3",
@@ -104,14 +105,20 @@
    "Platinum_White_Metallic"
   ],
   "mirror": -1,
-  "cockpit": true,
   "eye": [
    -0.15,
    1.12,
    -0.4
   ],
   "uid": "aad70ad7eae3467e99c71ef0c7150138",
-  "by": "David_Holiday"
+  "by": "David_Holiday",
+  "cabin": "h9",
+  "windows": [
+   "front",
+   "left",
+   "right",
+   "back"
+  ]
  },
  "es350": {
   "file": "ec3a23",
@@ -132,18 +139,23 @@
   "file": "3f6118",
   "name": "Lexus LC-500",
   "length": 4.77,
-  "cockpit": true,
   "uid": "3f6118da005a457a9ce6d737e5d1e37d",
-  "by": "Socksthecat"
+  "by": "Socksthecat",
+  "cabin": "m1"
  },
  "lm": {
   "file": "b9e15c",
   "name": "2022 Lexus LM 7 Seater",
   "length": 5.04,
   "flip": true,
-  "cockpit": true,
   "uid": "b9e15c00b66f46019319c533b83e15aa",
-  "by": "Nigger"
+  "by": "muallif (Sketchfab)",
+  "cabin": "h9",
+  "eye": [
+   0.5,
+   1.42,
+   -0.43
+  ]
  },
  "revo": {
   "file": "37c57e",
@@ -171,42 +183,58 @@
   "file": "bec38f",
   "name": "Mitsubishi Pajero 4WD [FREE / GAMEREADY]",
   "length": 4.795,
-  "cockpit": true,
   "uid": "bec38f586d9349ee9c1f295b6f5569cb",
-  "by": "rileylane"
+  "by": "rileylane",
+  "cabin": "saab95",
+  "windows": [
+   "front",
+   "left",
+   "right",
+   "back"
+  ]
  },
  "corolla90": {
   "file": "6699e4",
   "name": "TOYOTA COROLLA 90",
   "length": 4.33,
-  "cockpit": true,
   "uid": "6699e40b2cab442f9557e19c7d2ea5f6",
-  "by": "kmbawuazo"
+  "by": "kmbawuazo",
+  "cabin": "esteem",
+  "glass": [
+   "VIDRIOS",
+   "VENTANAS_NEGRAS"
+  ]
  },
  "corolla80": {
   "file": "2b30fa",
   "name": "Toyota Corolla (KE80)",
   "length": 4.135,
-  "cockpit": true,
   "uid": "2b30faa611e64177a94a69098d27d1fb",
-  "by": "remtromol"
+  "by": "remtromol",
+  "cabin": "vaz2105"
  },
  "corolla70": {
   "file": "c4d66d",
   "name": "Toyota corolla e70 (1980)",
   "length": 4.05,
   "flip": true,
-  "cockpit": true,
   "uid": "c4d66d21968c41da89114e2300578bc5",
-  "by": "ditovirnantio"
+  "by": "ditovirnantio",
+  "cabin": "vaz2105"
  },
  "ae86": {
   "file": "fe02fb",
   "name": "Toyota Corolla AE86 Trueno",
   "length": 4.18,
-  "cockpit": true,
   "uid": "fe02fba6302e450ea8424591493341ea",
-  "by": "Lexyc16"
+  "by": "Lexyc16",
+  "cabin": "m1",
+  "windows": [
+   "front",
+   "left",
+   "right",
+   "back"
+  ]
  },
  "supra4": {
   "file": "ca1325",
@@ -226,32 +254,41 @@
   "file": "f81da3",
   "name": "1991 Honda Civic EG6",
   "length": 4.07,
-  "cockpit": true,
   "uid": "f81da34570b145deb463fa091604d251",
-  "by": "rifdanzz"
+  "by": "rifdanzz",
+  "cabin": "esteem"
  },
  "mazda3": {
   "file": "87208c",
   "name": "Mazda 3 Sedan  (.fbx)",
   "length": 4.66,
-  "cockpit": true,
   "uid": "87208c2766804afea1466d9253d8a2f3",
-  "by": "Bandit.545"
+  "by": "Bandit.545",
+  "cabin": "h9"
  },
  "rx7": {
   "file": "d35ff6",
   "name": "Mazda RX-7 FD",
   "length": 4.285,
-  "cockpit": true,
   "uid": "d35ff630df614771b82e7b2f59035b1e",
-  "by": "Lexyc16"
+  "by": "Lexyc16",
+  "cabin": "m1",
+  "windows": [
+   "front",
+   "left",
+   "right",
+   "back"
+  ]
  },
  "mx5": {
   "file": "d51fcd",
   "name": "Mazda Miata MX-5 NA",
   "length": 3.95,
   "uid": "d51fcd44b74f4daf8012c41e0400c041",
-  "by": "Lexyc16"
+  "by": "Lexyc16",
+  "cabin": "m1",
+  "open": true,
+  "back": -0.95
  },
  "r32": {
   "file": "8810e6",
@@ -264,9 +301,9 @@
   "file": "ff8fb2",
   "name": "Nissan Skyline R34 GT-R",
   "length": 4.6,
-  "cockpit": true,
   "uid": "ff8fb2251dfa4bb9979e7022c5a6666c",
-  "by": "Lexyc16"
+  "by": "Lexyc16",
+  "cabin": "m1"
  },
  "gtr": {
   "file": "a79151",
@@ -281,23 +318,32 @@
   "length": 5.137,
   "flip": true,
   "uid": "bbcbdc697a614c25a5b02ce2a4b2c6ca",
-  "by": "Davidson"
+  "by": "Davidson",
+  "grey": true
  },
  "model3": {
   "file": "123c10",
   "name": "Tesla Model 3",
   "length": 4.69,
-  "cockpit": true,
   "uid": "123c10f376ec4f18b93c73afc382808b",
-  "by": "David_Holiday"
+  "by": "David_Holiday",
+  "cabin": "h9",
+  "windows": [
+   "front",
+   "left"
+  ]
  },
  "cybertruck": {
   "file": "1ab0c3",
   "name": "Tesla Cybertruck",
   "length": 5.68,
-  "cockpit": true,
   "uid": "1ab0c3f248fa47019c4311abce9731a0",
-  "by": "PolyDucky"
+  "by": "PolyDucky",
+  "cabin": "h9",
+  "glass": [
+   "Material.004",
+   "Material.001"
+  ]
  },
  "w212": {
   "file": "119c5e",
@@ -311,55 +357,57 @@
   "file": "4b468d",
   "name": "Mercedes-Benz E-class W124 (unfinished)",
   "length": 4.67,
-  "cockpit": true,
   "uid": "4b468dbe4b6d4ca994bc7066b90781e2",
-  "by": "OverLord"
+  "by": "OverLord",
+  "cabin": "esteem"
  },
  "a45": {
   "file": "9482f2",
   "name": "Mercedes-Benz A45 AMG 2018",
   "length": 4.37,
   "flip": true,
-  "cockpit": true,
   "uid": "9482f251f9c34a6e91d7777db5934cfc",
-  "by": "Lexyc16"
+  "by": "Lexyc16",
+  "cabin": "h9"
  },
  "e63": {
   "file": "da7dc2",
   "name": "2018 Mercedes Benz E63 AMG S Wagon",
   "length": 4.99,
-  "cockpit": true,
   "uid": "da7dc289aeee4c8590762a1218b1bc6d",
-  "by": "SINNIK"
+  "by": "SINNIK",
+  "cabin": "esteem"
  },
  "gclass": {
   "file": "1a2a52",
   "name": "Mercedes Benz G-class W263",
   "length": 4.66,
-  "cockpit": true,
   "uid": "1a2a52b16cad4e618af347461817895c",
-  "by": "Lexyc16"
+  "by": "Lexyc16",
+  "cabin": "shelby"
  },
  "sl300": {
   "file": "505241",
   "name": "Mercedes-Benz 300 SL Gullwing",
   "length": 4.52,
-  "cockpit": true,
   "uid": "505241c829c540a4921533000736904e",
-  "by": "Lexyc16"
+  "by": "Lexyc16",
+  "cabin": "e34"
  },
  "w170": {
   "file": "0e105d",
   "name": "mercedes benz 170s (Free Model )",
   "length": 4.51,
-  "cockpit": true,
   "eye": [
    -0.35,
    1.2,
    -0.35
   ],
   "uid": "0e105d035e4f47f2b42ca6a430b9960a",
-  "by": "javadbayat"
+  "by": "javadbayat",
+  "cabin": "e34",
+  "narrow": 0.56,
+  "base": 0.35
  },
  "sl65": {
   "file": "bbdbdb",
@@ -395,18 +443,18 @@
   "name": "BMW E36 M3",
   "length": 4.433,
   "drop": "^Scene",
-  "cockpit": true,
   "uid": "762b90efd3dc413cb61c3e3c8097b8ac",
-  "by": "Martin Trafas"
+  "by": "Martin Trafas",
+  "cabin": "m1"
  },
  "e90": {
   "file": "28f0bc",
   "name": "BMW 320i E90 Low Polly",
   "length": 4.52,
   "drop": "^Text",
-  "cockpit": true,
   "uid": "28f0bc2f0083417a8e521150529034d6",
-  "by": "rifdanzz"
+  "by": "rifdanzz",
+  "cabin": "m1"
  },
  "series1": {
   "file": "757bc6",
@@ -447,9 +495,10 @@
   "file": "75d636",
   "name": "Audi RS5",
   "length": 4.72,
-  "cockpit": true,
   "uid": "75d636ab26b1423ca61ffd0fd758fd0a",
-  "by": "WillisChiejina"
+  "by": "WillisChiejina",
+  "cabin": "shelby",
+  "windows": 0.1
  },
  "tt": {
   "file": "80cc29",
@@ -469,9 +518,13 @@
   "file": "de1ffd",
   "name": "Porsche 911 (930) Turbo 1975",
   "length": 4.29,
-  "cockpit": "alone",
   "uid": "de1ffd344c41481892511f7fd332c136",
-  "by": "Lexyc16"
+  "by": "Lexyc16",
+  "cabin": "m1",
+  "glass": [
+   "Material.014",
+   "Material.013"
+  ]
  },
  "p992": {
   "file": "ee69c4",
@@ -505,9 +558,9 @@
   "file": "e0bb09",
   "name": "Range Rover Evoque",
   "length": 4.36,
-  "cockpit": true,
   "uid": "e0bb09118ab84fe0a0530bd0df2fd74a",
-  "by": "minghauLoh"
+  "by": "minghauLoh",
+  "cabin": "h9"
  },
  "db11": {
   "file": "936854",
@@ -522,30 +575,30 @@
   "name": "Lamborghini Urus 2018",
   "length": 5.11,
   "flip": true,
-  "cockpit": true,
   "uid": "32964087f5d24c3e90482724ddfc2fef",
-  "by": "Kai Xiang"
+  "by": "Kai Xiang",
+  "cabin": "h9"
  },
  "gallardo": {
   "file": "ff0eb2",
   "name": "Lamborghini Gallardo 2010",
   "length": 4.345,
-  "cockpit": true,
   "eye": [
    0,
    0.93,
    -0.4
   ],
   "uid": "ff0eb2242d0e42eb8b7034b4db639e56",
-  "by": "Artem P"
+  "by": "Artem P",
+  "cabin": "m1"
  },
  "xj8": {
   "file": "192011",
   "name": "2000 Jaguar XJ Sport (X308 XJ8)",
   "length": 5.02,
-  "cockpit": true,
   "uid": "192011ef37994e8ca2f09cd1d73ca166",
-  "by": "Fishboe"
+  "by": "Fishboe",
+  "cabin": "esteem"
  },
  "bronco": {
   "file": "0876db",
@@ -558,36 +611,40 @@
   "file": "f80245",
   "name": "Jeep Grand Cherokee Trackhawk",
   "length": 4.8,
-  "cockpit": true,
   "eye": [
    -0.1,
    1.38,
    -0.42
   ],
   "uid": "f8024595e11c48119877c9c7cc554abc",
-  "by": "David_Holiday"
+  "by": "David_Holiday",
+  "cabin": "saab95",
+  "base": 1.0
  },
  "demon": {
   "file": "c91bea",
   "name": "dodge challenger demon  (FREE MODEL)",
   "length": 5.02,
   "flip": true,
-  "cockpit": true,
   "uid": "c91bea8c7d114555a0d5ca400dc17db6",
-  "by": "javadbayat"
+  "by": "javadbayat",
+  "cabin": "shelby",
+  "glass": [
+   "pCube157SG1"
+  ]
  },
  "rt70": {
   "file": "f1133c",
   "name": "(Low-poly) Dodge Challenger RT (1970)",
   "length": 4.87,
-  "cockpit": true,
   "eye": [
    -0.25,
    1.07,
    -0.42
   ],
   "uid": "f1133ce19b284bb5816993cc325d01de",
-  "by": "KrStolorz"
+  "by": "KrStolorz",
+  "cabin": "e34"
  },
  "shelby": {
   "file": "b60b3a",
@@ -607,9 +664,9 @@
   "file": "2429a8",
   "name": "2001 Crown Victoria Taxi Game Prop",
   "length": 5.38,
-  "cockpit": true,
   "uid": "2429a825ff1646568e8e6e1453f9c501",
-  "by": "8sianDude"
+  "by": "8sianDude",
+  "cabin": "saab95"
  },
  "v740": {
   "file": "2d44c0",
@@ -645,9 +702,15 @@
   "name": "Mini Cooper S",
   "length": 3.7,
   "flip": true,
-  "cockpit": "alone",
   "uid": "b262744901a04cda823f17289d1a4847",
-  "by": "cenobyte"
+  "by": "cenobyte",
+  "cabin": "h9",
+  "windows": [
+   "front",
+   "left",
+   "right",
+   "back"
+  ]
  },
  "gaz24": {
   "file": "784ffe",
@@ -660,9 +723,9 @@
   "file": "12c336",
   "name": "Game-ready asset \"GAZ 21 Volga\"",
   "length": 4.81,
-  "cockpit": true,
   "uid": "12c336887d8d4abd908a464fc656cdfd",
-  "by": "Daniel_Bakunin"
+  "by": "Daniel_Bakunin",
+  "cabin": "vaz2105"
  },
  "vaz2104": {
   "file": "0bd8cb",
@@ -675,9 +738,9 @@
   "file": "595990",
   "name": "LADA 2107 Low Poly",
   "length": 4.145,
-  "cockpit": true,
   "uid": "5959908e4e304234b22f3436291cb588",
-  "by": "Name's_Been_Classified"
+  "by": "Name's_Been_Classified",
+  "cabin": "vaz2105"
  },
  "vaz2103": {
   "file": "0afaec",
@@ -699,16 +762,17 @@
   "file": "7129af",
   "name": "ZAZ 968 Low poly model",
   "length": 3.73,
-  "cockpit": "alone",
   "uid": "7129af29b710479ca62cd5376fbc4aa4",
-  "by": "Daniel Zhabotinsky"
+  "by": "Daniel Zhabotinsky",
+  "flip": true,
+  "cabin": "vaz2105"
  },
  "polo": {
   "file": "004bef",
   "name": "Volkswagen Polo sedan",
   "length": 4.384,
   "borrow": {
-   "from": "cruze",
+   "from": "gavhar",
    "x": [
     1.362,
     -1.19
@@ -725,9 +789,15 @@
   "name": "Isuzu",
   "length": 5.295,
   "flip": true,
-  "cockpit": true,
   "uid": "58234153e62847afb25640e9e2b7ab8c",
-  "by": "Qqs_Ch"
+  "by": "Qqs_Ch",
+  "cabin": "saab95",
+  "windows": [
+   "front",
+   "left",
+   "right",
+   "back"
+  ]
  },
  "ducato": {
   "file": "8a651a",
@@ -738,7 +808,6 @@
   "by": "razor24"
  },
  "sprinterlong": {
-  "cockpit": "alone",
   "file": "ae025c",
   "name": "2013 Mercedes-Benz Splinter Passenger va",
   "length": 6.94,
@@ -746,16 +815,34 @@
   "flip": true,
   "plain": true,
   "uid": "ae025c380da7453a8912bec06d3557bb",
-  "by": "nekkantisrikar2007"
+  "by": "nekkantisrikar2007",
+  "cabin": "ducato",
+  "windows": [
+   "front",
+   "left",
+   "right",
+   "back"
+  ]
  },
  "sprinterpass": {
   "file": "d3029b",
   "name": "Mercedes Sprinter Passenger",
   "length": 6.94,
   "kind": "van",
-  "cockpit": "alone",
   "uid": "d3029b62317c4956bd0a28140ffef83d",
-  "by": "kuwalol93"
+  "by": "kuwalol93",
+  "cabin": "ducato",
+  "windows": [
+   "front",
+   "left",
+   "right",
+   "back"
+  ],
+  "eye": [
+   1.35,
+   1.95,
+   -0.6
+  ]
  },
  "gazellenext": {
   "file": "6f5f11",
@@ -764,12 +851,34 @@
   "kind": "van",
   "flip": true,
   "uid": "6f5f115cb8fc4bb2933b317f505d5708",
-  "by": "UralStrong_lybnineg"
+  "by": "UralStrong_lybnineg",
+  "cabin": "ducato",
+  "windows": [
+   "front"
+  ],
+  "eye": [
+   0.73,
+   1.78,
+   -0.62
+  ]
  },
  "sprintervan": {
   "file": "f69de1",
   "name": "Mercedes Benz Sprinter 2006",
-  "cut": [[[-9, -9, -9], [-2.32, 9, 9]]],
+  "cut": [
+   [
+    [
+     -9,
+     -9,
+     -9
+    ],
+    [
+     -2.32,
+     9,
+     9
+    ]
+   ]
+  ],
   "length": 5.91,
   "kind": "van",
   "uid": "f69de1315bb049c8946d57f6006acd73",
@@ -780,22 +889,27 @@
   "name": "Truck",
   "length": 14.1,
   "kind": "truck",
-  "cockpit": "alone",
   "cab": "over",
   "uid": "eda924f23ba04cd5b1e5160abf2320fa",
-  "by": "ROY"
+  "by": "ROY",
+  "cabin": "dafcf"
  },
  "scania6x4": {
   "file": "598890",
   "name": "Scania truck",
   "length": 6.0,
   "kind": "truck",
-  "turn": 49.8,
+  "turn": 40.35,
   "flip": true,
-  "cockpit": "alone",
   "cab": "over",
   "uid": "59889032d0ad457c81d7e058c79eedf8",
-  "by": "PAndras"
+  "by": "PAndras",
+  "cabin": "dafcf",
+  "eye": [
+   1.95,
+   2.4,
+   -0.6
+  ]
  },
  "scaniav8": {
   "file": "36c1af",
@@ -803,10 +917,17 @@
   "length": 6.0,
   "kind": "truck",
   "flip": true,
-  "cockpit": "alone",
   "cab": "over",
   "uid": "36c1afefee604a88ae8b8cd7ca2a7c09",
-  "by": "AneeshVenkatachalam"
+  "by": "AneeshVenkatachalam",
+  "cabin": "dafcf",
+  "windows": [
+   [
+    0.04,
+    0.04,
+    0.04
+   ]
+  ]
  },
  "dafcf": {
   "file": "2f2ced",
@@ -821,10 +942,22 @@
   "name": "DAF XF 95",
   "length": 7.2,
   "kind": "truck",
-  "cockpit": true,
   "cab": "over",
   "uid": "1e61dfadf7114ad38076f1a6a871ccf1",
-  "by": "Kabourek Roman"
+  "by": "Kabourek Roman",
+  "cabin": "dafcf",
+  "windows": [
+   [
+    0.1,
+    0.1,
+    0.1
+   ],
+   [
+    0.03,
+    0.03,
+    0.03
+   ]
+  ]
  },
  "maz500": {
   "file": "b737cc",
@@ -832,10 +965,10 @@
   "length": 5.4,
   "kind": "truck",
   "flip": true,
-  "cockpit": "alone",
   "cab": "over",
   "uid": "b737cc71f2754f368b80ddd215f39b89",
-  "by": "own.guest"
+  "by": "own.guest",
+  "cabin": "uraldump"
  },
  "kamaz5410": {
   "file": "bdc8eb",
@@ -843,40 +976,58 @@
   "length": 6.18,
   "kind": "truck",
   "flip": true,
-  "cockpit": "alone",
   "cab": "over",
   "uid": "bdc8eb3e2a10409bafdfa85fca906204",
-  "by": "Lolik123654"
+  "by": "Lolik123654",
+  "cabin": "dafcf",
+  "glass": [
+   "material_6"
+  ],
+  "eye": [
+   1.95,
+   2.05,
+   -0.75
+  ]
  },
  "kamaz55111": {
   "file": "2bdbff",
   "name": "Kamaz 55111",
   "length": 6.0,
   "kind": "truck",
-  "cockpit": "alone",
   "cab": "over",
   "uid": "2bdbff4d6ac94fd4bce3435c7e77ace3",
-  "by": "Lertys245"
+  "by": "Lertys245",
+  "cabin": "uraldump",
+  "eye": [
+   1.9,
+   1.95,
+   -0.55
+  ]
  },
  "kamazkvas": {
   "file": "ab5399",
   "name": "Kamaz 55111 Kvass",
   "length": 5.9,
   "kind": "truck",
-  "cockpit": "alone",
   "cab": "over",
   "uid": "ab53993b628d4d06aa97157edb2a2be7",
-  "by": "Lertys245"
+  "by": "Lertys245",
+  "cabin": "uraldump",
+  "eye": [
+   1.9,
+   1.95,
+   -0.55
+  ]
  },
  "kamaz5350": {
   "file": "e86a62",
   "name": "Kamaz 5330",
   "length": 6.9,
   "kind": "truck",
-  "cockpit": true,
   "cab": "over",
   "uid": "e86a62f4b8c84e03b2c6e32c51474bc7",
-  "by": "Brout"
+  "by": "Brout",
+  "cabin": "uraldump"
  },
  "uraldump": {
   "file": "1e989a",
@@ -902,37 +1053,60 @@
   "length": 6.675,
   "kind": "truck",
   "flip": true,
-  "cockpit": true,
   "uid": "4da577d89c0b4a61967236cee9d745b5",
-  "by": "tornear"
+  "by": "tornear",
+  "cabin": "uraldump",
+  "eye": [
+   0.55,
+   1.85,
+   -0.5
+  ],
+  "base": 1.4
  },
  "gaz51": {
   "file": "4c0fbe",
   "name": "Fuel Truck Gaz51",
   "length": 5.7,
   "kind": "truck",
-  "cockpit": true,
   "uid": "4c0fbea26b3d47c89e2abdbfd9b03425",
-  "by": "emelyarules"
+  "by": "emelyarules",
+  "cabin": "uraldump",
+  "windows": [
+   [
+    0.02,
+    0.03,
+    0.03
+   ]
+  ]
  },
  "zil131": {
   "file": "5c1c4f",
   "name": "ZIL 131",
   "length": 6.0,
   "kind": "truck",
-  "cockpit": "alone",
   "uid": "5c1c4ff26bee4754aa3288b13d5a6830",
-  "by": "danieljorge435"
+  "by": "danieljorge435",
+  "cabin": "uraldump",
+  "turn": -7.6,
+  "eye": [
+   0.45,
+   1.78,
+   -0.5
+  ]
  },
  "garbage": {
   "file": "abc770",
   "name": "Garbage Truck",
   "length": 6.6,
   "kind": "truck",
-  "cockpit": "alone",
   "cab": "over",
   "uid": "abc7705b46bd4e9fa7a245ea15f9d89a",
-  "by": "iedalton"
+  "by": "iedalton",
+  "cabin": "dafcf",
+  "glass": [
+   "Material.001"
+  ],
+  "drop": "^Outline$"
  },
  "t800": {
   "file": "f0b7ca",
@@ -940,56 +1114,84 @@
   "length": 7.0,
   "kind": "truck",
   "flip": true,
-  "cockpit": "alone",
   "uid": "f0b7ca0f694c4213b799677e49041896",
-  "by": "danieljorge435"
+  "by": "danieljorge435",
+  "cabin": "dafcf",
+  "eye": [
+   1.2,
+   2.0,
+   -0.5
+  ]
  },
  "timber": {
   "file": "7457a6",
   "name": "Kenworth W-900 A 1973 Timber Carrier",
   "length": 13.6,
   "kind": "truck",
-  "cockpit": true,
   "uid": "7457a6729081456fb0b9cabf57fc1734",
-  "by": "eightismore"
+  "by": "eightismore",
+  "cabin": "dafcf",
+  "windows": [
+   [
+    0.0,
+    0.1,
+    0.13
+   ],
+   [
+    0.91,
+    0.91,
+    0.91
+   ]
+  ]
  },
  "vnl": {
   "file": "d09c31",
   "name": "Volvo Truck 3d model (re-created)",
   "length": 6.7,
   "kind": "truck",
-  "cockpit": true,
   "uid": "d09c31ba28994f1d953362fceb3df226",
-  "by": "4sakthi4"
+  "by": "4sakthi4",
+  "cabin": "dafcf",
+  "eye": [
+   0.97,
+   1.95,
+   -0.55
+  ]
  },
  "gaz66": {
   "file": "13a2a5",
   "name": "Gaz 66 \"Shishiga\" #FreeLowPoly",
   "length": 5.8,
   "kind": "truck",
-  "cockpit": true,
   "cab": "over",
   "uid": "13a2a560bacf4df7bbba19e4e1905095",
-  "by": "sMoKi"
+  "by": "sMoKi",
+  "cabin": "uraldump",
+  "glass": [
+   "material_1"
+  ]
  },
  "iveco": {
   "file": "bfdd04",
   "name": "IVECO Bus",
   "length": 8.5,
   "kind": "truck",
-  "cockpit": true,
   "cab": "over",
   "uid": "bfdd04a15273482694e7319ca98fc468",
-  "by": "Weitstern"
+  "by": "Weitstern",
+  "cabin": "dafcf",
+  "glass": [
+   "14_-_Default"
+  ]
  },
  "townbus": {
   "file": "14fe03",
   "name": "Generic Town Bus",
   "length": 11.0,
   "kind": "bus",
-  "cockpit": true,
   "uid": "14fe03d792914d51b6c6250b393c44fd",
-  "by": "own.guest"
+  "by": "own.guest",
+  "cabin": "etalon"
  },
  "citybus": {
   "file": "fc497f",
@@ -1004,9 +1206,9 @@
   "name": "Bus PAZ",
   "length": 7.0,
   "kind": "bus",
-  "cockpit": true,
   "uid": "e36f7c642f344eaa849db4c0312ef7e2",
-  "by": "slavashatrovoy"
+  "by": "slavashatrovoy",
+  "cabin": "etalon"
  },
  "etalon": {
   "file": "e2d62f",
@@ -1030,27 +1232,27 @@
   "name": "indonesian bus Ecoline",
   "length": 12.0,
   "kind": "bus",
-  "cockpit": true,
   "uid": "fda12812ab1147b79c1a6c7aa3adc5f8",
-  "by": "agungkuncoro13021986"
+  "by": "agungkuncoro13021986",
+  "cabin": "etalon"
  },
  "decker": {
   "file": "c99f90",
   "name": "Low poly bus with interior",
   "length": 12.5,
   "kind": "bus",
-  "cockpit": true,
   "uid": "c99f906a5648445b96f890fead36643d",
-  "by": "Vladek"
+  "by": "Vladek",
+  "cabin": "etalon"
  },
  "lowcity": {
   "file": "eb264c",
   "name": "lowpoly bus",
   "length": 9.8,
   "kind": "bus",
-  "cockpit": true,
   "uid": "eb264cd5dfe54d71b7b92c9702351338",
-  "by": "RyanTree"
+  "by": "RyanTree",
+  "cabin": "etalon"
  },
  "tcc": {
   "file": "3d110b",
@@ -1060,18 +1262,21 @@
   "keep": [
    "LuzesELogosERodas"
   ],
-  "cockpit": true,
   "uid": "3d110b25046a47f4bfab88a1e6794eeb",
-  "by": "henriqueart_lfv"
+  "by": "henriqueart_lfv",
+  "cabin": "etalon"
  },
  "coach70": {
   "file": "89866d",
   "name": "Coach bus",
   "length": 12.0,
   "kind": "bus",
-  "cockpit": true,
   "uid": "89866d7d4a314f1f81b024280b1cf416",
-  "by": "own.guest"
+  "by": "own.guest",
+  "cabin": "etalon",
+  "windows": [
+   "front"
+  ]
  },
  "vaz2106": {
   "file": "a73b3c",

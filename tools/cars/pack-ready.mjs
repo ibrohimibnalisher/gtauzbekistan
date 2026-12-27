@@ -63,12 +63,14 @@ for (const id of only.length ? only : readdirSync(from).sort()) {
   const read = (f, on, times, fine = 1) => { const b = readFileSync(`${dir}/${f}`); return { on, part: f.match(/-(\w+)\.f32/)[1], times, fine, ...weld(new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))) }; };
   const turning = (k) => !two ? wheels : k ? wheels - 2 : 2;
   const fine = files.filter((f) => /^(fine|wheel\d)-/.test(f)).map((f) => f.startsWith('fine') ? read(f, 'body', 1, /cabin/.test(f) ? 2.5 : 1) : read(f, `wheel${f[5]}`, turning(+f[5])));
+  // A lent cabin is thinned out by itself, so that it takes nothing from the body.
+  const lent = fit(files.filter((f) => /^(inner|lining)-/.test(f)).map((f) => read(f, 'body', 1, f.startsWith('lining') ? 1.6 : 1)), 24000, false);
   const light = files.filter((f) => f.startsWith('light') && f.endsWith('.f32')).map((f) => f.startsWith('lightwheel') ? read(f, `wheel${f[10]}`, turning(+f[10])) : read(f, 'body', 1));
   const rolling = fit(fine.filter((m) => m.on !== 'body'), 2600 * wheels, false), still = fit(fine.filter((m) => m.on === 'body'), most.fine - rolling.n, false), a = { out: [...still.out, ...rolling.out], n: still.n + rolling.n, e: still.e };
   const wh = light.filter((m) => m.on !== 'body'), w = fit(wh, 260 * wheels, true), b = fit(light.filter((m) => m.on === 'body'), most.light - w.n, true);
   if (w.e > 0.03 || LIST[id]?.plain) { w.out = [...new Set(wh.map((m) => m.on))].map((on) => plainWheel(on, meta.radius, turning(+on[5]))); }
   const pictures = Object.fromEntries(files.filter((f) => f.endsWith('.webp') && !f.startsWith('light')).map((f) => [f.slice(0, -5), readFileSync(`${dir}/${f}`).toString('base64')]));
-  const x = file({ meta }, a.out, pictures, `${to}/${id}.js`, id, 'fine'), y = file({ meta }, [...b.out, ...w.out], Object.fromEntries(files.filter((f) => /^light-tex.*webp$/.test(f)).map((f) => [f.slice(6, -5), readFileSync(`${dir}/${f}`).toString('base64')])), `${to}/${id}-light.js`, id, 'light'), pic = Object.values(pictures).reduce((s, p) => s + p.length * 0.75, 0); all += (x + y + pic) * 1.334;
-  console.log(id.padEnd(14), 'fine', Math.round(a.n), 'off', a.e.toFixed(4), `${(x / 1e3) | 0} kB + pictures ${(pic / 1e3) | 0} kB`, '| light', Math.round(b.n + w.n), 'off', b.e.toFixed(3), w.e > 0.03 || LIST[id]?.plain ? 'plain wheels' : w.e.toFixed(3), `${(y / 1e3) | 0} kB`);
+  const x = file({ meta }, [...a.out, ...lent.out], pictures, `${to}/${id}.js`, id, 'fine'), y = file({ meta }, [...b.out, ...w.out], Object.fromEntries(files.filter((f) => /^light-tex.*webp$/.test(f)).map((f) => [f.slice(6, -5), readFileSync(`${dir}/${f}`).toString('base64')])), `${to}/${id}-light.js`, id, 'light'), pic = Object.values(pictures).reduce((s, p) => s + p.length * 0.75, 0); all += (x + y + pic) * 1.334;
+  console.log(id.padEnd(14), 'fine', Math.round(a.n), 'cabin', Math.round(lent.n), 'off', a.e.toFixed(4), `${(x / 1e3) | 0} kB + pictures ${(pic / 1e3) | 0} kB`, '| light', Math.round(b.n + w.n), 'off', b.e.toFixed(3), w.e > 0.03 || LIST[id]?.plain ? 'plain wheels' : w.e.toFixed(3), `${(y / 1e3) | 0} kB`);
 }
 console.log((all / 1e6).toFixed(1), 'MB');

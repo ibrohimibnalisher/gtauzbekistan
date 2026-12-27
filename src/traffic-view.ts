@@ -8,7 +8,9 @@ import { glowTexture } from './world/textures';
 
 /** One kind of car: a mesh for each part, which draws all the cars of the kind at once. */
 interface Kind { body: { part: string; mesh: THREE.InstancedMesh }[]; /** Where each wheel is, in the car. */ wheels: { x: number; z: number; front: boolean; meshes: THREE.InstancedMesh[]; at: number }[]; rolling: { mesh: THREE.InstancedMesh; each: number }[]; radius: number }
-/** Draws the traffic with instanced meshes. */
+/** What has to be known of a car to draw it. */
+export type Drawn = Pick<TrafficCar, 'kind' | 'x' | 'z' | 'yaw' | 'brake' | 'steer' | 'roll' | 'color'>;
+/** Draws the traffic, or the rivals of a race, with instanced meshes. */
 export class TrafficView {
   readonly group = new THREE.Group(); private mats: ReturnType<typeof carMaterials>; private kinds = new Map<number, Kind>(); private pool: THREE.InstancedMesh;
   /** `cars` holds the light model of every kind that can be on the road. */
@@ -27,8 +29,10 @@ export class TrafficView {
     const pg = new THREE.PlaneGeometry(13, 5.5).rotateX(-Math.PI / 2).translate(8.6, 0.05, 0); this.pool = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xffe2b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4 }), max + 12); this.pool.frustumCulled = false; this.pool.count = 0; this.group.add(this.pool);
     this.mats = base;
   }
+  /** Lets go of the graphics memory; the models themselves stay loaded. */
+  dispose() { this.group.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); }); this.pool.geometry.dispose(); }
   /** With `from`, only the cars that can be made out from there are drawn. */
-  update(cars: readonly TrafficCar[], from?: { at: THREE.Vector3; dir: THREE.Vector3; reach: number }) {
+  update(cars: readonly Drawn[], from?: { at: THREE.Vector3; dir: THREE.Vector3; reach: number }) {
     const night = city.night.value, n = new Map<number, number>(), m = new THREE.Matrix4(), w = new THREE.Matrix4(), col = new THREE.Color(), e = new THREE.Euler(), l = new THREE.Matrix4(); let pools = 0;
     for (const c of cars) {
       if (from) { const dx = c.x - from.at.x, dz = c.z - from.at.z, d = Math.hypot(dx, dz); if (d > from.reach || (d > 18 && dx * from.dir.x + dz * from.dir.z < 0)) continue; }

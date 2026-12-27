@@ -66,7 +66,7 @@ export class CarModel {
     }
     const plate = lit(new M({ map: plateTexture(), roughness: 0.5 }), { reach: 11 });
     meta.plates.forEach(([x, y], i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.11).rotateY(i ? -Math.PI / 2 : Math.PI / 2).translate(x, y, 0), plate); m.name = i ? 'plateRear' : 'plate'; this.body.add(m); });
-    this.group.add(this.body); this.damage = new DamageLook(spec, this.body, this.paint);
+    this.group.add(this.body); this.damage = new DamageLook(spec, this.body, [this.paint, this.mats.skin, this.mats.gloss, this.mats.chrome, this.mats.cabin, ...Object.values(maps)], this.mats.glass);
     const spot = ([x, y, z]: [number, number, number], s: 1 | -1, color: number) => { const m = new THREE.Mesh(mergeGeometries([1, -1].map((k) => new THREE.CircleGeometry(0.07, 20).rotateY((s * Math.PI) / 2).translate(x, y, k * z)))!, new THREE.MeshBasicMaterial({ color, toneMapped: false })); m.visible = false; this.body.add(m); return m; };
     if (meta.glow) this.spots.front = spot(meta.glow, 1, 0xfff4dc); if (meta.glowback) this.spots.rear = spot(meta.glowback, -1, 0xff2010);
     const two = pieces.some((p) => p.on === 'wheel1');
@@ -119,5 +119,5 @@ export class CarModel {
     this.place.visible = on; for (const o of this.hidden) o.visible = !on; for (const m of this.shell) { m.side = on ? THREE.FrontSide : THREE.DoubleSide; m.needsUpdate = true; }
   }
   /** Frees what belongs to this car alone; its meshes are freed by `unload` in ready.ts. */
-  dispose() { for (const m of [this.paint, ...this.shell, ...Object.values(this.mats)]) m.dispose(); this.clusterTex?.dispose(); }
+  dispose() { this.damage.dispose(); for (const m of [this.paint, ...this.shell, ...Object.values(this.mats)]) m.dispose(); this.clusterTex?.dispose(); }
 }

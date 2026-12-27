@@ -30,7 +30,7 @@ export class Effects {
     });
     if (slide && c.slip > 0.45 && (this.wait -= dt) < 0) { this.wait = 0.035; const w = Math.random() < 0.5 ? -1 : 1, bx = -s.wheelbase / 2, bz = (w * s.track) / 2; this.puff(c.x + cs * bx - sn * bz, 0.2, c.z + sn * bx + cs * bz, 1); }
     // A badly damaged car smokes from under the bonnet, thicker the worse it is.
-    const bad = sim.career.car.damage; if (live && bad >= BAD_DAMAGE && (this.steam -= dt) < 0) { this.steam = 0.14 - 0.09 * ((bad - BAD_DAMAGE) / (1 - BAD_DAMAGE)); const f = s.wheelbase / 2 + s.frontOverhang * 0.45; this.puff(c.x + cs * f, s.height * 0.62, c.z + sn * f, 1); }
+    const bad = sim.loan ? 0 : sim.career.car.damage; if (live && bad >= BAD_DAMAGE && (this.steam -= dt) < 0) { this.steam = 0.14 - 0.09 * ((bad - BAD_DAMAGE) / (1 - BAD_DAMAGE)); const f = s.wheelbase / 2 + s.frontOverhang * 0.45; this.puff(c.x + cs * f, s.height * 0.62, c.z + sn * f, 1); }
     this.puffs.forEach((p, i) => { if (p.age < p.life) { p.age += dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * 0.7; } const k = Math.min(1, p.age / p.life); this.pp.setXYZ(i, p.x, p.y, p.z); this.pa.setXY(i, p.size * (0.6 + k * 2.6), k < 1 ? 0.34 * (1 - k) ** 1.5 : 0); }); this.pp.needsUpdate = this.pa.needsUpdate = true;
   }
 }
