@@ -78,6 +78,8 @@ ROWS += [[(-6233.0, -1267.9), (-6227.0, -1270.4), 3.2, 3], [(-6215.1, -1275.5), 
 
 # Houses the open map lacks or has in another shape: height and outline. They replace whatever it has there.
 HOUSES = [
+    (128, [(-2262, -408), (-2209, -404), (-2207, -384), (-2260, -388)]),                               # Tashkent City: the second tower beside the Marriott, and what joins the two
+    (12.5, [(-2293.5, -416), (-2204, -409), (-2202, -380), (-2295, -386)]),
     (20.5, [(-6257.5, -1214.5), (-6232, -1214.5), (-6232, -1186), (-6257.5, -1186)]),                  # Ko'kcha: five floors of red brick
     (12.8, [(-6028, -1208.5), (-6005.5, -1208.5), (-6005.5, -1186), (-6028, -1186)]),                  # houses with gables
     (11.8, [(-6050, -1208.5), (-6028.2, -1208.5), (-6028.2, -1186), (-6050, -1186)]),
