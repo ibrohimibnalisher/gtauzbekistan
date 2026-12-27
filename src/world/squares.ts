@@ -1,7 +1,10 @@
+import { plantAlley } from '../alley';
 import type { Detail, RawMap } from './data';
 
 /** The files of the city: `city` with every street, and `p<column>_<row>` for the detail of 4 by 4 squares, each under its own `column_row`. tools/pack-city.mjs writes them. */
 const PACK = 4;
+/** The side of a square in metres, as tools/bake-city.py cuts them. */
+const TILE = 700;
 const files = new Map<string, string>();
 (globalThis as unknown as { mapFile: unknown }).mapFile = (name: string, body: string) => { files.set(name, body); };
 /** Scripts, like the cars: they also load beside a page that was opened from a folder, where fetch does not. */
@@ -24,7 +27,7 @@ export async function loadStreets(): Promise<RawMap> {
   const raw = (await read('city')) as RawMap; sum(raw.nodes, 2); for (const e of raw.edges) sum(e[9], 2);
   if ('cover' in raw) for (const rings of Object.values(raw.cover)) for (const r of rings) sum(r, 2); return raw;
 }
-export const loadSquare = async (i: number, j: number) => squareFrom((await read(`${i}_${j}`, `p${Math.floor(i / PACK)}_${Math.floor(j / PACK)}`)) as Detail);
+export const loadSquare = async (i: number, j: number) => plantAlley(i, j, TILE, squareFrom((await read(`${i}_${j}`, `p${Math.floor(i / PACK)}_${Math.floor(j / PACK)}`)) as Detail));
 export function squareFrom(d: Detail): Detail {
   for (const m of Object.values(d.ground)) { sum(m.v, 2); sum(m.i, 1); }
   for (const k of d.kerbs) sum(k, 2, 1); for (const b of d.buildings) for (const r of b[6]) sum(r, 2); sum(d.trees, 3); sum(d.lamps, 4); return d;

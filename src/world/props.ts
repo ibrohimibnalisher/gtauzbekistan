@@ -61,7 +61,7 @@ export class Trees {
       const near = d < this.nearR && n[t.k] < FINE, set = near ? this.near[t.k] : this.far[t.k], i = near ? n[t.k]++ : f[t.k]++; if (i >= PLAIN) { f[t.k] = PLAIN; continue; }
       m.compose(p.set(t.x, 0.08, t.z), q.setFromAxisAngle(up, t.a), s.set(t.s, t.s * (0.92 + t.t * 0.2), t.s)); set[0].setMatrixAt(i, m); set[1].setMatrixAt(i, m); set[0].setColorAt(i, c.setRGB(0.82 + t.t * 0.3, 0.9 + t.t * 0.14, 0.78 + t.t * 0.12));
     }
-    for (let k = 0; k < KINDS.length; k++) { this.near[k].forEach((o) => { o.count = n[k]; o.instanceMatrix.needsUpdate = true; }); this.far[k].forEach((o) => { o.count = f[k]; o.instanceMatrix.needsUpdate = true; }); this.near[k][0].instanceColor!.needsUpdate = this.far[k][0].instanceColor!.needsUpdate = true; }
+    for (let k = 0; k < KINDS.length; k++) { this.near[k].forEach((o) => { o.count = n[k]; o.visible = n[k] > 0; o.instanceMatrix.needsUpdate = true; }); this.far[k].forEach((o) => { o.count = f[k]; o.visible = f[k] > 0; o.instanceMatrix.needsUpdate = true; }); this.near[k][0].instanceColor!.needsUpdate = this.far[k][0].instanceColor!.needsUpdate = true; }
   }
 }
 

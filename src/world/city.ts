@@ -34,7 +34,8 @@ export function frontOf(style: number, height: number, key: number): Facade {
   if (k === 'stone') return height < 12 ? (n < 74 ? 'plaster' : n < 88 ? 'arcade' : 'stone') : n < 52 ? 'plaster' : n < 84 ? 'ribs' : 'stone';
   return k === 'glass' && n < 60 ? 'blue' : k;
 }
-export const CHUNK = 350;
+/** Walls of one kind and all roofs are drawn in pieces of this size. Smaller ones cost more draw calls than they save. */
+export const CHUNK = 700;
 
 /** Every square shares its materials with the others. */
 let shared: ReturnType<typeof makeMaterials> | null = null;

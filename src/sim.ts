@@ -5,6 +5,7 @@ import { placeCheckpoints } from './career/checkpoints';
 import { DONE_AT, isCareerCommand, runCareerCommand, type CareerCommand, type CareerView, type Refusal } from './career/commands';
 import { DAY_SECONDS, type CarId } from './career/rules';
 import { WEATHER, type Weather } from './weather';
+import { buildAlley } from './alley';
 import { buildPlaces, placeNear, placesOn, type Place, type PlaceEvent, type PlaceKind } from './places';
 import type { Ground } from './modes/mode';
 import { isModeCommand, Modes, type ModeCommand, type ModeEvent } from './modes/modes';
@@ -62,7 +63,7 @@ export class Sim {
   near: Place | null = null; readonly places: readonly Place[]; private readonly record: Career; private hit: Hit | null = null;
   private events: SimEvent[] = []; private slow = 0; private off = 0; private turned = 0; private crashWait = 0;
   constructor(readonly map: CityMap, rnd: () => number = Math.random, { career, places = placesOn(map), at, cast }: SimOptions = {}) {
-    this.record = career ?? new Career(placeCheckpoints(map)); this.places = places; buildPlaces(map, places);
+    this.record = career ?? new Career(placeCheckpoints(map)); this.places = places; buildPlaces(map, places); if (map.city) buildAlley(map);
     this.car = new CarBody(carById(this.record.state.current)); this.traffic = new Traffic(map, rnd, cast); this.patrol = new Patrol(map, this.traffic, this.record); this.place(0, 120);
     this.modes = new Modes({ map, career: this.record, rnd, way: (from, to) => findRoute(map, from.x, from.z, from.yaw, to.x, to.z), lead: (to) => this.lead(to), route: () => this.route && { to: { x: this.route.tx, z: this.route.tz }, left: this.route.len - this.at },
       car: () => this.car, home: () => ({ x: this.car.x, z: this.car.z, yaw: this.car.yaw }), put: (p) => { this.sitDown(); this.car.place(p.x, p.z, p.yaw); this.cruise = null; }, sit: (car) => { this.loan = car; this.changeCar(); }, walker: () => this.walker, alight: (p) => { const w = new Walker(map); w.breath = this.breath; w.x = p.x; w.z = p.z; w.yaw = p.yaw; this.walker = w; }, close: (closed) => { this.traffic.closed = closed; }, stand: (ground) => { this.field = ground; } });

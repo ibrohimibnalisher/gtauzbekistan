@@ -1,5 +1,4 @@
-import * as THREE from 'three';
-import { Carving, type Front } from './carved';
+import type { Carving, Front } from './carved';
 import { lin } from './city';
 
 /**
@@ -58,12 +57,110 @@ const ARCADE: Front = {
   openings: [{ w: 4.18, y0: 1.3, y1: 4.8, bars: 1 }, { w: 2.5, y0: 8.4, y1: 10.8, bars: 3 }],
   bands: [{ y: 4.8, h: 0.6, out: 0.3, col: 0x26272a }, { y: 5.4, h: 0.65, out: 1.2, col: 0xa9a69e }, { y: 7, h: 0.4, out: 0.3 }, { y: 11.6, h: 0.3, out: 0.25 }, { y: 12.6, h: 0.4, out: 0.45 }],
 };
+/** Mustaqillik 5: a white slab of six storeys with red granite portals. */
+const SLAB: Front = {
+  height: 21.6, bay: 3.3, smooth: true, wall: 0xe9ecee, trim: 0xf4f5f5, frame: 0xdfe5e6, base: { h: 0.7, col: 0x6a3a30 },
+  openings: [0, 1, 2, 3, 4, 5].map((i) => ({ w: 2.55, y0: 1.5 + i * 3.4, y1: 3.4 + i * 3.4, bars: 2 })), bands: [{ y: 21.1, h: 0.5, out: 0.35, col: 0x5d6468 }],
+};
+const SLAB_END: Front = { ...SLAB, bay: 15, openings: [{ w: 1.5, y0: 4.2, y1: 20, bars: 1 }] };
+/** Istiqbol 4: a brick hall with tall pointed windows and a gate with panels of blue mosaic. */
+const HALL: Front = {
+  height: 9.4, bay: 3.9, wall: 0xcf9466, trim: 0xd8a377, frame: 0x27473c, base: { h: 0.6, col: 0x2e2c2c }, pier: { every: 1, w: 0.5 },
+  openings: [{ w: 2, y0: 3.4, y1: 6.7, arch: true, bars: 2 }], bands: [{ y: 8.5, h: 0.35, out: 0.2 }, { y: 9, h: 0.4, out: 0.6, col: 0x6a2f2c }],
+};
+const HALL_GATE: Front = { ...HALL, height: 13.4, bay: 15, pier: undefined, openings: [{ w: 4.4, y0: 0.4, y1: 6.6, arch: true, trim: 0.35, door: true }, { w: 1.9, y0: 9.4, y1: 11.6, arch: true, trim: 0.2 }], bands: [{ y: 12.9, h: 0.5, out: 0.25, col: 0x8a4a35 }] };
+/** Amir Temur 6-8: white stone slabs, slits of dark glass through two storeys, small arches above. */
+const SLITS: Front = {
+  height: 14.4, bay: 3.5, smooth: true, wall: 0xe6e8e2, trim: 0xf1f2ee, frame: 0x1d2428, base: { h: 1.5, col: 0x6b3f36 }, pier: { every: 1, w: 0.55 },
+  openings: [{ w: 1.25, y0: 2.2, y1: 9.3, bars: 1 }, { w: 1.2, y0: 10.6, y1: 12.4, arch: true, trim: 0.16 }], bands: [{ y: 13.7, h: 0.6, out: 0.7 }, { y: 9.8, h: 0.3, out: 0.25 }],
+};
+const SLITS_DOOR: Front = { ...SLITS, height: 9.8, bay: 3, pier: undefined, base: { h: 0.2, col: 0x6b3f36 }, openings: [{ w: 2.7, y0: 0.3, y1: 9, bars: 1 }], bands: [{ y: 9, h: 0.8, out: 0.5 }] };
+/** The white palace on Amir Temur avenue: wings with rows of arches between blocks that hold one great window. */
+const PALE = 0xf4f4f0;
+const WINGS: Front = {
+  height: 15.4, bay: 4.1, smooth: true, wall: PALE, trim: PALE, frame: 0x2d5f7d, base: { h: 0.7, col: 0x3a3c40 },
+  openings: [{ w: 2.1, y0: 0.9, y1: 8.6, bars: 1 }, { u: -1, w: 1, y0: 11.7, y1: 13, arch: true, bars: 1 }, { u: 1, w: 1, y0: 11.7, y1: 13, arch: true, bars: 1 }], bands: [{ y: 13.6, h: 0.35, out: 0.5 }, { y: 15, h: 0.4, out: 0.8 }],
+};
+const PALACE_BLOCK: Front = { ...WINGS, height: 17, bay: 9.3, openings: [{ w: 5, y0: 0.9, y1: 12.2, arch: true, trim: 0.3, bars: 4 }], bands: [{ y: 16.4, h: 0.6, out: 0.35 }] };
+/** The restaurant on Sayilgoh: a gallery of carved dark wood over a tiled awning. */
+const WOOD = 0x7a4a34, GALLERY: Front = {
+  height: 9.6, bay: 3.1, smooth: true, wall: 0xd8cb98, trim: WOOD, frame: 0x3a2c22, base: { h: 0.5, col: 0x5b3c33 },
+  openings: [{ w: 2.6, y0: 0.5, y1: 3.3, bars: 3 }, { w: 2.5, y0: 5.2, y1: 7.6, arch: false, bars: 2 }], bands: [{ y: 3.6, h: 0.22, out: 1.7, col: 0x5d3c34 }, { y: 4.95, h: 0.18, out: 0.2 }, { y: 7.7, h: 1.2, out: 0.55, teeth: 0.55 }, { y: 9, h: 0.35, out: 1 }],
+};
+const SMOKY: Front = {
+  height: 9.6, bay: 5.2, wall: 0xc6ab7c, trim: 0xceb68a, frame: 0x43302a, base: { h: 0.7, col: 0x6a4238 }, pier: { every: 1, w: 1 },
+  openings: [{ w: 1.9, y0: 1.2, y1: 3.2 }, { w: 2, y0: 5.2, y1: 7.8 }], bands: [{ y: 3.7, h: 0.18, out: 1.5, col: 0x8d4a40 }, { y: 9, h: 0.35, out: 0.7, col: WOOD }],
+};
+/** The brick house next to it. */
+const CORNER: Front = {
+  height: 9.8, bay: 3.4, wall: 0xc9ad7b, trim: 0xd3ba8c, frame: 0x2f5a4e, base: { h: 0.7, col: 0x6a4238 },
+  openings: [{ w: 1.5, y0: 1.3, y1: 3.7, trim: 0.18 }, { w: 1.5, y0: 5.3, y1: 7.7, arch: true, trim: 0.24 }], bands: [{ y: 4.4, h: 0.3, out: 0.18 }, { y: 8.6, h: 0.5, out: 0.5, teeth: 0.7 }, { y: 9.5, h: 0.3, out: 0.7, col: WOOD }],
+};
+/** Matbuotchilar 32: seven storeys, ribs of beige stone with blue glass between them. */
+const RIBBED: Front = {
+  height: 23.4, bay: 3.45, smooth: true, wall: 0xe2d3b4, trim: 0xe9dcc0, frame: 0x54707f, base: { h: 0.4, col: 0x26282a }, pier: { every: 1, w: 1, from: 4.8 },
+  openings: [{ w: 3.35, y0: 0.4, y1: 4.1, bars: 2 }, { w: 1.9, y0: 5.4, y1: 18.6, bars: 1 }, { w: 1.5, y0: 19.9, y1: 21.6, bars: 1 }], bands: [{ y: 22.9, h: 0.5, out: 0.4 }, { y: 4.1, h: 0.75, out: 0.35, col: 0x2a2c2e }, { y: 19, h: 0.35, out: 0.25 }],
+};
+const RIBBED_END: Front = { ...RIBBED, bay: 5, openings: [{ w: 1.6, y0: 5.4, y1: 18.6, bars: 1 }] };
+const PAVILION: Front = { height: 4.6, bay: 4, smooth: true, wall: 0xdccba6, trim: 0xe4d6b6, frame: 0x1f2123, base: { h: 0.3, col: 0x2b2c2e }, openings: [{ w: 3.8, y0: 0.3, y1: 3.2, bars: 2 }], bands: [{ y: 3.5, h: 1, out: 0.9 }] };
+/** The low part of the hotel: two terraces of dark glass under cream slabs. */
+const LOBBY: Front = { height: 7.2, bay: 5, smooth: true, wall: 0xd9cfb6, trim: 0xe5dcc4, frame: 0x26282a, base: { h: 0.4, col: 0x9a4b38 }, openings: [{ w: 4.6, y0: 0.4, y1: 2.9, bars: 2 }, { w: 4.6, y0: 4, y1: 6, bars: 2 }], bands: [{ y: 3, h: 0.9, out: 1.1 }, { y: 6.1, h: 1, out: 0.9 }] };
+/** Flats that are still being built behind Matbuotchilar: grey panels and blue glass. */
+const FLATS: Front = { height: 46, bay: 7, smooth: true, wall: 0x74787b, trim: 0x8b8f91, frame: 0xb9c6cc, base: { h: 5, col: 0xb7b2a6 }, openings: [{ w: 4.9, y0: 6, y1: 44, bars: 3 }], bands: [{ y: 45.4, h: 0.6, out: 0.2 }] };
 
-export type Carved = 'lawOne' | 'lawTwo' | 'bank' | 'columns' | 'ministry' | 'turrets' | 'poytaxt';
-export function carve(kind: Carved, ring: number[]): THREE.Mesh[] {
-  const c = new Carving(), n = ring.length / 2, P = (i: number) => { const k = ((i % n) + n) % n; return [ring[2 * k] / 10, ring[2 * k + 1] / 10]; }, long = (i: number) => { const a = P(i), b = P(i + 1); return Math.hypot(b[0] - a[0], b[1] - a[1]); };
+export type Carved = 'slab' | 'hall' | 'slits' | 'palace' | 'gallery' | 'corner' | 'ribbed' | 'pavilion' | 'lobby' | 'flats' | 'lawOne' | 'lawTwo' | 'bank' | 'columns' | 'ministry' | 'turrets' | 'poytaxt';
+/** Adds one of them to `c`: those of one square share their meshes, so that they cost few draw calls. */
+export function carve(kind: Carved, ring: number[], c: Carving) {
+  const n = ring.length / 2, P = (i: number) => { const k = ((i % n) + n) % n; return [ring[2 * k] / 10, ring[2 * k + 1] / 10]; }, long = (i: number) => { const a = P(i), b = P(i + 1); return Math.hypot(b[0] - a[0], b[1] - a[1]); };
   /** A wall between two short ones that both lead back from it stands out of the building. */
   const gate = (i: number, l: number) => { if (l < 7.5 || l > 10.6 || long(i - 1) > 2.6 || long(i + 1) > 2.6) return false; const a = P(i), b = P(i + 1), z = P(i - 1), nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l; return (z[0] - a[0]) * nx + (z[1] - a[1]) * nz < -0.8; };
+  const edge = (i: number) => c.side(P(i), P(i + 1));
+  if (kind === 'corner') c.round(ring, () => CORNER);
+  if (kind === 'pavilion') c.round(ring, () => PAVILION);
+  if (kind === 'ribbed') c.round(ring, (l) => (l < 30 ? RIBBED_END : RIBBED));
+  if (kind === 'slab') {
+    c.round(ring, (l) => (l < 25 ? SLAB_END : SLAB)); const s = edge(2), red = lin(0x7a3a2e), glass = lin(0x32454f), white = lin(0xeef0f0);
+    for (const u of [3.4, 10.4, 17.4]) { const m = s.l - u; for (const e of [-1.9, 1.9]) s.block(m + e - 0.65, 0, m + e + 0.65, 7, 0, 1.4, red); s.block(m - 2.55, 6.1, m + 2.55, 7.2, 0, 1.4, red); s.face(m - 1.3, 0.2, m + 1.3, 6.1, 0.5, glass); for (const e of [-0.45, 0.45]) s.block(m + e - 0.05, 0.2, m + e + 0.05, 6.1, 0.5, 0.58, white); for (const y of [2.6, 4.4]) s.block(m - 1.3, y, m + 1.3, y + 0.1, 0.5, 0.58, white); }
+    const a = 4.5, b = s.l - 9, w = lin(SLAB.wall); s.block(a, 14.3, b, 15.5, 0, 1.3, w); s.block(a + 0.05, 15.5, b - 0.05, 17.2, 0, 1.22, glass); s.block(a, 17.2, b, 17.45, 0, 1.35, w); for (let u = a; u <= b; u += (b - a) / 14) s.block(u - 0.05, 15.5, u + 0.05, 17.2, 1.22, 1.28, white);
+    s.face(0.7, 1, 2.6, 20.6, 0.05, glass); for (let y = 1; y < 20.6; y += 1.63) s.block(0.7, y, 2.6, y + 0.08, 0.05, 0.11, white);
+  }
+  if (kind === 'hall') {
+    c.round(ring, () => HALL); const s = c.side(P(1), P(8)), tile = lin(0x5f8f9c), pale = lin(0x9fb9b4); c.stand(s, 0.4, s.l - 0.4, 1.4, 9, HALL_GATE);
+    for (const m of [2.2, s.l - 2.2]) for (const [y0, y1] of [[1.2, 7.4], [8.2, 12.2]]) { s.block(m - 0.75, y0, m + 0.75, y1, 1.4, 1.5, pale); s.block(m - 0.6, y0 + 0.15, m + 0.6, y1 - 0.15, 1.5, 1.54, tile); }
+    s.block(3.6, 7.6, s.l - 3.6, 8.4, 1.4, 1.5, pale); s.block(3.75, 7.72, s.l - 3.75, 8.28, 1.5, 1.54, tile);
+  }
+  if (kind === 'slits') {
+    const door = (i: number) => i >= 1 && i <= 5; c.round(ring, (_, i) => (door(i) ? { ...SLITS, height: 14.4, openings: [], pier: undefined, bay: 99 } : SLITS)); const w = lin(0xf1f2ee);
+    // The round entrance hall, a storey lower than the house, between white columns.
+    const s = c.side(P(1), P(6)); c.stand(s, 0.2, s.l - 0.2, 2.2, 0, SLITS_DOOR); for (const u of [0.6, s.l / 3, (s.l * 2) / 3, s.l - 0.6]) s.column(u, 0.2, 9, 0.38, 3, w); s.block(-0.2, 9, s.l + 0.2, 10, 0, 3.6, w); for (let i = 0; i < 3; i++) s.block(0, 0, s.l, 0.45 - i * 0.15, 0, 3.7 + i * 0.4, lin(0x6b3f36));
+  }
+  if (kind === 'palace') {
+    c.round(ring, (_, i) => (i === 12 || i === 5 ? { ...PALACE_BLOCK, height: 19, bay: 14.9, bands: [{ y: 18.4, h: 0.6, out: 0.35 }] } : WINGS)); const w = lin(PALE);
+    for (const i of [14, 10, 8, 16]) { const s = edge(i), ends = i === 14 || i === 8 ? [s.l - 9.5, s.l - 0.2] : [0.2, 9.5]; c.stand(s, ends[0], ends[1], 2.6, 0, PALACE_BLOCK); const [a, b] = ends[0] < 1 ? [9.8, s.l - 0.6] : [0.6, s.l - 9.8]; s.arcade(a, b, 9, 7.6, 10.7, 2.3, 0.5, w); }
+    for (const i of [9, 15]) edge(i).arcade(0.6, long(i) - 0.6, 6, 7.6, 10.7, 1.6, 0.5, w);
+  }
+  if (kind === 'gallery') {
+    const street = 3; c.round(ring, (_, i) => (i === street ? GALLERY : SMOKY)); const s = edge(street), wood = lin(WOOD), dark = lin(0x4a2a1f), iron = lin(0x22262c), k = Math.round(s.l / GALLERY.bay);
+    for (let i = 0; i <= k; i++) { const u = Math.min(s.l - 0.25, Math.max(0.25, (i * s.l) / k)); s.column(u, 3.85, 7.7, 0.2, 0.38, wood); if (i % 2 === 0) s.column(u, 0.1, 3.6, 0.2, 1.4, dark); }
+    for (let i = 0; i < 4; i++) { const q = edge(i); for (const y of [9.75, 10.55]) q.block(0, y, q.l, y + 0.05, -0.1, -0.05, iron); for (let u = 0; u <= q.l; u += 1.05) q.block(u - 0.02, 9.5, u + 0.02, 10.6, -0.1, -0.06, iron); }
+  }
+  if (kind === 'lobby') {
+    c.round(ring, () => LOBBY); const s = edge(8), red = lin(0xa4513c), step = lin(0xb9ab96);
+    for (let i = 0; i < 12; i++) s.block(1.6, 0, 7.4, 3.7 - i * 0.31, 0, 1.6 + i * 0.55, step);
+    for (const u of [1.1, 7.9]) for (let i = 0; i < 12; i++) s.block(u - 0.5, 0, u + 0.5, 4.5 - i * 0.31, 0, 1.6 + i * 0.55, red);
+  }
+  if (kind === 'flats') {
+    const o = P(0), a = P(1), b = P(3), la = long(0), lb = long(3), R = (x: number, z: number) => [o[0] + ((a[0] - o[0]) / la) * x + ((b[0] - o[0]) / lb) * z, o[1] + ((a[1] - o[1]) / la) * x + ((b[1] - o[1]) / lb) * z], box = (x0: number, z0: number, x1: number, z1: number) => [R(x0, z0), R(x1, z0), R(x1, z1), R(x0, z1)].flatMap((p) => p.map((v) => v * 10));
+    c.round(box(20, 13, 47, 25), () => FLATS); c.round(box(24, 28, 47, 40), () => ({ ...FLATS, height: 54, wall: 0x9a8150, openings: [{ w: 4.9, y0: 6, y1: 41, bars: 3 }], bands: [{ y: 53.6, h: 0.4, out: 0.2 }] }));
+    // The tallest one is bare concrete: floor slabs, corner posts and the yellow boards of the first walls.
+    const s = c.side(R(1, 16), R(19, 16)), slab = lin(0xa7a49c), post = lin(0x8d8a83), board = lin(0xb39248), w = 18;
+    for (let i = 1; i <= 21; i++) s.block(0, i * 3.3 - 0.3, w, i * 3.3, -w, 0, slab);
+    for (const u of [0.6, 6, 12, w - 0.6]) for (const d of [-0.6, -6, -12, 0.6 - w]) s.block(u - 0.3, 0, u + 0.3, 69, d - 0.3, d + 0.3, post);
+    s.block(3, 0, w - 3, 55, 3 - w, -3, board); s.block(6, 55, w - 6, 73, 6 - w, -6, slab);
+    const red = lin(0xc8432c), m = c.side(R(20, 8), R(22, 8)); for (const u of [0, 1.7]) for (const d of [0, 1.7]) m.block(u, 0, u + 0.18, 84, -d - 0.18, -d, red);
+    for (let y = 4; y < 84; y += 4) { m.block(0, y, 1.88, y + 0.14, -0.18, 0, red); m.block(0, y, 1.88, y + 0.14, -1.88, -1.7, red); m.block(0, y, 0.18, y + 0.14, -1.7, -0.18, red); m.block(1.7, y, 1.88, y + 0.14, -1.7, -0.18, red); }
+    for (const [y, d] of [[80, -1.5], [80, -0.4], [81.4, -0.95]]) m.block(-14, y, 44, y + 0.16, d, d + 0.16, red); m.block(-14, 78, -10, 80, -1.8, 0, post);
+  }
   if (kind === 'lawOne') c.round(ring, () => LAW_ONE);
   if (kind === 'lawTwo') c.round(ring, (l) => (l < 40 ? LAW_TWO_END : LAW_TWO));
   if (kind === 'bank') c.round(ring, (l, i) => (gate(i, l) ? BANK_GATE : BANK));
@@ -87,7 +184,6 @@ export function carve(kind: Carved, ring: number[]): THREE.Mesh[] {
     s.block(m - 4.1, 4.2, m + 4.1, 4.7, 0, 1.15, w); s.block(m - 4.1, 9.3, m + 4.1, 10.3, 0, 1.1, w); s.bow(m - 4.1, m + 4.1, 10.3, 2.3, -1.5, 1.1, w, r);
     for (const u of [-8.2, -5.2, 5.2, 8.2]) { for (const e of [-1.15, 1.15]) s.column(m + u + e, 4.6, 8.7, 0.2, 0.32, w); s.block(m + u - 1.4, 8.7, m + u + 1.4, 9.05, 0, 0.55, w); s.bow(m + u - 1.2, m + u + 1.2, 9.05, 0.8, 0, 0.4, w, w); s.block(m + u - 0.95, 7.5, m + u + 0.95, 8.15, 0, 0.7, r); }
   }
-  return c.meshes();
 }
 /** A point inside each of them. */
-export const CARVED: Record<Carved, { x: number; z: number; whole: true }> = { lawOne: { x: -174.8, z: 1.9, whole: true }, lawTwo: { x: -125.9, z: -129.8, whole: true }, bank: { x: -62.3, z: 155.1, whole: true }, columns: { x: 126, z: -147.4, whole: true }, ministry: { x: -192.3, z: -54.2, whole: true }, turrets: { x: -184.2, z: -165.1, whole: true }, poytaxt: { x: -326.5, z: -12.5, whole: true } };
+export const CARVED: Record<Carved, { x: number; z: number; whole: true }> = { lawOne: { x: -174.8, z: 1.9, whole: true }, lawTwo: { x: -125.9, z: -129.8, whole: true }, bank: { x: -62.3, z: 155.1, whole: true }, columns: { x: 126, z: -147.4, whole: true }, ministry: { x: -192.3, z: -54.2, whole: true }, turrets: { x: -184.2, z: -165.1, whole: true }, slab: { x: 223.1, z: -170.8, whole: true }, hall: { x: 136.1, z: 227.4, whole: true }, slits: { x: -72, z: 264.2, whole: true }, palace: { x: 33.1, z: 337, whole: true }, gallery: { x: -134.6, z: -203.1, whole: true }, corner: { x: -107.2, z: -192.4, whole: true }, ribbed: { x: -323.6, z: 91.5, whole: true }, pavilion: { x: -302.4, z: 52.6, whole: true }, lobby: { x: 287.8, z: -59.4, whole: true }, flats: { x: -240, z: 160, whole: true }, poytaxt: { x: -326.5, z: -12.5, whole: true } };

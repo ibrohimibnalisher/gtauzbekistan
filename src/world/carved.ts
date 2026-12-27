@@ -25,6 +25,11 @@ export class Carving {
     capRing(this.plain, [ring], top - 0.7, lin(0x8d8a80));
   }
   side(a: number[], b: number[]) { return new Side(this, a, b, Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  /** A block with fronts of its own that stands `out` of a wall and reaches `back` behind it. */
+  stand(s: Side, u0: number, u1: number, out: number, back: number, f: Front) {
+    const P = (u: number, d: number) => { const [x, , z] = s.at(u, 0, d); return [x, z]; }, blind = { ...f, openings: [], bay: 99 };
+    this.side(P(u0, out), P(u1, out)).build(f); this.side(P(u1, out), P(u1, -back)).build(blind); this.side(P(u0, -back), P(u0, out)).build(blind); s.block(u0, f.height - 0.8, u1, f.height - 0.7, -back, out - 0.05, lin(0x8d8a80));
+  }
   /** One window in three is lit in the evening. */
   glass() { return (this.windows++ * 7919) % 10 < 3 ? this.bright : this.pane; }
   meshes(): THREE.Mesh[] {
@@ -96,6 +101,17 @@ export class Side {
     const s = this.c.plain, n = 12, P = (i: number, y: number, k: number) => { const t = (i / n) * Math.PI * 2, p = this.at(u + Math.cos(t) * r * k, y, d + Math.sin(t) * r * k); return p; };
     for (let i = 0; i < n; i++) { const t = ((i + 0.5) / n) * Math.PI * 2, c = Math.cos(t), q = Math.sin(t); s.quad(P(i + 1, y0, 1), P(i + 1, y1, 0.86), P(i, y1, 0.86), P(i, y0, 1), [this.ex * c + this.nx * q, 0, this.ez * c + this.nz * q], col); }
     for (const [y, h, k] of [[y0, 0.22, 1.25], [y1 - 0.5, 0.18, 1.1], [y1 - 0.3, 0.3, 1.45]]) this.block(u - r * k, y, u + r * k, y + h, d - r * k, d + r * k, col);
+  }
+  /** A row of `n` arches on columns before the wall, with a flat roof over it. */
+  arcade(u0: number, u1: number, n: number, spring: number, top: number, out: number, thick: number, col: number[]) {
+    const s = this.c.plain, w = (u1 - u0) / n, r = w / 2 - thick, d0 = out - 0.5;
+    for (let k = 0; k < n; k++) {
+      const a = u0 + k * w, m = a + w / 2, arc = Array.from({ length: 11 }, (_, i) => { const t = Math.PI - (i * Math.PI) / 10; return [m + Math.cos(t) * r, spring + Math.sin(t) * r]; });
+      this.face(a, spring, m - r, top, out, col); this.face(m + r, spring, a + w, top, out, col);
+      for (let i = 0; i < 10; i++) { const [ua, ya] = arc[i], [ub, yb] = arc[i + 1], q = ((ua + ub) / 2 - m) / r; s.quad(this.at(ua, ya, out), this.at(ua, top, out), this.at(ub, top, out), this.at(ub, yb, out), this.out, col); s.quad(this.at(ua, ya, out), this.at(ub, yb, out), this.at(ub, yb, d0), this.at(ua, ya, d0), [-this.ex * q, -0.6, -this.ez * q], col.map((v) => v * 0.85)); }
+    }
+    for (let k = 0; k <= n; k++) this.column(u0 + k * w, 0.3, spring, Math.min(0.42, thick * 0.9), out - 0.3, col);
+    this.block(u0 - 0.2, top, u1 + 0.2, top + 0.45, 0, out + 0.2, col);
   }
   /** A slice of a disc over the wall, as wide as from `u0` to `u1`: a round pediment. */
   bow(u0: number, u1: number, y: number, rise: number, d0: number, d1: number, col: number[], edge: number[]) {
