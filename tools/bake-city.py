@@ -346,7 +346,8 @@ heading = np.array([math.atan2(e['g'].coords[-1][1]-e['g'].coords[0][1], e['g'].
 X_T = STRtree([Point(c[0]/10, c[1]/10) for c in crossings]); medians = []
 # Streets whose lamps stand on the divider and light both sides: seen in panoramas. Kind 3 is green with a golden cone, 4 white with a blue foot.
 MIDDLE = {'Mustaqillik shoh koʻchasi': lambda p: None if math.hypot(*p) > 1250 else 3 if p[0] < 520 else 4,
-          'Amir Temur shoh koʻchasi': lambda p: None if not -1250 < p[1] < -150 else 3 if p[1] > -640 else 4}
+          'Amir Temur shoh koʻchasi': lambda p: None if not -1250 < p[1] < -150 else 3 if p[1] > -640 else 4,
+          'Sebzor koʻchasi': lambda p: 3}
 middle, in_middle = [], lambda e: e['nm'] >= 0 and names[e['nm']][0] in MIDDLE and bool(MIDDLE[names[e['nm']][0]](e['g'].interpolate(.5, normalized=True).coords[0]))
 for j, e in enumerate(edges):
     if e['c'] not in ('trunk', 'primary', 'secondary') or not e['ow'] or e['lk'] or e['g'].length < 12: continue
