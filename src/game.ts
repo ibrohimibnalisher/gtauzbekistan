@@ -96,6 +96,8 @@ export class Game implements Host {
     this.sim.command({ do: 'traffic', count: TRAFFIC[this.settings.traffic] }); this.quality(); this.sky.setTime(this.settings.time); this.applyWeather(); this.audio.muted = !this.settings.sound; this.resize(); this.camYaw = this.sim.car.yaw;
     this.bind(); this.frame(0); await step(1);
   }
+  /** Draws the drive once behind the loading screen, so that the graphics chip prepares its materials there and not in the first seconds on the road. */
+  warm() { this.mode = 'drive'; this.camera.clearViewOffset(); this.frame(0); this.mode = 'menu'; this.frame(0); }
   run() { this.running = true; this.last = performance.now(); const tick = (now: number) => { if (!this.running) return; requestAnimationFrame(tick); const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.frame(dt); this.adapt(dt); }; requestAnimationFrame(tick); }
   stop() { this.running = false; }
 
