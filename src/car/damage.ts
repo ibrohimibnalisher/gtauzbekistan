@@ -24,7 +24,7 @@ interface Bumper { hinge: THREE.Group; inside: THREE.Group; edge: 1 | -1 }
 
 /** Crumples the sheet metal of a car, scratches its paint, breaks its lamps and windows and tears off its bumpers. */
 export class DamageLook {
-  private rest = new Map<THREE.Mesh, { at: Float32Array; normal: Float32Array; wear: THREE.BufferAttribute }>(); private own: THREE.BufferGeometry[] = []; private shown = ''; private bad: Marks = NONE; private ready = false;
+  private rest = new Map<THREE.Mesh, { at: Float32Array; normal: Float32Array; wear: THREE.BufferAttribute }>(); private own: THREE.BufferGeometry[] = []; private shown = ''; private bad: Marks = NONE; private prepared = false;
   private lamps: Record<End, { mesh: THREE.Mesh; whole: THREE.Material }[]> = { front: [], rear: [] }; private plates: { mesh: THREE.Object3D; at: THREE.Vector3; rest: THREE.Vector3 }[] = []; private bumpers: Partial<Record<End, Bumper>> = {};
   private broken = new THREE.MeshStandardMaterial({ color: 0x0b0c0d, roughness: 0.95 }); private steel = new THREE.MeshStandardMaterial({ color: 0x3b3f43, roughness: 0.55, metalness: 0.7 }); private dark = new THREE.MeshStandardMaterial({ color: 0x08090a, roughness: 1 });
   private seen: Bad = { value: new THREE.Vector4() };
@@ -37,7 +37,7 @@ export class DamageLook {
   constructor(private spec: CarSpec, private body: THREE.Group, shell: THREE.MeshStandardMaterial[], glass: THREE.MeshPhysicalMaterial) { for (const m of shell) bruised(m); crackedGlass(glass, this.seen, spec); }
   /** The work a first dent needs: smaller triangles where the car can crumple, halves of lamps, bumpers of their own. */
   prepare() {
-    if (this.ready) return; this.ready = true; const { nose, tail } = this.ends(), half = this.spec.wheelbase / 2, edge = this.edge * Math.max(1, this.spec.length / 4.6), zone = (x: number, y: number) => x > half - 0.45 || x < -half + 0.35 || y < 1.15;
+    if (this.prepared) return; this.prepared = true; const { nose, tail } = this.ends(), half = this.spec.wheelbase / 2, edge = this.edge * Math.max(1, this.spec.length / 4.6), zone = (x: number, y: number) => x > half - 0.45 || x < -half + 0.35 || y < 1.15;
     for (const o of [...this.body.children]) if (o instanceof THREE.Mesh && o.name && !o.name.startsWith('plate')) {
       const g = finer(o.geometry, o.name === 'glass' ? 9 : edge, zone); o.geometry = g; this.own.push(g); const at = g.attributes.position.array.slice() as Float32Array, wear = new THREE.BufferAttribute(new Float32Array(at.length / 3), 1);
       g.setAttribute('wear', wear); g.setAttribute('rest', new THREE.BufferAttribute(at, 3)); this.rest.set(o, { at, normal: g.attributes.normal.array.slice() as Float32Array, wear });
@@ -64,9 +64,13 @@ export class DamageLook {
     box(-0.2, high * 0.66, 0, 0.1, high * 0.56, width * 0.66, this.dark); box(-0.06, high * 0.7, 0, 0.06, 0.09, width * 0.62, this.steel); box(-0.12, high * 0.44, 0, 0.05, 0.04, width * 0.56, this.steel); for (const z of [-0.24, 0.24]) box(-0.13, high * 0.7, z * width, 0.16, 0.08, 0.07, this.steel);
     if (s < 0) inside.rotation.y = Math.PI; inside.visible = false; this.body.add(inside); this.bumpers[end] = { hinge, inside, edge };
   }
+  /** Whether the work of a first dent is done already. */
+  get ready() { return this.prepared; }
+  /** Forgets what is shown, so that the next marks count as old ones and no part falls off because of them. */
+  forget() { this.shown = ''; }
   show(marks: Marks = NONE) {
     const key = SIDES.map((s) => marks[s].toFixed(2)).join(); if (key === this.shown) return; const first = !this.shown; this.shown = key; const hurt = SIDES.some((s) => marks[s] >= 0.005);
-    if (hurt) this.prepare(); if (!this.ready) return;
+    if (hurt) this.prepare(); if (!this.prepared) return;
     this.bad = { front: look(marks.front), rear: look(marks.rear), left: look(marks.left), right: look(marks.right) }; this.seen.value.set(marks.front, marks.rear, marks.left, marks.right);
     for (const [mesh, rest] of this.rest) this.bend(mesh, rest);
     // A plate is pushed in with the metal it is screwed to,.
