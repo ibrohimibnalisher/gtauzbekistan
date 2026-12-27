@@ -59,9 +59,26 @@ const TWO: Front = {
   height: 9.2, bay: 4.4, smooth: true, wall: 0xddcba2, trim: 0xe6d8b6, frame: 0x3a322c, base: { h: 0.6, col: 0x6a5a4c },
   openings: [{ w: 2.6, y0: 0.7, y1: 3.8, bars: 2 }, { w: 1.4, y0: 5.7, y1: 7.6, trim: 0.12 }], bands: [{ y: 4.7, h: 0.3, out: 0.18 }, { y: 8.8, h: 0.4, out: 0.8, col: 0x6b4436 }],
 };
-const ROOF = { bank: { col: 0xc2303c, rise: 0.8, from: 20.8, solar: true }, salmon: { col: 0xc2604c, rise: 3.6, solar: true }, crimson: { col: 0xa8374a, rise: 4.2, solar: true }, orange: { col: 0xd89a55, rise: 4.6 }, pale: { col: 0xc3cbca, rise: 1.6, solar: true }, red: { col: 0xb04a54, rise: 4.4 }, brown: { col: 0x5d4a45, rise: 3.2 }, tin: { col: 0x9fb0b4, rise: 2.4 }, brick: { col: 0xa8444c, rise: 3 } } satisfies Record<string, Metal>;
+/** Mustaqillik 29: three tall storeys of pale lemon with white round the windows, under a red roof. */
+const LEMON: Front = {
+  height: 13.4, bay: 3.6, smooth: true, wall: 0xdfe0b4, trim: 0xf3f3e6, frame: 0xe9eae4, base: { h: 1, col: 0x8a8578 },
+  openings: [0, 1, 2].map((i) => ({ w: 1.5, y0: 1.7 + i * 4, y1: 4 + i * 4, trim: 0.2, bars: 1 })), bands: [{ y: 4.9, h: 0.3, out: 0.2 }, { y: 12.8, h: 0.6, out: 0.6 }],
+};
+/** Istiqlol 9: the white bank behind the car park, windows in fours and a row of portholes above them. */
+const BANK: Front = {
+  height: 12, bay: 7, smooth: true, wall: 0xe9e3d6, trim: 0xf4f0e6, frame: 0x3a4a78, base: { h: 1, col: 0x9a948a },
+  openings: [{ w: 4.6, y0: 1.4, y1: 4.8, bars: 3 }, ...[-1.8, -0.6, 0.6, 1.8].map((u) => ({ u, w: 0.8, y0: 6.6, y1: 8.4, bars: 0 })), ...[-2.4, -0.8, 0.8, 2.4].map((u) => ({ u, w: 0.55, y0: 9.6, y1: 10.15, bars: 0 }))], bands: [{ y: 5.4, h: 0.4, out: 0.5 }, { y: 11.5, h: 0.5, out: 0.4 }],
+};
+/** Shahrisabz 5: the long nine-storey house, all white balconies and strips of window, over a row of shops. */
+const NINE: Front = {
+  height: 30.2, bay: 6.2, smooth: true, wall: 0xdcd9cf, trim: 0xece9e0, frame: 0xd4d6d2, base: { h: 0.4, col: 0x3a3836 },
+  openings: [{ w: 6, y0: 0.4, y1: 3.8, bars: 3 }, ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ w: 6.1, y0: 6.3 + i * 2.95, y1: 7.85 + i * 2.95, bars: 4 }))], bands: [{ y: 4, h: 1, out: 1.6, col: 0x6d7274 }, ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ y: 5.2 + i * 2.95, h: 1.05, out: 0.3 })), { y: 29.4, h: 0.8, out: 0.35 }],
+};
+/** The small two-storey house of dark panels and sea-green glass at the bend. */
+const TEAL: Front = { height: 7.4, bay: 2.4, smooth: true, wall: 0x3b4650, trim: 0x55626c, frame: 0x23292e, base: { h: 0.3, col: 0x2c3136 }, openings: [{ w: 1.9, y0: 0.4, y1: 3, bars: 1 }, { w: 1.9, y0: 4, y1: 6.5, bars: 1 }], bands: [{ y: 3.3, h: 0.4, out: 0.2 }, { y: 6.9, h: 0.5, out: 0.4 }] };
+const ROOF = { bank: { col: 0xc2303c, rise: 0.8, from: 20.8, solar: true }, salmon: { col: 0xc2604c, rise: 3.6, solar: true }, crimson: { col: 0xa8374a, rise: 4.2, solar: true }, orange: { col: 0xd89a55, rise: 4.6 }, pale: { col: 0xc3cbca, rise: 1.6, solar: true }, red: { col: 0xb04a54, rise: 4.4 }, brown: { col: 0x5d4a45, rise: 3.2 }, tin: { col: 0x9fb0b4, rise: 2.4 }, brick: { col: 0xa8444c, rise: 3 }, slate: { col: 0x77828a, rise: 2.6 } } satisfies Record<string, Metal>;
 
-export type OnAvenue = 'bands' | 'old' | 'office' | 'orange' | 'awned' | 'ochre' | 'flats' | 'shops' | 'yellow' | 'stepped' | 'loggias' | 'two' | 'north' | 'yard';
+export type OnAvenue = 'bands' | 'old' | 'office' | 'orange' | 'awned' | 'ochre' | 'flats' | 'shops' | 'yellow' | 'stepped' | 'loggias' | 'two' | 'north' | 'yard' | 'lemon' | 'bankLeft' | 'bankMid' | 'bankRight' | 'nine' | 'teal' | 'cars';
 export function carveAvenue(kind: OnAvenue, ring: number[], c: Carving) {
   const n = ring.length / 2, P = (i: number) => { const k = ((i % n) + n) % n; return [ring[2 * k] / 10, ring[2 * k + 1] / 10]; }, long = (i: number) => { const a = P(i), b = P(i + 1); return Math.hypot(b[0] - a[0], b[1] - a[1]); }, edge = (i: number) => c.side(P(i), P(i + 1));
   const white = lin(0xeeece4), stone = lin(STONE), dark = lin(0x22282c), grey = lin(0x8a847a);
@@ -99,7 +116,20 @@ export function carveAvenue(kind: OnAvenue, ring: number[], c: Carving) {
   }
   if (kind === 'two') { c.round(ring, () => TWO, ROOF.tin); const s = edge(3); s.face(s.l - 7.2, 0, s.l - 2.4, 4.1, 0.04, lin(0x2a2622)); s.block(s.l - 7.8, 0, s.l - 7.2, 4.6, 0, 0.2, stone); s.block(s.l - 2.4, 0, s.l - 1.8, 4.6, 0, 0.2, stone); }
   if (kind === 'north' || kind === 'yard') c.round(ring, () => ({ ...OLD, openings: [OLD.openings[0], ...OLD.openings.slice(2)] }), ROOF.brick);
+  if (kind === 'lemon') c.round(ring, () => LEMON, ROOF.brick);
+  if (kind === 'bankLeft' || kind === 'bankRight') c.round(ring, () => BANK);
+  if (kind === 'bankMid') {
+    c.round(ring, () => ({ ...BANK, height: 15, openings: BANK.openings.map((o) => (o.y0 > 9 ? { ...o, y0: 11.4, y1: 12 } : o)), bands: [BANK.bands![0], { y: 14.5, h: 0.5, out: 0.4 }] }));
+    // The middle of the side over the car park: a tall grille under a round arch, and the green name board on the roof.
+    let k = 0, z = -1e9; for (let i = 0; i < n; i++) { const a = P(i), b = P(i + 1), m = (a[1] + b[1] - a[0] - b[0]) / 2; if (long(i) > 25 && m > z) { z = m; k = i; } }
+    const s = edge(k), u = s.l / 2, cream = lin(0xe9e3d6), iron = lin(0x3a3634); s.block(u - 4.6, 0, u + 4.6, 15.4, 0, 0.9, cream); s.face(u - 1.9, 7.6, u + 1.9, 12, 0.93, dark, c.pane); s.bow(u - 1.9, u + 1.9, 12, 1.2, 0.85, 0.95, dark, dark); s.bow(u - 2.5, u + 2.5, 12.9, 1.1, 0.85, 1.15, white, white);
+    for (let x = -1.9; x <= 1.95; x += 0.76) s.block(u + x - 0.05, 7.6, u + x + 0.05, 12, 0.94, 1.02, white); for (const y of [8.6, 9.7, 10.8]) s.block(u - 1.9, y, u + 1.9, y + 0.09, 0.94, 1.02, white);
+    s.face(u - 3, 1, u + 3, 5.6, 0.93, dark, c.pane); for (const x of [-3.6, -1.2, 1.2, 3.6]) s.block(u + x - 0.35, 0, u + x + 0.35, 5.8, 1.9, 2.6, cream); s.block(u - 4.6, 5.8, u + 4.6, 6.7, 0, 2.8, cream); s.block(u - 5, 0, u + 5, 0.4, 0, 3.6, grey); s.block(u - 0.06, 15, u + 0.06, 19, -1.2, -1.1, iron); s.block(u - 4.4, 15.4, u + 4.4, 17.1, 0.1, 0.4, lin(0x2f9a3e));
+  }
+  if (kind === 'nine') c.round(ring, (l) => (l < 3 ? { ...NINE, openings: [] } : l < 14 ? { ...NINE, bay: 99, openings: [], bands: [NINE.bands![0], NINE.bands!.at(-1)!] } : NINE));
+  if (kind === 'cars') c.round(ring, () => ({ ...SHOPS, height: 5.4, wall: 0xc9cbc8, bands: [{ y: 3.6, h: 1, out: 1.2, col: 0x6d7274 }, { y: 4.6, h: 0.8, out: 0.3 }] }));
+  if (kind === 'teal') c.round(ring, () => TEAL, ROOF.slate);
   if (kind === 'yellow') c.round(ring, () => YELLOW, ROOF.red);
 }
 /** A point inside each of them. */
-export const AVENUE: Record<OnAvenue, { x: number; z: number; whole: true }> = Object.fromEntries(([['bands', 440.3, -299.7], ['old', 477.4, -320.6], ['office', 392, -440], ['orange', 395, -386], ['awned', 471.2, -363.6], ['ochre', 627.4, -414.8], ['flats', 655.3, -345.2], ['shops', 806.5, -423], ['yellow', 836.9, -532.4], ['stepped', 939.3, -658.7], ['loggias', 973.7, -526.6], ['two', 909.5, -488], ['north', 1051.5, -519.4], ['yard', 1011.5, -519.9]] as const).map(([k, x, z]) => [k, { x, z, whole: true }])) as Record<OnAvenue, { x: number; z: number; whole: true }>;
+export const AVENUE: Record<OnAvenue, { x: number; z: number; whole: true }> = Object.fromEntries(([['bands', 440.3, -299.7], ['old', 477.4, -320.6], ['office', 392, -440], ['orange', 395, -386], ['awned', 471.2, -363.6], ['ochre', 627.4, -414.8], ['flats', 655.3, -345.2], ['shops', 806.5, -423], ['yellow', 836.9, -532.4], ['stepped', 939.3, -658.7], ['loggias', 973.7, -526.6], ['two', 909.5, -488], ['north', 1051.5, -519.4], ['yard', 1011.5, -519.9], ['lemon', 739, -480], ['bankLeft', 349, -378], ['bankMid', 362, -356], ['bankRight', 383, -349], ['nine', 506, -469], ['teal', 588, -390], ['cars', 534.9, -410.9]] as const).map(([k, x, z]) => [k, { x, z, whole: true }])) as Record<OnAvenue, { x: number; z: number; whole: true }>;
