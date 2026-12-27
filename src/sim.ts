@@ -37,8 +37,8 @@ export type SimEvent = { type: 'crash'; speed: number } | { type: 'arrived' | 'r
 export interface SimOptions { career?: Career; places?: Place[]; at?: { x: number; z: number }; /** The kinds of car in the traffic, see castTraffic. */ cast?: number[] }
 export interface Lamps { on: boolean; high: boolean; left: boolean; right: boolean; hazard: boolean }
 
-const GRIP: Record<Surf, number> = { [Surf.Yard]: 0.8, [Surf.Road]: 1, [Surf.Walk]: 0.95, [Surf.Park]: 0.62, [Surf.Water]: 0.45, [Surf.Pitch]: 0.8 };
-const HEIGHT: Record<Surf, number> = { [Surf.Yard]: 0.1, [Surf.Road]: 0, [Surf.Walk]: 0.14, [Surf.Park]: 0.11, [Surf.Water]: -0.02, [Surf.Pitch]: 0.12 };
+const GRIP: Record<Surf, number> = { [Surf.Yard]: 0.8, [Surf.Road]: 1, [Surf.Walk]: 0.95, [Surf.Park]: 0.62, [Surf.Water]: 0.45, [Surf.Pitch]: 0.8, [Surf.Lot]: 1 };
+const HEIGHT: Record<Surf, number> = { [Surf.Yard]: 0.1, [Surf.Road]: 0, [Surf.Walk]: 0.14, [Surf.Park]: 0.11, [Surf.Water]: -0.02, [Surf.Pitch]: 0.12, [Surf.Lot]: 0 };
 /** The car cannot get closer than this to the edge of the map, in metres. */
 const EDGE = 15;
 /** Ways are worked out to this many places of a kind, the nearest as the crow flies. */
@@ -66,7 +66,7 @@ export class Sim {
     this.record = career ?? new Career(placeCheckpoints(map)); this.places = places; buildPlaces(map, places); if (map.city) buildAlley(map);
     this.car = new CarBody(carById(this.record.state.current)); this.traffic = new Traffic(map, rnd, cast); this.patrol = new Patrol(map, this.traffic, this.record); this.place(0, 120);
     this.modes = new Modes({ map, career: this.record, rnd, way: (from, to) => findRoute(map, from.x, from.z, from.yaw, to.x, to.z), lead: (to) => this.lead(to), route: () => this.route && { to: { x: this.route.tx, z: this.route.tz }, left: this.route.len - this.at },
-      car: () => this.car, home: () => ({ x: this.car.x, z: this.car.z, yaw: this.car.yaw }), put: (p) => { this.sitDown(); this.car.place(p.x, p.z, p.yaw); this.cruise = null; }, sit: (car) => { this.loan = car; this.changeCar(); }, walker: () => this.walker, alight: (p) => { const w = new Walker(map); w.breath = this.breath; w.x = p.x; w.z = p.z; w.yaw = p.yaw; this.walker = w; }, close: (closed) => { this.traffic.closed = closed; }, stand: (ground) => { this.field = ground; } });
+      car: () => this.car, home: () => ({ x: this.car.x, z: this.car.z, yaw: this.car.yaw }), put: (p) => { this.sitDown(); this.car.place(p.x, p.z, p.yaw); this.cruise = null; }, sit: (car) => { this.loan = car; this.changeCar(); }, walker: () => this.walker, alight: (p) => { const w = new Walker(map); w.breath = this.breath; w.x = p.x; w.z = p.z; w.yaw = p.yaw; this.walker = w; }, tail: (p, pace) => this.traffic.tail(p, pace), close: (closed) => { this.traffic.closed = closed; }, stand: (ground) => { this.field = ground; } });
     // Closing the game during a stop ended it, but not the fines.
     this.events.push(...this.record.settleStop());
     if (at && map.holds(at.x, at.z, EDGE)) this.place(at.x, at.z);

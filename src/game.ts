@@ -305,6 +305,8 @@ export class Game implements Host {
       else if (e.type === 'yardDone' || e.type === 'theoryDone') { if (e.type === 'yardDone' ? e.outcome.passed : e.passed) this.audio.fanfare(); else this.audio.chime([[330, 0], [262, 0.16]]); }
       else if (e.type === 'theoryAnswered') this.audio.chime(e.right ? [[660, 0], [880, 0.1]] : [[262, 0]]);
       else if (e.type === 'storyMood') { const s = this.story.task; this.ui.notices.push(harmNotice(e.cause, e.lost, s?.do === 'drive' && s.care ? s.care[li()] : t('mood'))); this.audio.chime([[330, 0], [262, 0.12]]); }
+      else if (e.type === 'storyTailed') { this.ui.notices.push({ title: t('tailed'), text: t('tailedMore'), tone: 'bad', seconds: 7 }); this.audio.chime([[330, 0], [262, 0.12]]); }
+      else if (e.type === 'storyShaken') { this.ui.notices.push({ title: t('shaken'), text: t('shakenMore'), tone: 'good', seconds: 5 }); this.audio.chime([[660, 0], [880, 0.1]]); }
       else if (e.type === 'storyFailed') this.audio.chime([[330, 0], [262, 0.16], [196, 0.32]]);
       else if (e.type === 'storyDone') this.audio.fanfare();
       else if (e.type === 'arrived') { const { goal } = this.mission; this.audio.chime(); this.ui.toast(t(goal && Math.hypot(goal.x - c.x, goal.z - c.z) < 40 ? 'stopAtMark' : 'arrived')); }

@@ -22,6 +22,11 @@ describe('map', () => {
       expect(r.arcs.every((a) => !(a.edge.oneway && a.dir))).toBe(true); }
     expect(n).toBeGreaterThanOrEqual(P.length - 1);
   });
+  it('leads round the block to a goal just passed on a one-way street', () => {
+    const arcs = map.arcs.filter((a) => a.edge.oneway && a.edge.cls <= 3 && a.edge.len > 80 && !a.edge.link && Math.hypot(along(a, 40).x, along(a, 40).z) < 900 && a.out.length > 0); expect(arcs.length).toBeGreaterThan(10); let round = 0;
+    for (const a of arcs) { const here = along(a, 60), goal = along(a, 20), r = findRoute(map, here.x, here.z, here.h, goal.x, goal.z); if (!r) continue; round++; expect(r.len).toBeGreaterThan(80); const n = r.pts.length; expect(Math.hypot(r.pts[0] - here.x, r.pts[1] - here.z)).toBeLessThan(12); expect(Math.hypot(r.pts[n - 2] - goal.x, r.pts[n - 1] - goal.z)).toBeLessThan(12); }
+    expect(round / arcs.length).toBeGreaterThan(0.9);
+  });
   it('announces a coming turn', () => {
     const r = findRoute(map, 0, 128, 0, 417, -859)!; const p = progress(r, r.pts[0], r.pts[1]);
     expect(p.d).toBeLessThan(1); expect(p.turn).not.toBeNull();

@@ -11,6 +11,8 @@ import { wrap } from './world/route';
 export interface TrafficCar { kind: number; x: number; z: number; yaw: number; v: number; vx: number; vz: number; spin: number; stun: number; arcs: Arc[]; lanes: number[]; s: number; color: number; wait: number; brake: boolean; turn: number; cruise: number; roll: number; len: number; wid: number; mass: number; steer: number;
   /** A patrol car, and whether it is stopping the player with its lights on. */
   patrol: boolean; chase: boolean;
+  /** Somebody else who follows the player, no faster than this in m/s. */
+  pace?: number;
   /** Metres to the right of its lane, to give way or to drive round something. */
   shift: number }
 /** A hit on the player's car: the closing speed, the speed at which a wall would hit as hard, and where it landed. */
@@ -58,11 +60,17 @@ export class Traffic {
   /** A patrol is only ever the next car to join, so chance alone decides where it drives. */
   private get needsPatrol() { return this.cars.filter((c) => c.patrol).length < Math.max(1, Math.round(this.target / PATROL.carsPerPatrol)); }
   reset() { this.cars.length = 0; this.pass = false; }
+  /** A dark car joins on the street at `at`, the way that points, and follows the player no faster than `pace` until its `pace` and `chase` are taken away. */
+  tail(at: { x: number; z: number; yaw: number }, pace: number): TrafficCar | null {
+    const n = this.map.nearest(at.x, at.z, 30, (e) => e.cls !== SERVICE); if (!n) return null; const turned = (a: Arc) => Math.abs(wrap(along(a, a.dir ? a.edge.len - n.s : n.s).h - at.yaw)), arc = [...this.map.arcsOf[n.edge.id]].sort((a, b) => turned(a) - turned(b))[0], sp = CARS[PATROL_CAR];
+    const c: TrafficCar = { kind: PATROL_CAR, x: 0, z: 0, yaw: 0, v: 0, vx: 0, vz: 0, spin: 0, stun: 0, arcs: [], lanes: [], s: 0, color: 0x1b1e21, wait: 0, brake: false, turn: 0, cruise: 1, roll: 0, len: sp.length, wid: sp.width, mass: sp.mass, steer: 0, patrol: false, chase: true, pace, shift: 0 };
+    this.seat(c, arc, arc.dir ? n.edge.len - n.s : n.s); c.v = pace; for (let i = this.cars.length - 1; i >= 0; i--) if (Math.hypot(this.cars[i].x - c.x, this.cars[i].z - c.z) < 12) this.cars.splice(i, 1); this.cars.push(c); return c;
+  }
   /** Puts a car at rest in the right-hand lane, `s` metres along an arc. */
   seat(c: TrafficCar, arc: Arc, s: number) { const p = along(arc, s, laneOffset(arc, 0)); Object.assign(c, { x: p.x, z: p.z, yaw: p.h, v: 0, vx: 0, vz: 0, spin: 0, stun: 0, steer: 0, shift: 0, wait: 0, arcs: [arc], lanes: [0], s: Math.max(0, s) }); }
 
   update(dt: number, time: number, me: CarBody) {
-    const fx = Math.cos(me.yaw), fz = Math.sin(me.yaw), eye = this.walker ?? me; const open = this.enabled && !this.closed; if (!open) this.cars.length = 0;
+    const fx = Math.cos(me.yaw), fz = Math.sin(me.yaw), eye = this.walker ?? me; const open = this.enabled && !this.closed; if (!open && this.cars.length) this.cars.splice(0, Infinity, ...this.cars.filter((c) => c.pace));
     for (let i = this.cars.length - 1; i >= 0; i--) if (!this.cars[i].chase && Math.hypot(this.cars[i].x - eye.x, this.cars[i].z - eye.z) > 380) this.cars.splice(i, 1);
     if (open) { const first = this.cars.length === 0; for (let n = 0; n < (first ? this.target : 1) && this.cars.length < this.target; n++) this.spawn(eye.x, eye.z, fx, fz, first); }
     for (const c of this.cars) this.drive(c, dt, time, me);
@@ -102,7 +110,7 @@ export class Traffic {
     let left = -c.s; for (const a of c.arcs) left += a.edge.len;
     while (left < 70) { const n = this.choose(c.arcs[c.arcs.length - 1]); if (!n) break; const pl = c.lanes[c.lanes.length - 1], pa = c.arcs[c.arcs.length - 1], t = wrap(along(n, 1).h - along(pa, pa.edge.len).h); c.arcs.push(n); c.lanes.push(BIG[c.kind] || t > 0.6 ? 0 : t < -0.6 ? n.lanes - 1 : Math.min(n.lanes - 1, Math.round((pl / Math.max(1, pa.lanes - 1)) * (n.lanes - 1)) || Math.min(pl, n.lanes - 1))); left += n.edge.len; }
     // Desired speed: limit, bends, red lights, whatever stands in the way.
-    let want = (Math.min(c.arcs[0].edge.speed, BIG[c.kind] ? 45 : 62) / 3.6) * c.cruise, gap = 1e3, other = 0; const reach = 10 + c.v * 2.4, [mvx, mvz] = me.worldVelocity(); if (c.chase) want = this.turning ? 2 : Math.min(30, Math.hypot(mvx, mvz) + Math.max(5, Math.hypot(me.x - c.x, me.z - c.z) * 0.35)); this.steerAside(c, dt, Math.max(24, reach), me); const h0 = this.ahead(c, 1).h; c.turn = 0;
+    let want = (Math.min(c.arcs[0].edge.speed, BIG[c.kind] ? 45 : 62) / 3.6) * c.cruise, gap = 1e3, other = 0; const reach = 10 + c.v * 2.4, [mvx, mvz] = me.worldVelocity(); if (c.chase) want = this.turning ? 2 : Math.min(c.pace ?? 30, Math.hypot(mvx, mvz) + Math.max(5, Math.hypot(me.x - c.x, me.z - c.z) * 0.35)); this.steerAside(c, dt, Math.max(24, reach), me); const h0 = this.ahead(c, 1).h; c.turn = 0;
     for (let d = 6; d < Math.max(20, reach); d += 5) { const t = wrap(this.ahead(c, d).h - h0); if (Math.abs(t) > 0.3) { want = Math.min(want, Math.max(3.2, 13 - Math.abs(t) * 8) * (c.chase ? 1.4 : 1) + d * (c.chase ? 0.3 : 0.16)); if (Math.abs(t) > 0.5 && d < 34) c.turn = Math.sign(t); } }
     { let q = -c.s; for (const a of c.arcs) { if (a.signal && !c.chase) { const d = q + a.signal.s - c.len / 2 - 1.6; if (d > -1.5 && d < reach + 12) { const col = signalColor(a.signal.group, a.signal.phase, time); if (col === 'red' || (col === 'amber' && d > c.v * 1.3)) gap = Math.min(gap, Math.max(0.01, d)); } } q += a.edge.len; if (q > reach) break; } if (left < 8) gap = Math.min(gap, left); }
     const front = c.len / 2, patience = c.wait > 7;

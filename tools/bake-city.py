@@ -154,7 +154,7 @@ def clear_of_roads(x, z, gap):
     ok[q[shapely.distance(P[q], G[j]) < WID[j]/2 + gap]] = False; return ok
 
 # ---------------------------------------------------------------- signals, crossings
-infra = load('infrastructure', ['class', 'names'])
+infra = load('infrastructure', ['class', 'names', 'source_tags'])
 def near_edges(p, r, main=True):
     return [(edges[j]['g'].distance(p), j) for j in E_T.query(p, 'dwithin', r) if not main or edges[j]['c'] in MAIN]
 raw = [r['g'] for r in infra if r['class'] == 'traffic_signals' and r['g'].geom_type == 'Point' and AREA.contains(r['g'])]
@@ -296,6 +296,7 @@ L_park = Layer([r['g'] for r in lu if areal(r) and r['class'] in GREEN] + [r['g'
 L_pitch = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pitch', 'track', 'playground', 'stadium')])
 # Lawn between the pavement of a main street and the houses behind it.
 wide_ = np.array([e['c'] in ('trunk', 'primary', 'secondary') and not e['lk'] for e in edges])
+L_cars = Layer([r['g'].buffer(0) for r in infra if r['class'] == 'parking' and areal(r) and dict(r['source_tags'] or []).get('parking', 'surface') in ('surface', 'street_side', 'lane') and r['g'].area > 60])
 L_lawn = Layer(buffers(every[wide_], 11))
 L_wood = Layer([r['g'] for r in land if areal(r) and r['subtype'] == 'forest'])
 L_garden = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('park', 'orchard')])
@@ -322,6 +323,8 @@ def runs(e, points, good, least):
     return out + [cur] if len(cur) >= least else out
 heading = np.array([math.atan2(e['g'].coords[-1][1]-e['g'].coords[0][1], e['g'].coords[-1][0]-e['g'].coords[0][0]) for e in edges])
 X_T = STRtree([Point(c[0]/10, c[1]/10) for c in crossings]); medians = []
+# Streets whose lamps stand on the divider and light both sides: seen in panoramas. Kind 3 is green with a golden cone, 4 white with a blue foot.
+MIDDLE = {'Mustaqillik shoh koʻchasi': lambda p: None if math.hypot(*p) > 1250 else 3 if p[0] < 520 else 4}; middle, in_middle = [], lambda e: e['nm'] >= 0 and names[e['nm']][0] in MIDDLE and e['g'].distance(Point(0, 0)) < 1200
 for j, e in enumerate(edges):
     if e['c'] not in ('trunk', 'primary', 'secondary') or not e['ow'] or e['lk'] or e['g'].length < 12: continue
     if not -math.pi/2 < heading[j] <= math.pi/2: continue                    # each pair once, seen from one side
@@ -343,6 +346,11 @@ for j, e in enumerate(edges):
         r_ = np.array(run); k_ = min(5, (len(r_)-1)//2); pad = np.concatenate([2*r_[0]-r_[k_:0:-1], r_, 2*r_[-1]-r_[-2:-k_-2:-1]]) if k_ else r_
         if k_: run = [tuple(v) for v in np.stack([np.convolve(pad[:, d], np.ones(2*k_+1)/(2*k_+1), 'valid') for d in (0, 1)], 1).tolist()]
         paint = PAINTED.get(names[e['nm']][0] if e['nm'] >= 0 else '')
+        if in_middle(e):
+            ln_ = LineString(run)
+            for s in np.arange(6, ln_.length, 33):
+                a, b = ln_.interpolate(max(0, s-1)), ln_.interpolate(s+1); q = ln_.interpolate(s); kind = MIDDLE[names[e['nm']][0]]((q.x, q.y))
+                if kind: middle.append([q.x, q.y, math.atan2(b.x-a.x, a.y-b.y), kind])
         if AREA.contains(Point(run[0])): medians.append([*run[0], [0 if paint and paint(Point(run[0])) else dm(max(.5, min(wide) - .6 if min(wide) > 1.6 else .5))] + flat(LineString(run).simplify(.08).coords)])
 say('dividers', len(medians), round(sum(LineString(np.array(m[2][1:]).reshape(-1, 2)/10).length for m in medians)/1000, 1), 'km')
 FENCED = {'Amir Temur shoh koʻchasi', 'Amir Temur xiyoboni', 'Mustaqillik shoh koʻchasi', 'Alisher Navoiy koʻchasi'}      # where the panoramas show it, inside the centre
@@ -405,7 +413,8 @@ for e in edges:
     if e['c'] == 'service' or e['g'].length < 14: continue
     big_, lane_ = e['c'] in ('trunk', 'primary', 'secondary'), e['c'] == 'living_street'; step = 30 if big_ else 46 if lane_ else 34; ln = e['g'].length
     sides = (1,) if not big_ or (e['ow'] and e['w'] < 9.5) else (1, -1); todo = []
-    for sd in sides: todo += [(s, sd, e['w']/2 + .8, None) for s in (np.arange(step/2, ln, step) if ln > step else [ln/2])]
+    if not in_middle(e):
+      for sd in sides: todo += [(s, sd, e['w']/2 + .8, None) for s in (np.arange(step/2, ln, step) if ln > step else [ln/2])]
     if not e['lk']:
         for sd in (1, -1) if not e['ow'] else (1,):
             # Old planes and oaks whose crowns meet over the main streets, a second row behind the pavement, smaller trees elsewhere.
@@ -431,7 +440,7 @@ class Spread:
         i, j = int(x // self.r), int(z // self.r)
         if any(math.hypot(a-x, b-z) < self.r for u in (-1, 0, 1) for v in (-1, 0, 1) for a, b in self.c.get((i+u, j+v), ())): return False
         self.c[i, j].append((x, z)); return True
-sp = Spread(17); lamps = [l for l in standing(cl, .35).tolist() if sp.add(l[0], l[1])]
+sp = Spread(17); lamps = [l for l in middle if sp.add(l[0], l[1])] + [l for l in standing(cl, .35).tolist() if sp.add(l[0], l[1])]
 plane = [(p[0], p[1], int(p[3])) for p in standing(cp[~open_to_street(cp[:, 0], cp[:, 1])], 1).tolist() if random.random() < .92]
 say('lamps', len(lamps), 'street trees', len(plane))
 wild = [(r['g'].x, r['g'].y) for r in land if r['class'] == 'tree' and r['g'].geom_type == 'Point']
@@ -477,6 +486,25 @@ def less(a, *b):
     for q in b: a = areas(shapely.difference(a, areas(q), grid_size=GRID))
     return a
 
+def bays(lot):
+    """Rows of marked bays, 5 m deep: where a row begins, which way it runs and how long it is."""
+    out = []
+    for p in polys(lot):
+        r = list(p.minimum_rotated_rectangle.exterior.coords)[:4]; u, v = (np.array(r[1]) - r[0], np.array(r[3]) - r[0])
+        if np.hypot(*u) < np.hypot(*v): u, v = v, u
+        L, S = np.hypot(*u), np.hypot(*v); u, v = u/L, v/S; free = p.buffer(-.25); shapely.prepare(free)
+        if S < 5.2 or L < 6: continue
+        d, up = .3, []                                                       # rows in pairs back to back, six metres to drive between pairs
+        while d + 5 < S: up.append(d); d += 5 if len(up) % 2 == 0 else 11
+        for d in up:
+            n = int((L - .6) // 2.5); k = np.arange(n + 1)*2.5 + .3; base = np.array(r[0]) + k[:, None]*u + d*v
+            ok = shapely.contains(free, shapely.linestrings(np.stack([base, base + 5*v], 1))); a = None
+            for i in range(n + 2):
+                if i <= n and ok[i]: a = i if a is None else a; continue
+                if a is not None and i - a >= 3: out.append([dm(base[a][0]), dm(base[a][1]), int(round(math.degrees(math.atan2(u[1], u[0])))), int(i - a), int(u[0]*v[1] - u[1]*v[0] > 0)])
+                a = None
+    return out
+
 def bake(tile):
     i, j = tile; T = box(i*TILE, j*TILE, (i+1)*TILE, (j+1)*TILE); W = T.buffer(AROUND, join_style='mitre'); rnd = random.Random(i*1009 + j)
     main = L_main.near(W)
@@ -485,15 +513,16 @@ def bake(tile):
     road = both(*[p for p in polys(road) if p.area > 30])
     road = within(both(*[Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area > 14]) for p in polys(road)]), T)   # no slivers of pavement inside junctions
     near = BT.query(W, 'intersects'); bun = both(*[bfoot[k] for k in near]); foot = L_foot.near(W)
+    cars = less(L_cars.near(W), road, bun, L_wat.near(W), L_walk.near(W)); cars = both(*[p for p in polys(areas(cars.buffer(-.7, quad_segs=2)).buffer(.7, quad_segs=2)) if p.area > 30]); cars = less(cars, road, bun); lot = within(cars, T).simplify(.05)
     wat = within(less(L_wat.near(W), road, bun), T)
-    walk = within(less(both(L_walk.near(W), L_paved.near(W), foot), road, wat).simplify(.08), T)
+    walk = within(less(both(L_walk.near(W), L_paved.near(W), foot), road, wat, cars).simplify(.08), T)
     walk = both(*[p for p in polys(walk) if p.area > 3])
-    pitch = less(L_pitch.near(T), road, walk, wat)
-    park = less(both(L_park.near(T), less(L_lawn.near(T), bun)), road, walk, wat, pitch).simplify(.1)
-    yard = less(T, road, walk, wat, park, pitch).simplify(.1)
-    ground = {k: tri(v) for k, v in dict(road=road, walk=walk, park=park, yard=yard, water=wat, pitch=pitch).items()}
+    pitch = less(L_pitch.near(T), road, walk, wat, lot)
+    park = less(both(L_park.near(T), less(L_lawn.near(T), bun)), road, walk, wat, pitch, lot).simplify(.1)
+    yard = less(T, road, walk, wat, park, pitch, lot).simplify(.1)
+    ground = {k: tri(v) for k, v in dict(road=road, walk=walk, park=park, yard=yard, water=wat, pitch=pitch, lot=lot).items()}
     kerbs, inner = [], T.buffer(-.05)
-    for p in polys(road):
+    for p in polys(both(road, lot)):
         for ring in [p.exterior, *p.interiors]:
             ls = LineString(ring.coords).intersection(inner)
             for l in getattr(ls, 'geoms', [ls]):
@@ -517,7 +546,7 @@ def bake(tile):
                 if pl.add(x, z): t = foot.boundary.interpolate(foot.boundary.project(q)); lamps.append([x, z, math.atan2(t.y-z, t.x-x), 0])
     if spots:
         X, Z = np.array([s[0] for s in spots]), np.array([s[1] for s in spots]); chk = np.array([s[3] for s in spots]); P = shapely.points(X, Z)
-        nogo = unary_union([road.buffer(.5), wat, foot]); shapely.prepare(nogo); shapely.prepare(road)
+        nogo = unary_union([road.buffer(.5), wat, foot, lot]); shapely.prepare(nogo); shapely.prepare(road)
         ok = ~shapely.contains(road, P) & ~(chk & shapely.contains(nogo, P)) & ~in_lot(X, Z)
         q, _ = BT.query(P, 'dwithin', 1.2); hit = np.zeros(len(P), bool); hit[q] = True; ok &= ~(hit & chk)
         gap, post = Spread(3.4), STRtree(shapely.points([l[0] for l in lamps], [l[1] for l in lamps])) if lamps else None
@@ -546,7 +575,7 @@ def bake(tile):
     fu = collections.defaultdict(list)
     for c, x, z, h in T_furn[tile]: fu[c].append([x, z, h])
     data = dict(ground=ground, kerbs=kerbs, crossings=T_cross[tile], trees=deltas([v for t in trees for v in t], 3), lamps=deltas([v for l in lamps for v in (dm(l[0]), dm(l[1]), int(math.degrees(l[2])), l[3])], 4),
-                furniture=fu, fountains=T_fount[tile], fences=[f[2] for f in T_fence[tile]], medians=[m[2] for m in T_med[tile]], buildings=B, special=special)
+                furniture=fu, fountains=T_fount[tile], fences=[f[2] for f in T_fence[tile]], medians=[m[2] for m in T_med[tile]], bays=bays(lot), buildings=B, special=special)
     return tile, write(f'{i}_{j}', f'{i}_{j}', data), len(B), len(trees), len(lamps), {k: len(v['i'])//3 for k, v in ground.items()}, len(road.bounds)
 
 if __name__ == '__main__':

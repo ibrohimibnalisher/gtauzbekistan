@@ -50,7 +50,7 @@ function makeMaterials() {
     walls: STYLES.map((k) => lit(new Std({ map: facadeTexture(k), vertexColors: true, roughness: 0.86 }), { facade: true, reach: 11 })),
   };
 }
-const GROUND: [keyof Detail['ground'], number][] = [['road', 0], ['walk', 0.14], ['park', 0.11], ['yard', 0.1], ['pitch', 0.12], ['water', 0.03]];
+const GROUND: [Exclude<keyof Detail['ground'], 'lot'>, number][] = [['road', 0], ['walk', 0.14], ['park', 0.11], ['yard', 0.1], ['pitch', 0.12], ['water', 0.03]];
 /** The plain beyond what is loaded. It goes along with the camera. */
 export function plain() { const m = new THREE.Mesh(new THREE.CircleGeometry(6000, 48).rotateX(-Math.PI / 2), lit(new Std({ color: 0x8d8a78, roughness: 1 }), { snow: 0.9 })); m.position.y = -0.3; m.frustumCulled = false; return m; }
 
@@ -58,7 +58,9 @@ export function plain() { const m = new THREE.Mesh(new THREE.CircleGeometry(6000
 export function* buildSquare(map: CityMap, q: Square, group: THREE.Group): Generator<void> {
   const raw = q.raw, M = materials(); group.position.set(q.x, 0, q.z);
   const plane = (m: Mesh2, y: number, mat: THREE.Material) => { if (!m.i.length) return; const P = new Float32Array((m.v.length / 2) * 3), N = new Float32Array(P.length); for (let i = 0; i < m.v.length / 2; i++) { P[3 * i] = m.v[2 * i] / 10 - q.x; P[3 * i + 1] = y; P[3 * i + 2] = m.v[2 * i + 1] / 10 - q.z; N[3 * i + 1] = 1; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(m.i); const o = new THREE.Mesh(g, mat); o.receiveShadow = true; group.add(o); };
-  for (const [k, y] of GROUND) plane(raw.ground[k], y, M[k]);
+  // Car parks are of the same asphalt as the road, so they are drawn with it.
+  const { road, lot } = raw.ground, base = road.v.length / 2, paved = lot?.i.length ? { v: [...road.v, ...lot.v], i: [...road.i, ...lot.i.map((i) => i + base)] } : road;
+  for (const [k, y] of GROUND) plane(k === 'road' ? paved : raw.ground[k], y, M[k]);
   yield;
   const kerb = new Soup(), kc = lin(0xbdb8ac);
   for (const k of raw.kerbs) for (let i = 1; i + 3 < k.length; i += 2) {
@@ -103,6 +105,7 @@ function markings(map: CityMap, q0: Square, group: THREE.Group) {
     const e = a.edge; if (e.cls > 5 || e.link || e.len < 12 || e.width < 6) continue; const off = e.width / 2 - 0.45, t0 = deg[a.from] > 2 ? 7 : 0, t1 = deg[a.to] > 2 ? 7 : 0; col = e.cls <= 4 ? YELLOW : white;
     for (let q = t0; q < e.len - t1 - 1; q += 6) { const q1 = Math.min(e.len - t1, q + 6), p = along(a, q, off), r = along(a, q1, off), x = (p.x + r.x) / 2, z = (p.z + r.z) / 2; if (mine(x, z) && free(x, z, e.id, e.a, e.b)) bar(p.x, p.z, r.x, r.z, 0.12); if (e.oneway && a.dir === 0 && !painted(along(a, (q + q1) / 2, -off))) { const own = col; col = e.cls <= 2 ? YELLOW : white; const u = along(a, q, -off), v = along(a, q1, -off), X = (u.x + v.x) / 2, Z = (u.z + v.z) / 2; if (mine(X, Z) && free(X, Z, e.id, e.a, e.b)) bar(u.x, u.z, v.x, v.z, 0.12); col = own; } }
   }
+  col = white; for (const [x, z, deg, n, right] of q0.raw.bays ?? []) { const a = (deg * Math.PI) / 180, c = Math.cos(a), k = Math.sin(a), d = right ? 5 : -5; for (let i = 0; i < n; i++) { const X = x / 10 + c * i * 2.5, Z = z / 10 + k * i * 2.5; bar(X, Z, X - k * d, Z + c * d, 0.12); } }
   // Where nothing but paint parts the two directions, it is a double white line.
   col = white; for (const [w, ...p] of q0.raw.medians ?? []) if (!w) for (let i = 0; i + 3 < p.length; i += 2) { const [ax, az, bx, bz] = p.slice(i, i + 4).map((v) => v / 10), l = Math.hypot(bx - ax, bz - az) || 1, nx = (-(bz - az) / l) * 0.15, nz = ((bx - ax) / l) * 0.15; for (const k of [-1, 1]) bar(ax + nx * k, az + nz * k, bx + nx * k, bz + nz * k, 0.13); }
   if (!s.p.length) return; const m = new THREE.Mesh(s.geo(q0.x, q0.z), materials().marks); m.receiveShadow = true; group.add(m);
