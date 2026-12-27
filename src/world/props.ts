@@ -75,7 +75,9 @@ function truss() {
   for (const y of [6.1, 6.45]) for (const x of [-0.16, 0.16]) out.push(bar(x, y, 0, x, y, -1)); for (let k = 0; k < 8; k++) out.push(bar(0.16, k % 2 ? 6.1 : 6.45, -k / 8, 0.16, k % 2 ? 6.45 : 6.1, -(k + 1) / 8, 0.025)); return mergeGeometries(out)!;
 }
 /** What one square adds to the street: lamps, traffic lights, benches, fences. It is thrown away with the square. */
-interface Lot { group: THREE.Group; own: { dispose(): void }[]; still: Standing[]; heads: { g: number; p: number; i: number }[]; bulbs: THREE.InstancedMesh | null; last: string }
+/** Fences are drawn in pieces of this many metres. */
+const ROW = 90;
+interface Lot { group: THREE.Group; own: { dispose(): void }[]; still: Standing[]; heads: { g: number; p: number; i: number }[]; bulbs: THREE.InstancedMesh | null; last: string; /** Fences in short pieces, with their middles. */ fences: { mesh: THREE.Mesh; x: number; z: number }[] }
 
 /** The small things along the streets, square by square. Shapes and materials are made once. */
 export class Props {
@@ -102,7 +104,7 @@ export class Props {
     };
   }
   add(q: Square) {
-    const { raw } = q, { mat, geo, map } = this, lot: Lot = { group: new THREE.Group(), own: [], still: [], heads: [], bulbs: null, last: '' }, m = new THREE.Matrix4(), rot = new THREE.Matrix4(), dummy = new THREE.Object3D(); lot.group.position.set(q.x, 0, q.z);
+    const { raw } = q, { mat, geo, map } = this, lot: Lot = { group: new THREE.Group(), own: [], still: [], heads: [], bulbs: null, last: '', fences: [] }, m = new THREE.Matrix4(), rot = new THREE.Matrix4(), dummy = new THREE.Object3D(); lot.group.position.set(q.x, 0, q.z);
     const many = (g: THREE.BufferGeometry, mt: THREE.Material, at: THREE.Matrix4[], shadow = true) => { if (!at.length) return null; const o = new THREE.InstancedMesh(g, mt, at.length); at.forEach((a, i) => o.setMatrixAt(i, a)); o.castShadow = o.receiveShadow = shadow; lot.group.add(o); lot.own.push(o); return o; };
     const keep = (o: THREE.InstancedMesh | null) => { if (o) lot.still.push(new Standing(o)); }, stand = (g: THREE.BufferGeometry, mt: THREE.Material, at: Spot[], shadow = true) => keep(many(g, mt, at.map(([x, z, a]) => m.makeTranslation(x - q.x, 0.1, z - q.z).multiply(rot.makeRotationY(-a)).clone()), shadow));
     const tall: Spot[] = [], low: Spot[] = [], gp: number[] = [];
@@ -128,8 +130,8 @@ export class Props {
     stand(geo.bench, mat.wood, list('bench')); stand(geo.bin, mat.bin, list('waste_basket')); stand(geo.stop, mat.metal, stop); stand(geo.pane, mat.pane, stop, false);
 
     // Fences, walls and hedges.
-    const fs = new Soup(); for (const f of raw.fences) { const t = f[f.length - 1], h = t === 0 ? 1.5 : t === 1 ? 2.1 : t === 3 ? 1.15 : 1, iron = t >= 3, col = iron ? [0.02, 0.022, 0.025] : t === 0 ? [0.035, 0.04, 0.042] : t === 1 ? [0.62, 0.54, 0.42] : [0.09, 0.17, 0.05], w = t === 2 ? 0.35 : t === 1 ? 0.13 : 0.02;
-      for (let i = 0; i + 4 < f.length; i += 2) { const ax = f[i] / 10, az = f[i + 1] / 10, bx = f[i + 2] / 10, bz = f[i + 3] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.1) continue; const dx = (bx - ax) / l, dz = (bz - az) / l;
+    const rows = new Map<string, Soup>(); for (const f of raw.fences) { const t = f[f.length - 1], h = t === 0 ? 1.5 : t === 1 ? 2.1 : t === 3 ? 1.15 : 1, iron = t >= 3, col = iron ? [0.02, 0.022, 0.025] : t === 0 ? [0.035, 0.04, 0.042] : t === 1 ? [0.62, 0.54, 0.42] : [0.09, 0.17, 0.05], w = t === 2 ? 0.35 : t === 1 ? 0.13 : 0.02;
+      for (let i = 0; i + 4 < f.length; i += 2) { const ax = f[i] / 10, az = f[i + 1] / 10, bx = f[i + 2] / 10, bz = f[i + 3] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.1) continue; const dx = (bx - ax) / l, dz = (bz - az) / l, key = `${Math.floor((ax + bx) / 2 / ROW)},${Math.floor((az + bz) / 2 / ROW)},${iron || !t ? 0 : 1}`; let fs = rows.get(key)!; if (!fs) rows.set(key, (fs = new Soup()));
         const slab = (u0: number, u1: number, y0: number, y1: number, tint = col, wide = w) => {
           const P = (u: number, s: number, y: number) => [ax + dx * u + dz * wide * s, y, az + dz * u - dx * wide * s]; for (const s of [1, -1]) fs.quad(P(u0, s, y0), P(u0, s, y1), P(u1, s, y1), P(u1, s, y0), [dz * s, 0, -dx * s], tint); fs.quad(P(u0, 1, y1), P(u0, -1, y1), P(u1, -1, y1), P(u1, 1, y1), [0, 1, 0], tint);
           if (wide > 0.2) for (const [u, k] of [[u0, -1], [u1, 1]]) fs.quad(P(u, 1, y0), P(u, 1, y1), P(u, -1, y1), P(u, -1, y0), [dx * k, 0, dz * k], tint);
@@ -141,7 +143,8 @@ export class Props {
           slab(0, l, 0.02, 0.24, GRANITE, 0.14); slab(0, l, 0.32, 0.37); slab(0, l, h - 0.1, h - 0.04); for (let u = 0.25; u < l; u += 0.34) { const X = (o: number, y: number) => [ax + dx * o, y, az + dz * o]; fs.quad(X(u, 0.32), X(u + 0.17, h), X(u + 0.22, h), X(u + 0.05, 0.32), [dz, 0, -dx], col); fs.quad(X(u + 0.17, 0.32), X(u, h), X(u + 0.05, h), X(u + 0.22, 0.32), [dz, 0, -dx], col); }
           const n = Math.max(1, Math.round(l / 5.5)); for (let k = 0; k <= n; k++) { const u = (k / n) * l; slab(u - 0.24, u + 0.24, 0, h + 0.2, GRANITE, 0.24); slab(u - 0.3, u + 0.3, h + 0.2, h + 0.3, GRANITE, 0.3); slab(u - 0.13, u + 0.13, h + 0.3, h + 0.54, GRANITE, 0.13); }
         } else if (t) slab(0, l, 0, h); else { slab(0, l, 0.25, 0.31); slab(0, l, h - 0.15, h - 0.09); for (let u = 0; u < l; u += 0.4) { const X = (q: number, y: number) => [ax + dx * q, y, az + dz * q]; fs.quad(X(u, 0.1), X(u, h), X(u + 0.05, h), X(u + 0.05, 0.1), [dz, 0, -dx], col); } } } }
-    if (fs.p.length) { const g = fs.geo(q.x, q.z), fm = new THREE.Mesh(g, mat.fence); fm.castShadow = this.fine; fm.receiveShadow = true; lot.group.add(fm); lot.own.push(g); }
+    // Thin bars throw no shadow worth its price; walls and hedges do.
+    for (const [key, s] of rows) if (s.p.length) { const g = s.geo(q.x, q.z), mesh = new THREE.Mesh(g, mat.fence), [i, j, solid] = key.split(',').map(Number); mesh.castShadow = this.fine && !!solid; mesh.receiveShadow = true; lot.group.add(mesh); lot.own.push(g); if (!solid) lot.fences.push({ mesh, x: (i + 0.5) * ROW, z: (j + 0.5) * ROW }); }
 
     // Fountains.
     const fo = raw.fountains.filter((f) => f[2] > 8).map(([x, z, r]) => [x / 10 - q.x, z / 10 - q.z, Math.min(9, r / 10)]), jets: THREE.Matrix4[] = [];
@@ -154,7 +157,7 @@ export class Props {
   /** Leaves out the small things farther than `reach` from the camera: a weak graphics chip has no time for lamp posts nobody can make out. */
   near(cam: THREE.Vector3, reach: number) {
     if (cam.distanceToSquared(this.seen) < 400) return; this.seen.copy(cam);
-    for (const [q, { still }] of this.lots) for (const s of still) s.near(cam.x - q.x, cam.z - q.z, reach);
+    for (const [q, { still, fences }] of this.lots) { for (const s of still) s.near(cam.x - q.x, cam.z - q.z, reach); for (const f of fences) f.mesh.visible = Math.hypot(f.x - cam.x, f.z - cam.z) < Math.min(reach, 260) + ROW * 0.7; }
   }
   update(time: number) {
     const n = city.night.value; this.mat.head.emissiveIntensity = n * 7; this.mat.glow.opacity = n * 0.62; this.mat.glow.visible = n > 0.02;

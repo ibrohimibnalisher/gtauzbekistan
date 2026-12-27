@@ -11,8 +11,9 @@ export interface Band { y: number; h: number; out: number; col?: number; teeth?:
 export interface Front {
   height: number; bay: number; openings: Opening[]; wall: number; trim: number; frame: number;
   base: { h: number; col: number }; bands: Band[];
+  /** Plaster or stone slabs in place of brick. */ smooth?: boolean;
   /** Flat pillars between the bays; `cut` ones are built of blocks with grooves. */
-  pier?: { every: number; w: number; cut?: boolean };
+  pier?: { every: number; w: number; cut?: boolean; col?: number; /** Height at which they begin, where not at the foot. */ from?: number };
 }
 /** Everything one carved building is made of, by material. */
 export class Carving {
@@ -38,8 +39,10 @@ function materials() {
 const DEEP = 0.26;
 /** One wall seen from outside: `u` metres along it, `y` above the ground, `d` out of it. */
 export class Side {
+  /** What the wall itself is made of. */
+  private skin: Soup;
   private readonly nx: number; private readonly nz: number; private readonly ex: number; private readonly ez: number;
-  constructor(private readonly c: Carving, private readonly a: number[], b: number[], readonly l: number) { this.ex = (b[0] - a[0]) / l; this.ez = (b[1] - a[1]) / l; this.nx = this.ez; this.nz = -this.ex; }
+  constructor(private readonly c: Carving, private readonly a: number[], b: number[], readonly l: number) { this.skin = c.wall; this.ex = (b[0] - a[0]) / l; this.ez = (b[1] - a[1]) / l; this.nx = this.ez; this.nz = -this.ex; }
   at(u: number, y: number, d = 0) { return [this.a[0] + this.ex * u + this.nx * d, y, this.a[1] + this.ez * u + this.nz * d]; }
   private get out() { return [this.nx, 0, this.nz]; }
   /** A flat piece facing the street. */
@@ -55,7 +58,7 @@ export class Side {
   }
   build(f: Front) {
     const wall = lin(f.wall), n = this.l < f.bay * 0.62 ? 0 : Math.max(1, Math.round(this.l / f.bay)), w = n ? this.l / n : this.l, trim = lin(f.trim);
-    if (!n) this.face(0, 0, this.l, f.height, 0, wall, this.c.wall);
+    this.skin = f.smooth ? this.c.plain : this.c.wall; if (!n) this.face(0, 0, this.l, f.height, 0, wall, this.skin);
     // Bays narrower or wider than drawn squeeze or stretch what is in them.
     for (let i = 0; i < n; i++) this.bay(i * w, (i + 1) * w, f, wall, Math.min(1, w / f.bay));
     if (f.base.h) this.block(-0.12, 0, this.l + 0.12, f.base.h, 0, 0.12, lin(f.base.col));
@@ -63,12 +66,12 @@ export class Side {
       const col = lin(b.col ?? f.trim); this.block(-b.out, b.y, this.l + b.out, b.y + b.h, 0, b.out, col);
       if (b.teeth) { const k = Math.floor(this.l / b.teeth), g = this.l / Math.max(1, k); for (let i = 0; i < k; i++) this.block((i + 0.5) * g - 0.14, b.y - 0.5, (i + 0.5) * g + 0.14, b.y, 0, b.out * 0.72, col); }
     }
-    if (f.pier && n) for (let i = 0; i <= n; i += f.pier.every) { const u = i * w, p = f.pier, a = Math.max(0, u - p.w / 2), b = Math.min(this.l, u + p.w / 2), y1 = f.bands.at(-1)!.y; if (p.cut) for (let y = f.base.h; y + 0.3 < y1; y += 0.62) this.block(a, y, b, Math.min(y1, y + 0.54), 0, 0.14, trim); else this.block(a, f.base.h, b, y1, 0, 0.14, trim); }
+    if (f.pier && n) for (let i = 0; i <= n; i += f.pier.every) { const u = i * w, p = f.pier, a = Math.max(0, u - p.w / 2), b = Math.min(this.l, u + p.w / 2), y1 = f.bands.at(-1)!.y, tone = p.col === undefined ? trim : lin(p.col); if (p.cut) for (let y = f.base.h; y + 0.3 < y1; y += 0.62) this.block(a, y, b, Math.min(y1, y + 0.54), 0, 0.14, tone); else this.block(a, p.from ?? f.base.h, b, y1, 0, 0.14, tone); }
   }
   /** The wall around the openings of one bay, cut into level strips. */
   private bay(u0: number, u1: number, f: Front, wall: number[], k: number) {
     const mid = (u0 + u1) / 2, open = f.openings.map((o) => ({ ...o, a: mid + (o.u ?? 0) * k - (o.w * k) / 2, b: mid + (o.u ?? 0) * k + (o.w * k) / 2 })), ys = [...new Set([0, f.height, ...open.flatMap((o) => [o.y0, o.y1])])].sort((p, q) => p - q);
-    for (let i = 0; i + 1 < ys.length; i++) { let u = u0; for (const o of open.filter((o) => o.y0 <= ys[i] && o.y1 >= ys[i + 1]).sort((p, q) => p.a - q.a)) { this.face(u, ys[i], o.a, ys[i + 1], 0, wall, this.c.wall); u = o.b; } this.face(u, ys[i], u1, ys[i + 1], 0, wall, this.c.wall); }
+    for (let i = 0; i + 1 < ys.length; i++) { let u = u0; for (const o of open.filter((o) => o.y0 <= ys[i] && o.y1 >= ys[i + 1]).sort((p, q) => p.a - q.a)) { this.face(u, ys[i], o.a, ys[i + 1], 0, wall, this.skin); u = o.b; } this.face(u, ys[i], u1, ys[i + 1], 0, wall, this.skin); }
     for (const o of open) this.opening(o, wall, lin(f.trim), lin(f.frame));
   }
   opening(o: Opening & { a: number; b: number }, wall: number[], trim: number[], frame: number[]) {
@@ -77,7 +80,7 @@ export class Side {
     s.quad(P(a, y0, 0), P(a, y0, -DEEP), P(b, y0, -DEEP), P(b, y0, 0), [0, 1, 0], trim);
     const arc = (R: number) => Array.from({ length: 11 }, (_, i) => { const t = Math.PI - (i * Math.PI) / 10; return [m + Math.cos(t) * R, spring + Math.sin(t) * R]; });
     if (o.arch) {
-      const p = arc(r); for (let i = 0; i < 10; i++) { const [ua, ya] = p[i], [ub, yb] = p[i + 1], W = this.c.wall; W.quad(P(ua, ya, 0), P(ua, y1, 0), P(ub, y1, 0), P(ub, yb, 0), this.out, wall); W.uv.push(ua, ya, ua, y1, ub, y1, ua, ya, ub, y1, ub, yb); const q = (ua + ub) / 2 - m; s.quad(P(ua, ya, 0), P(ub, yb, 0), P(ub, yb, -DEEP), P(ua, ya, -DEEP), [(-this.ex * q) / r, -0.6, (-this.ez * q) / r], shade); }
+      const p = arc(r); for (let i = 0; i < 10; i++) { const [ua, ya] = p[i], [ub, yb] = p[i + 1], W = this.skin; W.quad(P(ua, ya, 0), P(ua, y1, 0), P(ub, y1, 0), P(ub, yb, 0), this.out, wall); if (W === this.c.wall) W.uv.push(ua, ya, ua, y1, ub, y1, ua, ya, ub, y1, ub, yb); const q = (ua + ub) / 2 - m; s.quad(P(ua, ya, 0), P(ub, yb, 0), P(ub, yb, -DEEP), P(ua, ya, -DEEP), [(-this.ex * q) / r, -0.6, (-this.ez * q) / r], shade); }
     } else s.quad(P(a, y1, -DEEP), P(a, y1, 0), P(b, y1, 0), P(b, y1, -DEEP), [0, -1, 0], shade);
     // Behind the wall the pane may stay square: the arch hides its corners.
     this.face(a, y0, b, y1, -DEEP, o.door ? frame.map((v) => v * 0.8) : [1, 1, 1], o.door ? s : this.c.glass());
