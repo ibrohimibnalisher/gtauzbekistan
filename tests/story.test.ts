@@ -12,7 +12,9 @@ import { signalColor } from '../src/world/signals';
 import { stopAt } from '../src/taxi/stops';
 import { CityMap, Surf } from '../src/world/data';
 import { fetchMapWith, loadStreets } from '../src/world/squares';
+import type { Controls } from '../src/car/physics';
 import { follow } from './driver';
+import { pilot } from './race-helpers';
 import { rng } from './rng';
 
 fetchMapWith(async (name) => { new Function('mapFile', readFileSync(`public/map/${name}.js`, 'utf8'))((globalThis as unknown as { mapFile: unknown }).mapFile); });
@@ -31,10 +33,12 @@ const atRed = (v: number) => {
   if (!v) return false; const { x, z, yaw, spec } = sim.car, cos = Math.cos(yaw), sin = Math.sin(yaw), room = (v * v) / 9;
   return stopLines(map).some((l) => { const dx = l.x - x, dz = l.z - z, on = dx * cos + dz * sin - spec.length / 2; return on > Math.max(0.3, room * 0.6) && on < room + 5 && Math.abs(dz * cos - dx * sin) < l.halfWidth + 1 && Math.cos(l.heading - yaw) > 0.8 && signalColor(l.signal!.group, l.signal!.phase, sim.time) !== 'green'; });
 };
+let racing: { heat: unknown; drive: (dt: number) => Controls } | null = null;
 /** One moment of a player who does what the story asks: talks, walks, gets in and out, and drives. */
 const act = (cruise: number) => {
   const p = play(), goal = story().goal, w = sim.walker;
-  if (p.phase === 'talk') return command({ do: 'storyNext' }); if (!goal) return tick();
+  if (p.phase === 'talk') return command({ do: 'storyNext' }); if (p.phase === 'fix') { const s = story().task as Step & { do: 'fix' }; return command({ do: 'storyPick', answer: s.asks[p.line].right }); }
+  if (p.phase === 'race') { const { heat } = sim.modes.race; if (heat!.phase === 'finished') return tick(); if (racing?.heat !== heat) racing = { heat, drive: pilot(sim, 0.95) }; const c = racing!.drive(DT); return tick({ ...c, nitro: c.throttle > 0.95 && Math.abs(c.steer) < 0.15 }); } if (!goal) return tick();
   if (p.phase === 'walk') { if (!w) { if (sim.car.kmh < 3) command({ do: 'door' }); return tick(); } const d = Math.hypot(goal.x - w.x, goal.z - w.z); return tick(REST, { x: (goal.x - w.x) / d, z: (goal.z - w.z) / d, run: true }); }
   if (w) { if (sim.chance?.do === 'getIn') command({ do: 'door' }); else { const { x, z } = sim.car, d = Math.hypot(x - w.x, z - w.z); tick(REST, { x: (x - w.x) / d, z: (z - w.z) / d, run: false }); } return; }
   tick(p.phase === 'boarding' || p.phase === 'leaving' ? REST : atRed(p.tail === null ? sim.car.kmh / 3.6 : 0) ? { ...REST, brake: 0.45, handbrake: sim.car.kmh < 2 } : follow(sim, goal, cruise));
@@ -53,6 +57,7 @@ describe('the script', () => {
     expect(EPISODES.length + COMING.length).toBe(11);
     EPISODES.forEach((e, i) => { for (let s = 0; s <= e.steps.length; s++) { const b = booksAt(i, s); expect(b.till, `${i + 1}.${s}`).toBeGreaterThanOrEqual(0); expect(b.debt).toBeGreaterThanOrEqual(0); } });
     expect(booksAt(0, 0)).toEqual({ debt: DEBT, till: 0, fleet: [] }); expect(booksAt(2, 0)).toEqual({ debt: 90_000, till: 1000, fleet: [] }); expect(booksAt(3, 0)).toEqual({ debt: 60_000, till: 13_000, fleet: [{ car: 'damdor', driver: 'shuhrat' }] }); expect(booksAt(7, 0)).toEqual({ debt: 60_000, till: 57_000, fleet: [{ car: 'damdor', driver: 'shuhrat' }, { car: 'vaz2106', driver: 'ergash' }] });
+    expect(booksAt(8, 0)).toMatchObject({ debt: 60_000, till: 42_000 }); expect(booksAt(9, 0)).toMatchObject({ debt: 60_000, till: 30_000 }); expect(booksAt(10, 0)).toMatchObject({ debt: 0, till: 6000 }); expect(booksAt(11, 0).fleet.map((f) => f.driver)).toEqual(['shuhrat', 'ergash', 'anvar', 'behzod']);
   });
   it('sends the player only to stops they can reach, with people on the pavement', () => {
     for (const e of EPISODES) for (const s of e.steps) for (const at of 'from' in s ? [s.from, s.to] : 'to' in s ? [s.to] : []) { setUp(); const stop = stopAt(map, at); expect(Math.hypot(stop.x - at.x, stop.z - at.z), at.name[0]).toBeLessThan(200); sim.command({ do: 'route', x: stop.x, z: stop.z }); expect(sim.route, at.name[0]).not.toBeNull(); }
@@ -101,6 +106,27 @@ describe('playing the story', () => {
   });
   it('sends a customer away unhappy who arrives in too bad a mood', () => {
     for (const mood of [40, 90]) { setUp({ story: { done: 4, step: 0 } }); command({ do: 'storyStart', episode: 4 }); jump((s) => s.do === 'ride'); while (play().phase !== 'trip') act(45); const g = story().goal as { x: number; z: number; heading: number }; sim.car.place(g.x, g.z, g.heading); play().mood = mood; for (let i = 0; i < 200 && (play().phase === 'trip' || play().phase === 'leaving'); i++) tick(); expect(play().failure).toBe(mood < 70 ? 'sour' : null); }
+  });
+  describe('a race of the story', () => {
+    const toRace = () => { setUp({ story: { done: 7, step: 0 } }); command({ do: 'storyStart', episode: 7 }); jump((s) => s.do === 'race'); expect(play().phase).toBe('race'); };
+    it('is held on the closed track, and is nobody else’s business', () => {
+      toRace(); const { race } = sim.modes, { step } = play(); expect(race.racers).toHaveLength(3); expect(sim.car.spec.id).toBe('gaz24'); for (let i = 0; i < 10; i++) tick(); expect(sim.route).toBe(race.route); command({ do: 'raceEnd' }); command({ do: 'raceRestart' }); command({ do: 'door' }); expect(race.on).toBe(true); expect(sim.walker).toBeNull(); expect(sim.chance).toBeNull();
+      command({ do: 'storyLeave' }); expect(race.on).toBe(false); expect(race.racers).toHaveLength(0); expect(sim.car.spec.id).toBe('tikan'); expect(state().story).toEqual({ done: 7, step });
+    });
+    it('has to be won: whoever is beaten drives it again, and it brings no prize of its own', () => {
+      toRace(); const { race } = sim.modes, { money } = state(), before = structuredClone(state().races), { step } = play(); while (race.heat!.phase === 'grid') tick(); race.racers[0].splits.push(1); for (let i = 0; i < 12_000 && play().phase === 'race'; i++) act(45);
+      expect(play()).toMatchObject({ phase: 'failed', failure: 'beaten' }); expect(race.on).toBe(false); expect(got('raceDone')).toHaveLength(1); expect(state().money).toBe(money); expect(state().races).toEqual(before); command({ do: 'storyRetry' }); expect(play()).toMatchObject({ step, phase: 'race' }); expect(race.heat!.phase).toBe('grid');
+    });
+  });
+  it('lets the player arrive on the fuel there is, but not at any speed', () => {
+    setUp({ story: { done: 8, step: 0 } }); command({ do: 'storyStart', episode: 8 }); jump((s) => s.do === 'drive'); const { step } = play(), goal = story().goal!; expect(play().fuel).toBe(100); const { x, z, yaw } = sim.car;
+    for (let i = 0; i < 90; i++) tick(); expect(play().fuel).toBe(100); for (let i = 0; i < 90_000 && play().phase === 'go'; i++) { if (i % 60 === 0) sim.car.place(x, z, yaw); sim.car.u = 34; tick({ ...REST, handbrake: false, throttle: 1, nitro: true }); }
+    expect(goal).toBeTruthy(); expect(play()).toMatchObject({ phase: 'failed', failure: 'fuel', fuel: 0 }); command({ do: 'storyRetry' }); expect(play()).toMatchObject({ step, phase: 'go', fuel: 100 });
+  });
+  it('mends the car with the right answers, and says why another one is wrong', () => {
+    setUp({ story: { done: 8, step: 0 } }); command({ do: 'storyStart', episode: 8 }); jump((s) => s.do === 'fix'); const { asks } = story().task as Step & { do: 'fix' }, { step } = play(); for (const a of asks) expect(a.answers[a.right]).toBeDefined();
+    expect(story().said).toBe(asks[0].ask); command({ do: 'storyPick', answer: (asks[0].right + 1) % 3 }); expect(story().said).toBe(asks[0].wrong); expect(play().line).toBe(0); command({ do: 'storyPick', answer: 9 }); command({ do: 'storyNext' }); expect(play().step).toBe(step);
+    for (const a of asks) command({ do: 'storyPick', answer: a.right }); expect(play()).toMatchObject({ step: step + 1, phase: 'talk' }); expect(got('storyFixed').map((e) => e.right)).toEqual([false, true, true, true]);
   });
   it('shows the debt going down as it is paid', () => {
     setUp({ story: { done: 1, step: 0 } }); command({ do: 'storyStart', episode: 1 }); expect(story().books).toMatchObject({ debt: DEBT, till: 0 }); const tills = new Set<number>(); for (let i = 0; i < 40_000 && play().phase !== 'done'; i++) { jumpOnce(); tills.add(story().books.till); }

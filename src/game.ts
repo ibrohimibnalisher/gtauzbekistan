@@ -176,7 +176,7 @@ export class Game implements Host {
   private enter() { this.tryColor(null); this.pace.settle(); this.mode = 'drive'; this.engine(); if (this.sky.night > 0.25 && !this.sim.lamps.on) this.sim.command({ do: 'lights' }); this.camera.clearViewOffset(); this.camYaw = this.sim.car.yaw; this.ui.hud(); this.input.clear(); (document.activeElement as HTMLElement | null)?.blur(); this.rehearse(); }
   resume() { this.ui.closeDialog(); this.mode = 'drive'; this.input.clear(); this.last = performance.now(); }
   mapClosed() { if (this.mode === 'pause') this.resume(); }
-  toMenu() { if (this.race.on) { this.leaveRace(); return; } if (this.yard.on) { this.leaveYard(); return; } if (this.story.on) { this.leaveStory(); return; } this.mode = 'menu'; this.sim.command({ do: 'halt' }); this.keep(); this.ui.menu(true); }
+  toMenu() { if (this.story.on) { this.leaveStory(); return; } if (this.race.on) { this.leaveRace(); return; } if (this.yard.on) { this.leaveYard(); return; } this.mode = 'menu'; this.sim.command({ do: 'halt' }); this.keep(); this.ui.menu(true); }
   route(x: number, z: number) { this.sim.command({ do: 'route', x, z }); return !this.happen().some((e) => e.type === 'noRoute'); }
   routeTo(kind: PlaceKind) { this.sim.command({ do: 'routeTo', kind }); return !this.happen().some((e) => e.type === 'noRoute'); }
   get places() { return this.sim.places; }
@@ -216,7 +216,7 @@ export class Game implements Host {
   get paper() { return this.sim.modes.theory.paper; }
   theory(c: TheoryCommand) { this.sim.command(c); this.happen(); }
   /** The race or the test is driven to its end: only the results are left. */
-  private get over() { return this.race.heat?.phase === 'finished' || !!this.yard.test?.outcome || this.story.play?.phase === 'failed' || this.story.play?.phase === 'done'; }
+  private get over() { if (this.story.on) return this.story.play!.phase === 'failed' || this.story.play!.phase === 'done'; return this.race.heat?.phase === 'finished' || !!this.yard.test?.outcome; }
   async enterYard(what: 'exam' | ExerciseId) {
     try { await loadCar(YARD_CAR, 'fine'); } catch { return false; } if (TOUCH) void fillScreen(); this.sim.command(what === 'exam' ? { do: 'yardExam' } : { do: 'yardPractice', exercise: what }); if (!this.yard.on) { this.happen(); return false; }
     this.examYard.reset(); this.city(false); this.show(YARD_CAR); this.toGrid(); return true;
@@ -231,15 +231,25 @@ export class Game implements Host {
   async startStory(episode: number, afresh = false) {
     const o = this.story.opening(episode, afresh); if (!o) return false; const cars = [...new Set([o.car, ...EPISODES[episode].steps.slice(o.step).map((_, i) => carAt(episode, o.step + i))])]; this.away = true;
     // The other cars of the episode come while the player drives the first one.
-    try { await Promise.all([this.town.open(o.at.x, o.at.z), loadCar(cars[0], 'fine')]); } catch { return false; } finally { this.away = false; } for (const id of cars.slice(1)) void loadCar(id, 'fine').catch(() => {});
+    try { await Promise.all([this.town.open(o.at.x, o.at.z), loadCar(cars[0], 'fine')]); } catch { return false; } finally { this.away = false; } for (const id of cars.slice(1)) void loadCar(id, 'fine').catch(() => {}); for (const s of EPISODES[episode].steps.slice(o.step)) if (s.do === 'race') for (const id of s.cars) void loadCar(id, 'light').catch(() => {});
     if (TOUCH) void fillScreen(); this.sim.command({ do: 'storyStart', episode, afresh }); this.tell(); return true;
   }
   async retryStory() { const at = this.story.again; if (!at) return; this.away = true; try { await this.town.open(at.x, at.z); } finally { this.away = false; } this.sim.command({ do: 'storyRetry' }); this.tell(); }
   private tell() { this.light(); this.show(this.sim.car.spec.id); this.toGrid(); if (this.walker) this.gaze = this.walker.yaw; this.keep(); }
+  /** A race of the story: the city along the grid and the rivals' cars come before the countdown goes on. After it the streets are open again. */
+  private async told() {
+    const s = this.story.task; if (s?.do !== 'race') { if (this.rivals) { this.dropRivals(); this.camYaw = this.sim.car.yaw; this.trees.refresh(); this.ui.hud(); } return; }
+    const { x, z } = trackById(s.track)!.at(0), cars = new Map<number, ReadyCar>(), kind = (id: CarId) => CARS.findIndex((c) => c.id === id); this.away = true;
+    try { await Promise.all([this.town.open(x, z), ...s.cars.map((id) => loadCar(id, 'light').then((c) => { cars.set(kind(id), c); }, () => {}))]); } finally { this.away = false; } if (this.story.task !== s) return;
+    // A rival nobody can see would be worse than one in another car.
+    const spare = [...cars.values()][0] ?? this.cast.map((k) => loaded(CARS[k].id, 'light')).find(Boolean); if (spare) for (const id of s.cars) if (!cars.has(kind(id))) cars.set(kind(id), spare);
+    this.dropRivals(); this.rivals = new TrafficView(MAX_RIVALS + 3, cars, !TOUCH); this.scene.add(this.rivals.group); this.streets.reset(); this.camYaw = this.sim.car.yaw; this.trees.refresh(); this.last = performance.now(); if (this.mode === 'drive') this.ui.hud();
+  }
+  storyPick(answer: number) { this.sim.command({ do: 'storyPick', answer }); this.happen(); this.ui.storyFrame(); }
   storyNext() { this.sim.command({ do: 'storyNext' }); this.happen(); this.ui.storyFrame(); }
   storySkip() { this.sim.command({ do: 'storySkip' }); this.happen(); this.ui.storyFrame(); }
   leaveStory(list = false) {
-    this.sim.command({ do: 'storyLeave' }); this.happen(); this.light(); this.show(this.career.state.current); this.ui.closeDialog(); this.mode = 'menu'; this.keep(); this.ui.menu(true); if (list) this.ui.tales();
+    this.sim.command({ do: 'storyLeave' }); this.dropRivals(); this.happen(); this.light(); this.show(this.career.state.current); this.ui.closeDialog(); this.mode = 'menu'; this.keep(); this.ui.menu(true); if (list) this.ui.tales();
     const { x, z } = this.sim.car; this.away = true; void this.town.open(x, z).finally(() => { this.away = false; this.trees.refresh(); });
   }
   /** Nothing of the city can be seen from the yard. */
@@ -267,7 +277,7 @@ export class Game implements Host {
     if (a === 'pause') { if (this.ui.dialogOpen) { if (this.mode === 'menu') this.ui.back(); else this.resume(); } else if (this.mode === 'drive') { this.mode = 'pause'; this.keep(); this.ui.pause(); } return; }
     if (a === 'map' && this.ui.dialogOpen && this.mode === 'pause') { this.resume(); return; }
     if (this.mode !== 'drive') return; if (this.story.play?.phase === 'talk' && (a === 'accept' || a === 'door')) { this.storyNext(); return; }
-    if (this.sim.modes.away && (a === 'map' || a === 'taxi' || a === 'door' && !this.story.on || isPlaceKind(a))) return;
+    if (this.sim.modes.away && (a === 'map' || a === 'taxi' || a === 'door' && (!this.story.on || this.race.on) || isPlaceKind(a))) return;
     if (a === 'map') { this.mode = 'pause'; this.ui.map(); } else if (a === 'camera') { this.view = VIEWS[(VIEWS.indexOf(this.view) + 1) % VIEWS.length]; } else if (a === 'cabin') { if (this.view === 'cabin') this.view = this.lastOutside; else { this.lastOutside = this.view; this.view = 'cabin'; } }
     else if (a === 'taxi') this.chooseWork(); else if (a === 'accept') { if (this.taxi.shift?.phase === 'offer') this.acceptOrder(); } else if (a === 'another') this.skipOrder();
     else if (a === 'door') { this.sim.command({ do: 'door' }); this.happen(); }
@@ -275,7 +285,7 @@ export class Game implements Host {
     else { this.sim.command({ do: a }); if (a === 'reset') this.camYaw = this.sim.car.yaw; }
   }
   private bind() {
-    this.input.on = (a) => this.act(a); this.input.digit = (n) => { if (this.mode === 'drive') this.ui.pickGood(n); }; addEventListener('resize', () => this.resize());
+    this.input.on = (a) => this.act(a); this.input.digit = (n) => { if (this.mode !== 'drive') return; if (this.story.play?.phase === 'fix') this.storyPick(n - 1); else this.ui.pickGood(n); }; addEventListener('resize', () => this.resize());
     // A phone may take the graphics memory away while another app is open. The light of the sky is drawn there and has to be made anew.
     this.renderer.domElement.addEventListener('webglcontextrestored', () => { this.light(); this.trees.refresh(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (this.mode === 'drive') this.act('pause'); this.keep(); }); addEventListener('pagehide', () => this.keep());
@@ -307,6 +317,8 @@ export class Game implements Host {
       else if (e.type === 'storyMood') { const s = this.story.task; this.ui.notices.push(harmNotice(e.cause, e.lost, s?.do === 'drive' && s.care ? s.care[li()] : t('mood'))); this.audio.chime([[330, 0], [262, 0.12]]); }
       else if (e.type === 'storyTailed') { this.ui.notices.push({ title: t('tailed'), text: t('tailedMore'), tone: 'bad', seconds: 7 }); this.audio.chime([[330, 0], [262, 0.12]]); }
       else if (e.type === 'storyShaken') { this.ui.notices.push({ title: t('shaken'), text: t('shakenMore'), tone: 'good', seconds: 5 }); this.audio.chime([[660, 0], [880, 0.1]]); }
+      else if (e.type === 'storyStep') void this.told();
+      else if (e.type === 'storyFixed') this.audio.chime(e.right ? [[660, 0], [880, 0.1]] : [[330, 0], [262, 0.12]]);
       else if (e.type === 'storyFailed') this.audio.chime([[330, 0], [262, 0.16], [196, 0.32]]);
       else if (e.type === 'storyDone') this.audio.fanfare();
       else if (e.type === 'arrived') { const { goal } = this.mission; this.audio.chime(); this.ui.toast(t(goal && Math.hypot(goal.x - c.x, goal.z - c.z) < 40 ? 'stopAtMark' : 'arrived')); }
