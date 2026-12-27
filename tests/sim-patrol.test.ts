@@ -102,7 +102,7 @@ describe('patrol', () => {
     const still = { throttle: 0, brake: 0, steer: 0, handbrake: true, nitro: false }, ev: SimEvent[] = []; for (let i = 0; i < 600; i++) { sim.step(1 / 30, still); ev.push(...sim.drain()); } expect(fines(ev)).toEqual(['speeding']);
   });
   it('fines the driver, not the car: changing cars during a stop changes nothing', () => {
-    const career = new Career([]); career.earn({ money: 1e6, xp: 1e5 }); career.buyCar('naqsh'); career.takeCar('mitti');
+    const career = new Career([]); career.earn({ money: 1e6, xp: 1e5 }); career.buyCar('naqsh'); career.takeCar('tikan');
     const { sim, drive } = scene({ career }); drive(4, 90); sim.command({ do: 'take', id: 'naqsh' }); expect(sim.patrol.stop).not.toBeNull(); expect(fines(drive(16, 0))).toEqual(['speeding']);
   });
   it('ends with the fine when the traffic is turned off', () => { const { sim, drive } = scene(); drive(4, 90); sim.command({ do: 'traffic', count: 0 }); expect(fines(drive(0.2, 50))).toEqual(['speeding']); expect(sim.patrol.stop).toBeNull(); });

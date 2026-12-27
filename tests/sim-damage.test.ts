@@ -5,7 +5,7 @@ import { Career, type CareerState } from '../src/career/career';
 import { CLEAN_KM, type CarId } from '../src/career/rules';
 import type { Place } from '../src/places';
 import { Sim, type SimEvent, type SimOptions } from '../src/sim';
-import { BUS } from '../src/traffic';
+import { CARS } from '../src/car/specs';
 import { along, CityMap, laneOffset } from '../src/world/data';
 import { rng } from './rng';
 
@@ -13,7 +13,7 @@ const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', '
 const none: Controls = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false };
 const start = (o: SimOptions = {}) => { const sim = new Sim(map, rng(7), { places: [], ...o }); sim.command({ do: 'traffic', count: 0 }); return sim; };
 const run = (sim: Sim, s: number, c: Partial<Controls> = {}, dt = 1 / 30) => { const ev: SimEvent[] = []; for (let i = 0; i < s / dt; i++) { sim.step(dt, { ...none, ...c }); ev.push(...sim.drain()); } return ev; };
-const owner = ({ damage = 0, id = 'mitti' as CarId, fuel = 30, ...rest }: Partial<CareerState> & { damage?: number; id?: CarId; fuel?: number } = {}) => new Career([], { ...structuredClone(new Career([]).state), current: id, cars: { [id]: { color: 0xf2efe6, fuel, fuelKind: 'petrol', damage, marks: { front: damage, rear: 0, left: 0, right: 0 } } }, ...rest } as CareerState);
+const owner = ({ damage = 0, id = 'tikan' as CarId, fuel = 30, ...rest }: Partial<CareerState> & { damage?: number; id?: CarId; fuel?: number } = {}) => new Career([], { ...structuredClone(new Career([]).state), current: id, cars: { [id]: { color: 0xf2efe6, fuel, fuelKind: 'petrol', damage, marks: { front: damage, rear: 0, left: 0, right: 0 } } }, ...rest } as CareerState);
 const spot = (kind: Place['kind'], d = 6): Place => { const c = start().car; return { id: 'p', kind, x: c.x + Math.cos(c.yaw) * d, z: c.z + Math.sin(c.yaw) * d }; };
 const types = (ev: SimEvent[]) => ev.map((e) => e.type);
 
@@ -48,7 +48,7 @@ const avenue = map.arcs[5274];
 /** One car of the traffic slides into the player, or the player into it, at these speeds in km/h along the avenue. */
 function meet(mine: number, theirs: number, bus = false) {
   const sim = start(), t = sim.traffic; sim.command({ do: 'traffic', count: 1 }); while (!t.cars.length) run(sim, 0.1);
-  const [c] = t.cars, p = along(avenue, 100, laneOffset(avenue, 0)); if (bus) Object.assign(c, { kind: BUS, len: 11.4, wid: 2.5, mass: 9000 });
+  const [c] = t.cars, p = along(avenue, 100, laneOffset(avenue, 0)); if (bus) Object.assign(c, { kind: CARS.findIndex((c) => c.id === 'townbus'), len: 11.4, wid: 2.5, mass: 9000 });
   t.seat(c, avenue, theirs ? 90 : 115); sim.car.place(p.x, p.z, p.h); sim.car.u = mine / 3.6;
   // A shoved car no longer brakes for anybody. It loses about 13 m/s on the six metres to the player.
   const slide = theirs / 3.6 + 13;
@@ -72,7 +72,7 @@ describe('damage from traffic', () => {
 
 describe('a damaged car', () => {
   /** Seconds to 60 km/h and metres to stop from there, on the open avenue. The driver keeps to the lane by looking 12 m ahead. */
-  const feel = (damage: number, id: CarId = 'mitti') => {
+  const feel = (damage: number, id: CarId = 'tikan') => {
     const at = () => { const sim = start({ career: owner({ damage, id }) }), p = along(avenue, 60, laneOffset(avenue, 1)); sim.car.place(p.x, p.z, p.h); return sim; };
     const go = at(), c = go.car; let pull = 0;
     while (c.kmh < 60 && pull < 60) { const to = along(avenue, map.nearest(c.x, c.z, 60, (e) => e === avenue.edge)!.s + 12, laneOffset(avenue, 1)), a = Math.atan2(to.z - c.z, to.x - c.x) - c.yaw; run(go, 1 / 30, { throttle: 1, steer: Math.max(-1, Math.min(1, Math.atan2(Math.sin(a), Math.cos(a)) * 3)) }); pull += 1 / 30; }
@@ -89,7 +89,7 @@ describe('a damaged car', () => {
     sim.car.place(1385 - 4, -300, 0); sim.car.u = 14; const again = run(sim, 2); expect(types(again)).toContain('crash'); expect(types(again)).not.toContain('badlyDamaged');
   });
   it('still drives, up to the speed of the city, when it is a wreck and the player has no money', () => {
-    for (const id of ['mitti', 'naqsh', 'malibor'] as const) expect(feel(1, id).pull, id).toBeLessThan(40);
+    for (const id of ['tikan', 'naqsh', 'malibor'] as const) expect(feel(1, id).pull, id).toBeLessThan(40);
   });
 });
 

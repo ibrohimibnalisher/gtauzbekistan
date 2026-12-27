@@ -1,3 +1,4 @@
+import { ROWS } from '../car/catalog';
 import type { CarSpec } from '../car/specs';
 
 /** Tuning for money, fines and progress. Numbers here are ours and meant to be adjusted after play. */
@@ -50,26 +51,12 @@ export const PATROL = {
 };
 
 export type CarId = CarSpec['id'];
-/** What a car costs to own. Its power and speed live in car/specs.ts. */
-export const CAR_COSTS: Record<CarId, { price: number; level: number; litresPer100: number; tank: number }> = {
-  mitti: { price: 65_000, level: 1, litresPer100: 5.5, tank: 35 },
-  naqsh: { price: 90_000, level: 3, litresPer100: 8, tank: 50 },
-  damdor: { price: 75_000, level: 2, litresPer100: 6.5, tank: 37 },
-  tikan: { price: 45_000, level: 1, litresPer100: 4.8, tank: 30 },
-  chaqmoq: { price: 105_000, level: 3, litresPer100: 5.8, tank: 35 },
-  gavhar: { price: 130_000, level: 4, litresPer100: 7.6, tank: 60 },
-  qobil: { price: 145_000, level: 4, litresPer100: 7, tank: 47 },
-  yoqut: { price: 175_000, level: 5, litresPer100: 5.9, tank: 44 },
-  chagalay: { price: 190_000, level: 5, litresPer100: 3, tank: 30 },
-  izchi: { price: 215_000, level: 6, litresPer100: 6.8, tank: 44 },
-  manzil: { price: 225_000, level: 6, litresPer100: 5.8, tank: 45 },
-  chaqqon: { price: 250_000, level: 7, litresPer100: 3.8, tank: 48 },
-  yulduz: { price: 260_000, level: 7, litresPer100: 4.2, tank: 45 },
-  malibor: { price: 320_000, level: 8, litresPer100: 9.5, tank: 65 },
-  sarbon: { price: 340_000, level: 9, litresPer100: 4.5, tank: 60 },
-  xon: { price: 560_000, level: 12, litresPer100: 5.5, tank: 50 },
-};
-export const FIRST_CAR: CarId = 'mitti';
+/** From this price on a car needs the next level: the first row is level 2. */
+const LEVEL_FROM = [70_000, 85_000, 120_000, 160_000, 200_000, 240_000, 290_000, 330_000, 390_000, 450_000, 520_000, 600_000, 700_000, 820_000, 1_000_000, 1_250_000, 1_500_000, 1_900_000, 2_400_000];
+/** What a car costs to own. All numbers of a car stand in car/catalog.ts. */
+export const CAR_COSTS: Record<CarId, { price: number; level: number; litresPer100: number; tank: number }> = Object.fromEntries(ROWS.map(([id, , , , , , , , , price, litresPer100, tank]) =>
+  [id, { price, level: 1 + LEVEL_FROM.filter((p) => price >= p).length, litresPer100, tank }]));
+export const FIRST_CAR: CarId = 'tikan';
 
 export type FuelKind = 'petrol' | 'propane' | 'methane';
 /**

@@ -1,6 +1,6 @@
 # Toshkent Ko'chalari
 
-Toshkent markazida mashina haydash haqidagi brauzer o'yini. Kod, ovozlar va ko'pchilik modellar o'zimizniki, to'rtta mashina modeli tayyor olingan (pastda). Atamalar [GLOSSARY.md](GLOSSARY.md) da, qarorlar [docs/adr](docs/adr) da.
+Toshkent markazida mashina haydash haqidagi brauzer o'yini. Kod, ovozlar, shahar va odamlar o'zimizniki, mashina modellari tayyor olingan (pastda). Atamalar [GLOSSARY.md](GLOSSARY.md) da, qarorlar [docs/adr](docs/adr) da.
 
 ## Ishga tushirish
 
@@ -11,7 +11,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm test         # fizika, xarita, tirbandlik va o'yin yadrosi
 npm run build    # tayyor o'yin dist/ papkasida
-npm run single   # internet va serversiz ochiladigan bitta fayl: release/
+npm run single   # internet va serversiz ochiladigan fayl va yonidagi cars papkasi: release/
 npm run smoke    # tayyor o'yinni brauzerda sinaydi (Playwright kerak)
 npm run smoke:phone  # xuddi shuni telefon ekranida, barmoqlar bilan
 node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha haydashni va taksi daromadini hisoblaydi
@@ -36,8 +36,9 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/traffic.ts`, `src/traffic-view.ts`: tirbandlik qoidalari va chizilishi
 - `src/game.ts`, `src/ui/`, `src/audio.ts`, `src/input.ts`: ekran, menyu, ovoz, boshqaruv
 - `src/touch.ts`, `src/ui/touch-pads.ts`, `src/ui/touch.css`: telefon uchun rul va pedallar, ekran joylashuvi; telefonda yengil grafika `src/game.ts` dagi `PHONE` va `SIGHT` da
-- `src/car/baked.ts`: tayyor olingan modellarni `public/cars.json` dan o'qiydi
-- `tools/cars/`: yuklab olingan modellarni qismlarga ajratib, `public/cars.json` ga joylaydi
+- `src/car/catalog.ts`: hamma mashinalar ro'yxati, nomi, narxi va kuchi; o'lchamlari `measured.json` da
+- `src/car/ready.ts`, `public/cars/`: tayyor modellar, har biri kerak bo'lganda yuklanadi; `src/car/cockpit.ts` salonsiz modelga oddiy haydovchi joyini qo'yadi
+- `tools/cars/`: yuklab olingan modellarni qismlarga ajratib, `public/cars/` ga joylaydi
 - `tools/`: xaritani yuklab olish va `public/tashkent-center.json` ga aylantirish
 
 ## Xarita
@@ -46,13 +47,4 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 
 ## Mashina modellari
 
-To'rtta mashinaning modeli Sketchfab mualliflariniki, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) litsenziyasi bilan. O'yin uchun o'zgartirilgan: belgilari va yozuvlari olingan, qismlarga ajratilgan, yengillashtirilgan.
-
-| O'yinda | Asl nomi | Muallif | `tools/cars/sort.py` kutadigan fayl |
-| --- | --- | --- | --- |
-| Naqsh | [Daewoo - Nexia\Cielo](https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1) | sMoKi (SevKa) | `nexia.glb` |
-| Malibor | [Chevrolet Malibu Premier 2022](https://sketchfab.com/3d-models/55aa80115ee04aa79c802f3baf454326) | Type_S | `malibu.glb` |
-| Damdor | [Chevrolet Damas](https://sketchfab.com/3d-models/70f8556e4b3840e7b975f0e000b54757) | own.guest | `damas1.glb` |
-| Tikan | [Tico car](https://sketchfab.com/3d-models/d9c29cddd29847b49682be539fa79cfc) | Jamshidbek | `tico.glb` |
-
-GLB fayllar Hugging Face'dagi `allenai/objaverse` to'plamidan olingan (fayl nomi havoladagi oxirgi kod) va repoda saqlanmaydi.
+Hamma 129 ta mashina, avtobus va yuk mashinasining modeli Sketchfab mualliflariniki, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) litsenziyasi bilan. Mualliflar ro'yxati va yangi mashina qo'shish yo'li: [docs/car-models.md](docs/car-models.md).

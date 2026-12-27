@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Career } from '../src/career/career';
 import type { Checkpoint } from '../src/career/checkpoints';
-import { crash, drive, wait } from './career-helpers';
+import { crash, drive, wait, opened } from './career-helpers';
 
 const camera: Checkpoint = { id: 'cam', kind: 'camera', x: 0, z: 0, heading: 0, halfWidth: 4, limit: 60, street: ['', '', ''], post: { x: 0, z: 6 }, signal: { group: 0, phase: 0 } };
 /** Runs the red light: 4000 so'm and 3 penalty points. */
@@ -34,11 +34,11 @@ describe('levels', () => {
   it('rises with experience and says so', () => {
     const c = new Career([]); expect(c.level).toBe(1);
     expect(c.earn({ money: 0, xp: 99 })).toEqual([]);
-    expect(c.earn({ money: 0, xp: 1 })).toEqual([{ type: 'levelUp', level: 2, opens: ['damdor'] }]);
-    expect(c.earn({ money: 0, xp: 200 })).toEqual([{ type: 'levelUp', level: 3, opens: ['naqsh', 'chaqmoq'] }]);
+    expect(opened(2)).toContain('damdor'); expect(c.earn({ money: 0, xp: 1 })).toEqual([{ type: 'levelUp', level: 2, opens: opened(2) }]);
+    expect(c.earn({ money: 0, xp: 200 })).toEqual([{ type: 'levelUp', level: 3, opens: opened(3) }]);
   });
   it('announces a level reached by driving', () => {
-    expect(drive(new Career([]), 5)).toContainEqual({ type: 'levelUp', level: 2, opens: ['damdor'] });
+    expect(drive(new Career([]), 5)).toContainEqual({ type: 'levelUp', level: 2, opens: opened(2) });
   });
   it('stops at level 20', () => { const c = new Career([]); c.earn({ money: 0, xp: 1e9 }); expect(c.level).toBe(20); });
 });

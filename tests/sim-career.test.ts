@@ -26,7 +26,7 @@ function pass(kmh: number, color: string) {
 }
 
 describe('career inside the game core', () => {
-  it('starts in the one car the player owns', () => { const sim = start(); expect(sim.career.state.current).toBe('mitti'); expect(sim.car.spec.id).toBe('mitti'); });
+  it('starts in the one car the player owns', () => { const sim = start(); expect(sim.career.state.current).toBe('tikan'); expect(sim.car.spec.id).toBe('tikan'); });
   it('continues a saved career in its own car', () => {
     const career = saved({ money: 777 }); career.earn({ money: 1e6, xp: 1e5 }); career.buyCar('malibor');
     expect(start({ career }).car.spec.id).toBe('malibor');
@@ -34,8 +34,8 @@ describe('career inside the game core', () => {
   it('drives an owned car on request and refuses one the player does not own', () => {
     const career = saved({}); career.earn({ money: 1e6, xp: 1e5 }); career.buyCar('malibor');
     const sim = start({ career }), { x, z } = sim.car;
-    sim.command({ do: 'take', id: 'mitti' }); expect(sim.car.spec.id).toBe('mitti'); expect([sim.car.x, sim.car.z]).toEqual([x, z]); expect(sim.drain()).toEqual([]);
-    sim.command({ do: 'take', id: 'naqsh' }); expect(sim.car.spec.id).toBe('mitti'); expect(sim.drain()).toEqual([{ type: 'refused', command: 'take', reason: 'notOwned' }]);
+    sim.command({ do: 'take', id: 'tikan' }); expect(sim.car.spec.id).toBe('tikan'); expect([sim.car.x, sim.car.z]).toEqual([x, z]); expect(sim.drain()).toEqual([]);
+    sim.command({ do: 'take', id: 'naqsh' }); expect(sim.car.spec.id).toBe('tikan'); expect(sim.drain()).toEqual([{ type: 'refused', command: 'take', reason: 'notOwned' }]);
   });
   it('starts where the player left off, or at the usual place when that is nowhere', () => {
     const there = start({ at: { x: -722, z: -427 } }).car; expect(Math.hypot(there.x + 722, there.z + 427)).toBeLessThan(250);
@@ -61,7 +61,7 @@ describe('career inside the game core', () => {
     expect(sim.career.car.fuel).toBeLessThan(full); expect(sim.career.car.damage).toBeGreaterThan(0);
   });
   it('pulls away slower in a wrecked car', () => {
-    const go = (damage: number) => { const sim = start({ career: saved({ cars: { mitti: { color: 0xf2efe6, fuel: 30, fuelKind: 'petrol', damage, marks: { front: damage, rear: 0, left: 0, right: 0 } } } }) }); run(sim, 4, { throttle: 1 }); return sim.car.kmh; };
+    const go = (damage: number) => { const sim = start({ career: saved({ cars: { tikan: { color: 0xf2efe6, fuel: 30, fuelKind: 'petrol', damage, marks: { front: damage, rear: 0, left: 0, right: 0 } } } }) }); run(sim, 4, { throttle: 1 }); return sim.car.kmh; };
     expect(go(1)).toBeLessThan(go(0) * 0.8);
   });
   it('lets a game day pass in ten minutes of play and keeps counting from the saved day', () => {

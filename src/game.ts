@@ -6,7 +6,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { Audio } from './audio';
 import { CarPictures } from './car-pictures';
 import { CarModel, type LightState } from './car/model';
-import { carById, type CarSpec } from './car/specs';
+import { loadCar, unload, type ReadyCar } from './car/ready';
+import { carById, CARS, type CarSpec } from './car/specs';
 import type { Autosave } from './career/autosave';
 import type { Career } from './career/career';
 import type { CareerCommand } from './career/commands';
@@ -21,6 +22,7 @@ import type { ServiceId } from './taxi/rules';
 import type { TaxiCommand, TaxiView } from './taxi/taxi';
 import { TaxiScene } from './taxi-scene';
 import { fillScreen, lensFor, TOUCH } from './touch';
+import { castTraffic } from './traffic';
 import { TrafficView } from './traffic-view';
 import { careerNotice, isCareerEvent } from './ui/career-notices';
 import { engaged } from './ui/taxi-look';
@@ -51,11 +53,11 @@ const V = THREE.Vector3;
 export class Game implements Host {
   readonly sim: Sim; readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(58, 1, 0.1, 4000); readonly sky: Sky;
   mode: Mode = 'menu'; viewed: CarId; tried: number | null = null; view: (typeof VIEWS)[number] = 'near'; private lastOutside: (typeof VIEWS)[number] = 'near';
-  private composer: EffectComposer; private bloom: UnrealBloomPass; private props!: Props; private trees!: Trees; private cars!: TrafficView; private fx!: Effects; private posts!: CheckpointView; private lots!: PlaceView; private patrols = new PatrolView(); private riders = new TaxiScene(); private model!: CarModel; private models = new Map<string, CarModel>(); private pictures: CarPictures; private beam = new THREE.SpotLight(0xffeccb, 0, 95, 0.62, 0.75, 1.6);
+  private composer: EffectComposer; private bloom: UnrealBloomPass; private props!: Props; private trees!: Trees; private cars!: TrafficView; private fx!: Effects; private posts!: CheckpointView; private lots!: PlaceView; private patrols = new PatrolView(); private riders = new TaxiScene(); private model!: CarModel; private models = new Map<string, CarModel>(); private pictures: CarPictures; /** The kinds of car on the road in this game. */ private cast = castTraffic(TOUCH ? 8 : 13, Math.random); private beam = new THREE.SpotLight(0xffeccb, 0, 95, 0.62, 0.75, 1.6);
   private audio = new Audio(); private input = new Input(); private running = false; private ratio = 1; private frames = 0; private spent = 0; private ceiling = 9; private hold = 0; private last = 0; private clock = 0; private orbit = 0.72; private camYaw = 0; private look = { yaw: 0, pitch: 0, idle: 0, on: false }; private shake = 0; private spin = 0; private horn = false; private lens = 58; private hudWait = 0; private pull = 1;
   constructor(readonly map: CityMap, canvas: HTMLCanvasElement, private ui: UI, readonly settings: Settings, private save: () => void, career: Career, private autosave: Autosave) {
-    this.sim = new Sim(map, Math.random, { career, at: settings.at }); this.viewed = career.state.current;
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: TOUCH, powerPreference: 'high-performance', stencil: false })); this.pictures = new CarPictures(r);
+    this.sim = new Sim(map, Math.random, { career, at: settings.at, cast: this.cast }); this.viewed = career.state.current;
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: TOUCH, powerPreference: 'high-performance', stencil: false })); this.pictures = new CarPictures(r, (id) => this.cast.includes(CARS.findIndex((c) => c.id === id)));
     r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     this.sky = new Sky(r, this.scene, LOOKS[settings.quality].shadow || 1024, TOUCH ? SIGHT.haze : 0); this.scene.add(this.beam, this.beam.target);
     if (TOUCH) this.camera.far = SIGHT.city;
@@ -66,7 +68,9 @@ export class Game implements Host {
   async build(step: (v: number) => Promise<void>) {
     bakeLamps(this.map.raw, lotLights(this.sim.places)); await step(0.45); this.scene.add(buildCity(this.map, TOUCH ? 560 : Infinity).group); await step(0.7);
     const q = LOOKS[this.settings.quality]; this.props = new Props(this.map, !TOUCH); this.trees = new Trees(this.map, q.reach, q.near); this.scene.add(this.props.group, this.trees.group); await step(0.82);
-    this.cars = new TrafficView(Math.max(...TRAFFIC), !TOUCH); this.fx = new Effects(); this.posts = new CheckpointView(this.career.checkpoints); this.lots = new PlaceView(this.sim.places); this.scene.add(this.lots.group, this.cars.group, this.patrols.group, this.riders.group, this.fx.group, this.posts.group); this.setCar(); await step(0.92);
+    // One missing car does not keep the game from starting.
+    const road = new Map<number, ReadyCar>(); let come = 0; await Promise.all([this.setCar(), loadCar('malibor', 'light').catch(() => {}), ...this.cast.map((k) => loadCar(CARS[k].id, 'light').then((car) => { road.set(k, car); }, () => {}).then(() => step(0.82 + 0.08 * (++come / this.cast.length))))]);
+    this.cars = new TrafficView(Math.max(...TRAFFIC), road, !TOUCH); this.fx = new Effects(); this.posts = new CheckpointView(this.career.checkpoints); this.lots = new PlaceView(this.sim.places); this.scene.add(this.lots.group, this.cars.group, this.patrols.group, this.riders.group, this.fx.group, this.posts.group); await step(0.92);
     this.sim.command({ do: 'traffic', count: TRAFFIC[this.settings.traffic] }); this.quality(); this.sky.setTime(this.settings.time); this.audio.muted = !this.settings.sound; this.resize(); this.camYaw = this.sim.car.yaw;
     this.bind(); this.frame(0); await step(1);
   }
@@ -80,10 +84,18 @@ export class Game implements Host {
   /** The paint a car really has; one the player does not own comes in its factory colour. */
   private color(id: CarId) { return this.career.state.cars[id]?.color ?? carById(id).colors[0]; }
   /** Shows a colour on the car in the menu before it is paid for. Lost on driving off or on looking at another car. */
-  tryColor(color: number | null) { this.tried = color; this.model.setColor(color ?? this.color(this.viewed)); }
-  private setCar() {
-    const spec = carById(this.viewed); if (this.model) this.scene.remove(this.model.group); let m = this.models.get(spec.id); if (!m) { m = new CarModel(spec, this.color(spec.id)); m.group.rotation.order = 'YZX'; const trim = m.body.getObjectByName('trim'); if (TOUCH && trim) trim.castShadow = false; this.models.set(spec.id, m); }
-    this.model = m; this.scene.add(m.group); this.tryColor(null);
+  tryColor(color: number | null) { this.tried = color; if (this.model.spec.id === this.viewed) this.model.setColor(color ?? this.color(this.viewed)); }
+  /** Puts the car on view into the scene, once its file has come. */
+  private async setCar() {
+    const id = this.viewed; let m = this.models.get(id);
+    if (!m) {
+      if (this.model && this.mode === 'menu') this.model.group.visible = false; // the name on the screen has changed already
+      const car = await loadCar(id, 'fine').catch(() => null); if (!car) { if (!this.model) throw new Error(`cars/${id}.js`); this.model.group.visible = true; this.ui.toast(t('carMissing')); return; }
+      m = this.models.get(id) ?? new CarModel(carById(id), this.color(id), car); m.group.rotation.order = 'YZX'; if (TOUCH) for (const o of m.body.children) if (o.name === 'skin') o.castShadow = false; if (this.viewed !== id && this.model) { this.models.set(id, m); return; }
+    }
+    // The last few stay loaded, so that going back and forth is quick.
+    this.models.delete(id); this.models.set(id, m); for (const [old, o] of this.models) { if (this.models.size <= (TOUCH ? 2 : 4)) break; if (o === this.model || old === id) continue; this.models.delete(old); o.dispose(); unload(old, 'fine'); }
+    if (this.model) this.scene.remove(this.model.group); this.model = m; m.group.visible = true; this.scene.add(m.group); this.tryColor(null);
   }
   private quality() {
     const q = LOOKS[this.settings.quality], s = this.sky.sun.shadow; this.sky.sun.castShadow = q.shadow > 0; this.ratio = Math.min(devicePixelRatio, q.max); this.ceiling = 9; if (q.shadow && s.mapSize.x !== q.shadow) { s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; }
@@ -116,7 +128,7 @@ export class Game implements Host {
   command(c: CareerCommand) { const car = this.career.state.current; this.sim.command(c); const no = this.happen().find((e) => e.type === 'refused'); if (this.career.state.current !== car) { this.show(this.career.state.current); if (this.mode !== 'menu') this.engine(); } if (c.do === 'paint' && !no) this.tryColor(null); this.keep(); this.ui.careerFrame(); return no?.reason ?? null; }
   /** Sounds like the car the player sits in. */
   private engine() { this.audio.start(this.sim.car.spec); this.audio.mute(!this.settings.sound); }
-  private show(id: CarId) { if (id === this.viewed) return; this.viewed = id; this.setCar(); }
+  private show(id: CarId) { if (id === this.viewed) return; this.viewed = id; void this.setCar(); }
   get taxi(): TaxiView { return this.sim.modes.taxi; }
   chooseWork() { if (this.mode !== 'drive') return; this.mode = 'pause'; this.keep(); this.ui.work(); }
   work(service: ServiceId | null, car?: CarId) { if (car) this.command({ do: 'take', id: car }); this.show(this.career.state.current); this.job({ do: 'taxiStart', service }); if (this.mode === 'menu') this.start(); else if (this.mode === 'pause') this.resume(); }
@@ -188,27 +200,27 @@ export class Game implements Host {
   private gear() { const c = this.sim.car; return c.gear < 0 ? 'R' : c.kmh < 0.5 && !this.sim.controls.throttle ? 'N' : String(c.gear); }
   private blink() { const l = this.sim.lamps, phase = this.sim.time % 0.72 < 0.4; return { phase, left: phase && (l.left || l.hazard), right: phase && (l.right || l.hazard), any: this.mode === 'drive' && (l.left || l.right || l.hazard) }; }
   private drawCar(x: number, z: number, yaw: number, dt: number) {
-    const m = this.model, c = this.sim.car, s = carById(this.viewed), g = this.sim.ground, n = this.sky.night, b = this.blink(), k = this.sim.controls, l = this.sim.lamps, menu = this.mode === 'menu', on = l.on || (menu && n > 0.25);
+    const m = this.model, c = this.sim.car, s = m.spec, g = this.sim.ground, n = this.sky.night, b = this.blink(), k = this.sim.controls, l = this.sim.lamps, menu = this.mode === 'menu', on = l.on || (menu && n > 0.25);
     m.group.position.set(x, (g[0] + g[1] + g[2] + g[3]) / 4, z); m.group.rotation.set(-(g[1] + g[3] - g[0] - g[2]) / 2 / s.track, -yaw, (g[0] + g[1] - g[2] - g[3]) / 2 / s.wheelbase);
     const soft = s.mass > 1400 ? 0.8 : 1; m.body.rotation.set(-c.ay * 0.0095 * soft, 0, c.ax * 0.006 * soft); m.body.position.y = Math.sin(this.clock * 42) * 0.0006;
     this.spin -= (c.u * dt) / s.wheelRadius; m.spinners.forEach((o) => (o.rotation.z = this.spin)); m.wheels[0].rotation.y = m.wheels[1].rotation.y = menu ? -0.42 : -c.steer; m.steering.rotation.z = -c.steer * 7;
-    const st: LightState = { low: on, high: l.high, brake: c.gear < 0 ? k.throttle > 0 : k.brake > 0 && !menu, reverse: c.gear < 0, left: b.left, right: b.right }; m.lights(st, n); m.damage.show(this.career.state.cars[s.id]?.marks); m.gauges(c.kmh, menu ? 0 : c.rpm, this.gear(), 0.8, st, n > 0.3 || l.on); const inside = this.view === 'cabin' && !menu; m.cabinView(inside);
+    const st: LightState = { low: on, high: l.high, brake: c.gear < 0 ? k.throttle > 0 : k.brake > 0 && !menu, reverse: c.gear < 0, left: b.left, right: b.right }; m.lights(st, n); m.damage.show(this.career.state.cars[s.id]?.marks); m.gauges(c.kmh, menu ? 0 : c.rpm, this.gear(), 0.8, st, n > 0.3 || l.on); const inside = this.view === 'cabin' && !menu; m.cabinView(inside, this.view === 'hood' && !menu);
     const cs = Math.cos(yaw), sn = Math.sin(yaw), nose = s.length / 2 - 0.1; this.beam.position.set(x + cs * nose, 0.75, z + sn * nose); this.beam.target.position.set(x + cs * (nose + 20), l.high ? 0.1 : -0.9, z + sn * (nose + 20)); this.beam.intensity = on ? [0.35, 0.65, 1][m.damage.headlamps] * (l.high ? 1300 : 480) * (0.1 + n * 0.9) * (menu ? 0.45 : 1) : 0;
   }
   private place(x: number, z: number, yaw: number, dt: number, lookX: number, back: boolean) {
-    const cam = this.camera, c = this.sim.car, s = c.spec, m = this.model, up = this.sim.ground.reduce((a, b) => a + b) / 4; let lens = 58;
+    const cam = this.camera, c = this.sim.car, m = this.model, s = this.mode === 'menu' ? m.spec : c.spec, up = this.sim.ground.reduce((a, b) => a + b) / 4; let lens = 58;
     if (this.mode === 'menu') {
-      if (this.look.idle < 0) this.look.idle += dt; else this.orbit += dt * 0.05; const w = innerWidth, a = yaw + this.orbit, lying = w > innerHeight && innerHeight <= 520, wide = w > 900 || lying, d = wide ? 6.4 : 8.2; cam.position.set(x + Math.cos(a) * d, 1.55, z + Math.sin(a) * d); const f = this.map.sight(x, z, cam.position.x, cam.position.z); if (f < 1) cam.position.set(x + Math.cos(a) * d * f * 0.92, 1.55, z + Math.sin(a) * d * f * 0.92); cam.lookAt(x, 0.75, z);
+      if (this.look.idle < 0) this.look.idle += dt; else this.orbit += dt * 0.05; const w = innerWidth, a = yaw + this.orbit, lying = w > innerHeight && innerHeight <= 520, wide = w > 900 || lying, big = Math.max(1, s.length / 5.2, s.height / 1.9), d = (wide ? 6.4 : 8.2) * big; cam.position.set(x + Math.cos(a) * d, 1.55, z + Math.sin(a) * d); const f = this.map.sight(x, z, cam.position.x, cam.position.z); if (f < 1) cam.position.set(x + Math.cos(a) * d * f * 0.92, 1.55, z + Math.sin(a) * d * f * 0.92); cam.position.y = 1.55 * (1 + (big - 1) * 0.6); cam.lookAt(x, 0.75 + (s.height - 1.45) * 0.4, z);
       cam.setViewOffset(w, innerHeight, lying ? w * 0.2 : wide ? 190 : 0, lying ? -38 : wide ? 10 : 130, w, innerHeight); lens = 42; this.zoom(lens, 0); return;
     }
     const L = this.look; if (!L.on) { L.idle += dt; if (L.idle > 0.9 && (c.kmh > 6 || this.view === 'cabin')) { const k = Math.exp(-dt * 3.5); L.yaw *= k; L.pitch *= k; } } const turn = back ? Math.PI : L.yaw + lookX * 1.9 * (this.view === 'cabin' ? 1 : -1);
     this.shake = Math.max(0, this.shake - dt * 2.6); const j = this.shake ** 2 * 0.22, jx = Math.sin(this.clock * 71) * j, jy = Math.sin(this.clock * 93 + 1) * j;
     if (this.view === 'cabin' || this.view === 'hood') {
-      m.group.updateMatrixWorld(true); const inside = this.view === 'cabin', p = inside ? m.eye.clone() : new V(s.wheelbase * 0.2, s.height * 0.86, 0); if (inside) p.y += 0.035; const eye = p.clone(); if (back && inside) eye.z += 0.12; m.body.localToWorld(eye); const a = turn + (inside && !back ? THREE.MathUtils.clamp(c.steer * 0.5, -0.16, 0.16) : 0), pitch = -L.pitch - (inside ? -0.02 : 0.05), t3 = p.clone().add(new V(Math.cos(a) * Math.cos(pitch), Math.sin(pitch), Math.sin(a) * Math.cos(pitch)).multiplyScalar(10)); m.body.localToWorld(t3); cam.position.copy(eye).add(new V(jx, jy, 0)); cam.lookAt(t3); this.zoom(inside ? 66 : 62, dt); this.camYaw = yaw; return;
+      m.group.updateMatrixWorld(true); const inside = this.view === 'cabin', p = inside ? m.eye.clone() : s.kind === 'truck' || s.kind === 'bus' || s.kind === 'van' ? new V(s.wheelbase / 2 + s.frontOverhang + 0.15, m.eye.y, 0) : new V(s.wheelbase * 0.2, s.height * 0.86, 0); if (inside) p.y += 0.035; const eye = p.clone(); if (back && inside) eye.z += 0.12; m.body.localToWorld(eye); const a = turn + (inside && !back ? THREE.MathUtils.clamp(c.steer * 0.5, -0.16, 0.16) : 0), pitch = -L.pitch - (inside ? -0.02 : 0.05), t3 = p.clone().add(new V(Math.cos(a) * Math.cos(pitch), Math.sin(pitch), Math.sin(a) * Math.cos(pitch)).multiplyScalar(10)); m.body.localToWorld(t3); cam.position.copy(eye).add(new V(jx, jy, 0)); cam.lookAt(t3); this.zoom(inside ? 66 : 62, dt); this.camYaw = yaw; return;
     }
     // The chase camera follows the direction of travel, a little late.
     const sp = Math.hypot(c.u, c.v), heading = sp > 3 && c.u > 0 ? yaw + THREE.MathUtils.clamp(Math.atan2(c.v, Math.max(2, c.u)), -0.6, 0.6) * 0.6 : yaw; this.camYaw = wrap(this.camYaw + wrap(heading - this.camYaw) * (1 - Math.exp(-dt * (sp > 1 ? 5.2 : 3))));
-    const far = this.view === 'far', d = (far ? 9.2 : 5.9) + (s.length - 4) * 0.55 + sp * 0.018 + (c.nitroOn ? 0.5 : 0), h = (far ? 3.3 : 1.85) + s.height * 0.12, a = this.camYaw + turn, pt = THREE.MathUtils.clamp(0.02 + L.pitch, -0.25, 0.8), dx = -Math.cos(a) * d * Math.cos(pt), dz = -Math.sin(a) * d * Math.cos(pt), see = this.map.sight(x, z, x + dx * 1.06, z + dz * 1.06), want = see < 1 ? Math.max(0.25, see * 0.93) : 1; this.pull = want < this.pull ? want : this.pull + (want - this.pull) * Math.min(1, dt * 3);
+    const far = this.view === 'far', d = (far ? 9.2 : 5.9) + (s.length - 4) * 0.75 + sp * 0.018 + (c.nitroOn ? 0.5 : 0), h = (far ? 3.3 : 1.85) + s.height * 0.12 + Math.max(0, s.height - 1.9) * 0.6, a = this.camYaw + turn, pt = THREE.MathUtils.clamp(0.02 + L.pitch, -0.25, 0.8), dx = -Math.cos(a) * d * Math.cos(pt), dz = -Math.sin(a) * d * Math.cos(pt), see = this.map.sight(x, z, x + dx * 1.06, z + dz * 1.06), want = see < 1 ? Math.max(0.25, see * 0.93) : 1; this.pull = want < this.pull ? want : this.pull + (want - this.pull) * Math.min(1, dt * 3);
     const px = x + dx * this.pull, pz = z + dz * this.pull; cam.position.set(px + jx, Math.max(0.5, Math.min(ceiling(this.sim.places, px, pz), up + h + Math.sin(pt) * d)), pz + jy); cam.lookAt(x + Math.cos(a) * 2.2, up + s.height * 0.72 + jy, z + Math.sin(a) * 2.2); lens = 57 + Math.min(16, sp * 0.24) + (c.nitroOn ? 6 : 0); this.zoom(lens, dt);
   }
   private zoom(v: number, dt: number) { this.lens += (v - this.lens) * (dt ? Math.min(1, dt * 4) : 1); const fov = this.mode === 'menu' ? this.lens : lensFor(this.lens, this.camera.aspect); if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); } }

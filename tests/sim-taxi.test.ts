@@ -105,7 +105,7 @@ describe('services and giving up', () => {
   it('ask for a car that suits them', () => {
     start('girot'); expect(got('taxiRefused')).toMatchObject([{ reason: 'car' }]);
     career.earn({ money: CAR_COSTS.malibor.price * 2, xp: 1e6 }); sim.command({ do: 'buy', id: 'malibor' }); sim.command({ do: 'take', id: 'malibor' }); start('girot'); until(() => shift().phase === 'offer'); expect(shift().order!.fare).toBeGreaterThan(6000);
-    sim.command({ do: 'take', id: 'mitti' }); run(0.1); expect(sim.modes.taxi.shift).toBeNull(); expect(got('taxiCarRefused')).toMatchObject([{ service: 'girot' }]);
+    sim.command({ do: 'take', id: 'tikan' }); run(0.1); expect(sim.modes.taxi.shift).toBeNull(); expect(got('taxiCarRefused')).toMatchObject([{ service: 'girot' }]);
   });
   it('let the player skip an offer for free', () => { start(); until(() => shift().phase === 'offer'); sim.command({ do: 'taxiSkip' }); expect(shift().phase).toBe('waiting'); expect(career.state.taxi.services).toEqual({}); });
   it('say what giving up costs before the player does it', () => {

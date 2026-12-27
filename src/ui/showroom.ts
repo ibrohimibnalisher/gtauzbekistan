@@ -1,7 +1,8 @@
+import type { CarKind } from '../car/catalog';
 import { CARS, type CarSpec } from '../car/specs';
 import type { CareerCommand, CareerView, Refusal } from '../career/commands';
 import { CAR_COSTS, type CarId } from '../career/rules';
-import { fill, sum, t } from '../i18n';
+import { fill, sum, t, type Key } from '../i18n';
 import { PLACE_LOOKS } from '../place-kinds';
 import { h, veil } from './dom';
 import { distance } from './fuel-panel';
@@ -24,11 +25,15 @@ export interface ShowroomHost {
   drive(id: CarId): void;
 }
 
+/** What the list can be narrowed down to. */
+const GROUPS: [Key, (c: CarSpec, career: CareerView) => boolean][] = [['groupAll', () => true], ['groupMine', (c, career) => career.owns(c.id)], ...([['groupSmall', ['small']], ['groupSedan', ['sedan']], ['groupClassic', ['classic']], ['groupSuv', ['suv']], ['groupSport', ['sport']], ['groupVan', ['van']], ['groupTruck', ['truck']], ['groupBus', ['bus']]] as [Key, CarKind[]][]).map(([k, kinds]): [Key, (c: CarSpec) => boolean] => [k, (c) => kinds.includes(c.kind)])];
+
 /** All cars side by side, one to a row, however many there are. `at` is the row to begin with. */
 export function showroomDialog(host: ShowroomHost, at: CarId, close: () => void): HTMLElement {
   const { career } = host, said = h('p', { class: 'said', role: 'status' }), body = h('tbody'), purse = h('span');
+  let group = 0; const tabs = h('div', { class: 'groups', role: 'group', 'aria-label': t('showroom') }, ...GROUPS.map(([k, fits], i) => h('button', { type: 'button', 'aria-pressed': String(!i), click: (e) => { group = i; tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); draw(); body.closest('.cars')?.scrollTo(0, 0); } }, `${t(k)} ${CARS.filter((c) => fits(c, career)).length}`)));
   const box = h('div', { class: 'panel showroom', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('showroom'), tabindex: '-1' },
-    h('header', {}, h('h2', {}, t('showroom')), purse),
+    h('header', {}, h('h2', {}, t('showroom')), purse), tabs,
     h('div', { class: 'cars' }, h('table', {}, h('thead', {}, h('tr', {}, ...[t('car'), t('power'), t('top'), t('accel'), t('consumption'), t('price')].map((label, i) => h('th', { scope: 'col', colspan: i ? undefined : '2' }, label)), h('th', {}))), body)),
     h('footer', {}, h('div', {}, said, h('p', { class: 'note' }, t('measured'))), h('button', { type: 'button', class: 'plain', click: close }, t('close'))));
   const buy = ({ id, name }: CarSpec) => { const no = host.command({ do: 'buy', id }); said.textContent = no ? whyNot(career, id).join(', ') : fill('bought', { car: name }); draw(); box.focus(); };
@@ -41,10 +46,10 @@ export function showroomDialog(host: ShowroomHost, at: CarId, close: () => void)
   const row = (car: CarSpec) => {
     const { id } = car, { price, level } = CAR_COSTS[id];
     return h('tr', { class: career.owns(id) ? 'mine' : '', 'data-car': id }, h('td', { class: 'pic' }, host.picture(id)), h('th', { scope: 'row' }, h('small', {}, car.maker), car.name),
-      cell(String(car.powerHp), t('hp')), cell(String(car.topSpeed), t('kmh')), cell(car.zeroTo100.toFixed(1), t('sec')), cell(career.fuelPerKm(id).toFixed(1), t('perKm'), fill('fullTank', { km: distance(career.fullRange(id)) })),
+      cell(String(car.powerHp), t('hp')), cell(String(car.topSpeed), t('kmh')), car.zeroTo100 ? cell(car.zeroTo100.toFixed(1), t('sec')) : cell('—', ''), cell(career.fuelPerKm(id).toFixed(1), t('perKm'), fill('fullTank', { km: distance(career.fullRange(id)) })),
       h('td', { class: 'price' }, h('b', {}, sum(price)), h('small', {}, `${t('level')}: ${level}`)), h('td', { class: 'deal' }, ...deal(car)));
   };
-  const draw = () => { purse.textContent = `${t('money')}: ${sum(career.state.money)}   ${t('level')}: ${career.level}`; body.replaceChildren(...FOR_SALE.map(row)); };
+  const draw = () => { purse.textContent = `${t('money')}: ${sum(career.state.money)}   ${t('level')}: ${career.level}`; body.replaceChildren(...FOR_SALE.filter((c) => GROUPS[group][1](c, career)).map(row)); };
   draw(); requestAnimationFrame(() => body.querySelector(`[data-car=${at}]`)?.scrollIntoView({ block: 'nearest' }));
   return veil(box, close);
 }
@@ -53,6 +58,6 @@ export function showroomDialog(host: ShowroomHost, at: CarId, close: () => void)
 export function showroomPanel({ career, browse }: Business): HTMLElement {
   const wanted = FOR_SALE.filter((c) => !career.owns(c.id)), now = wanted.filter((c) => !whyNot(career, c.id).length), next = wanted[0];
   return h('div', { class: 'showroom-panel' }, h('h2', {}, PLACE_LOOKS.showroom.brand),
-    ...(!next ? [h('p', {}, t('ownAll'))] : now.length ? [h('p', {}, fill('affordable', { cars: now.map((c) => c.name).join(', ') }))] : [h('p', {}, fill('wantedCar', { car: next.name })), ...whyNot(career, next.id).map((line) => h('p', { class: 'warn' }, line))]),
+    ...(!next ? [h('p', {}, t('ownAll'))] : now.length ? [h('p', {}, fill('affordable', { cars: now.length > 5 ? `${now.slice(-5).map((c) => c.name).join(', ')}…` : now.map((c) => c.name).join(', ') }))] : [h('p', {}, fill('wantedCar', { car: next.name })), ...whyNot(career, next.id).map((line) => h('p', { class: 'warn' }, line))]),
     h('button', { type: 'button', class: 'go', click: () => browse() }, t('compareCars')));
 }

@@ -40,20 +40,20 @@ describe('buying a car', () => {
   it('is refused with the reason, and changes nothing', () => {
     const poor = game({ xp: 300 }).sim; poor.command({ do: 'buy', id: 'naqsh' }); expect(poor.drain()).toEqual([{ type: 'refused', command: 'buy', reason: 'money' }]);
     const green = game({ money: 1e6 }).sim; green.command({ do: 'buy', id: 'naqsh' }); expect(green.drain()).toEqual([{ type: 'refused', command: 'buy', reason: 'level' }]);
-    for (const sim of [poor, green]) { expect(sim.car.spec.id).toBe('mitti'); expect(sim.career.owns('naqsh')).toBe(false); }
+    for (const sim of [poor, green]) { expect(sim.car.spec.id).toBe('tikan'); expect(sim.career.owns('naqsh')).toBe(false); }
     expect(green.career.state.money).toBe(1e6);
   });
   it('lasts: the car is there after the game was closed, and so is the old one', () => {
     const { sim, career } = game({ xp: 300, money: 95_000 }), box = new Map<string, string>(), storage = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) };
     sim.command({ do: 'buy', id: 'naqsh' }); saveCareer(storage, career);
     const again = new Sim(map, rng(7), { career: loadCareer(storage, []).career });
-    expect(again.car.spec.id).toBe('naqsh'); again.command({ do: 'take', id: 'mitti' }); expect(again.car.spec.id).toBe('mitti'); expect(again.career.owns('naqsh')).toBe(true);
+    expect(again.car.spec.id).toBe('naqsh'); again.command({ do: 'take', id: 'tikan' }); expect(again.car.spec.id).toBe('tikan'); expect(again.career.owns('naqsh')).toBe(true);
   });
 });
 
 describe('the fuel use on show', () => {
-  it.each(['mitti', 'naqsh', 'malibor'] as const)('is what %s really takes in usual driving', (id) => {
-    const { sim, career } = game({ xp: 1e5, money: 1e6 }); if (id !== 'mitti') sim.command({ do: 'buy', id });
+  it.each(['tikan', 'naqsh', 'malibor'] as const)('is what %s really takes in usual driving', (id) => {
+    const { sim, career } = game({ xp: 1e5, money: 1e6 }); if (id !== 'tikan') sim.command({ do: 'buy', id });
     // A long, straight avenue without lights.
     const arc = map.arcs[5274], p = along(arc, 40, laneOffset(arc, 0)); sim.car.place(p.x, p.z, p.h);
     const { odometer } = sim.car, { fuel } = career.car; for (let i = 0; i < 300; i++) sim.step(1 / 30, { ...none, throttle: 0.5 });

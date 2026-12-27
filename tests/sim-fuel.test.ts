@@ -12,7 +12,7 @@ const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', '
 const none: Controls = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false };
 const start = (o: SimOptions = {}) => { const sim = new Sim(map, rng(7), o); sim.command({ do: 'traffic', count: 0 }); return sim; };
 const run = (sim: Sim, s: number, c: Partial<Controls> = {}, dt = 1 / 30) => { const ev: SimEvent[] = []; for (let i = 0; i < s / dt; i++) { sim.step(dt, { ...none, ...c }); ev.push(...sim.drain()); } return ev; };
-const owner = ({ fuel = 5, fuelKind = 'petrol' as FuelKind, damage = 0, id = 'mitti' as CarId, ...rest }: Partial<CareerState> & { fuel?: number; fuelKind?: FuelKind; damage?: number; id?: CarId } = {}) => new Career([], { ...structuredClone(new Career([]).state), current: id, cars: { [id]: { color: 0xf2efe6, fuel, fuelKind, damage, marks: { front: damage, rear: 0, left: 0, right: 0 } } }, ...rest } as CareerState);
+const owner = ({ fuel = 5, fuelKind = 'petrol' as FuelKind, damage = 0, id = 'tikan' as CarId, ...rest }: Partial<CareerState> & { fuel?: number; fuelKind?: FuelKind; damage?: number; id?: CarId } = {}) => new Career([], { ...structuredClone(new Career([]).state), current: id, cars: { [id]: { color: 0xf2efe6, fuel, fuelKind, damage, marks: { front: damage, rear: 0, left: 0, right: 0 } } }, ...rest } as CareerState);
 /** A station a few metres in front of the place where every game starts. */
 const ahead = (d = 6): Place => { const c = start({ places: [] }).car; return { id: 's1', kind: 'station', x: c.x + Math.cos(c.yaw) * d, z: c.z + Math.sin(c.yaw) * d }; };
 
@@ -21,7 +21,7 @@ describe('refuelling', () => {
     const sim = start({ career: owner(), places: [ahead()] }); run(sim, 0.2);
     const money = sim.career.state.money, quote = sim.career.refuelCost('petrol');
     sim.command({ do: 'refuel', kind: 'petrol' });
-    expect(sim.drain()).toEqual([]); expect(sim.career.car.fuel).toBe(35); expect(sim.career.state.money).toBe(money - quote);
+    expect(sim.drain()).toEqual([]); expect(sim.career.car.fuel).toBe(30); expect(sim.career.state.money).toBe(money - quote);
   });
   it('refuses away from a station, at another kind of place, and while the car rolls', () => {
     const refused = (sim: Sim) => { sim.command({ do: 'refuel', kind: 'petrol' }); expect(sim.drain()).toEqual([{ type: 'refused', command: 'refuel', reason: 'place' }]); expect(sim.career.car.fuel).toBeLessThan(6); };
@@ -52,7 +52,7 @@ function cruise(sim: Sim, metres: number, kmh: number, c: Partial<Controls> = {}
 const types = (ev: SimEvent[]) => ev.map((e) => e.type);
 
 describe('burning fuel', () => {
-  const used = (c: Partial<Controls>, id: CarId = 'mitti') => { const sim = start({ career: owner({ fuel: 30, id }), places: [] }); cruise(sim, 500, 50, c); return 30 - sim.career.car.fuel; };
+  const used = (c: Partial<Controls>, id: CarId = 'tikan') => { const sim = start({ career: owner({ fuel: 30, id }), places: [] }); cruise(sim, 500, 50, c); return 30 - sim.career.car.fuel; };
   it('takes more from a driver who floors it than from a gentle one, and most of all with nitro', () => {
     expect(used({ throttle: 0.2 })).toBeGreaterThan(0); expect(used({ throttle: 1 })).toBeGreaterThan(used({ throttle: 0.2 }) * 1.5); expect(used({ throttle: 1, nitro: true })).toBeGreaterThan(used({ throttle: 1 }));
   });
@@ -86,7 +86,7 @@ describe('an empty tank', () => {
   /** Full throttle along the avenue, steered only by keeping the car in its lane. */
   const limp = (sim: Sim, seconds: number) => { const p = along(avenue, 60, laneOffset(avenue, 1)); sim.car.place(p.x, p.z, p.h); const ev = run(sim, seconds, { throttle: 1 }); return { ev, metres: Math.hypot(sim.car.x - p.x, sim.car.z - p.z) }; };
   it('lets even a broke player in a wrecked car get going, forwards and back, in every car', () => {
-    for (const id of ['mitti', 'naqsh', 'malibor'] as const) {
+    for (const id of ['tikan', 'naqsh', 'malibor'] as const) {
       const broke = () => start({ career: owner({ fuel: 0, money: 0, damage: 1, id }), places: [] });
       const sim = broke(); expect(limp(sim, 20).metres).toBeGreaterThan(40); expect(sim.car.kmh).toBeGreaterThan(12);
       const back = broke(), p = along(avenue, 60, laneOffset(avenue, 1)); back.car.place(p.x, p.z, p.h); run(back, 6, { brake: 1 }); expect(back.car.u).toBeLessThan(-0.8);

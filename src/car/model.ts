@@ -1,34 +1,27 @@
 import * as THREE from 'three';
-import { buildBody, buildWheel, type Part, type Parts } from './body';
-import { bakedSeat, type Seat } from './baked';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { cockpit } from './cockpit';
 import { DamageLook } from './damage';
-import { DESIGNS, type Design, type Drawn } from './designs';
+import type { ReadyCar } from './ready';
 import { lit } from '../world/light';
 import type { CarSpec } from './specs';
 
 const M = THREE.MeshStandardMaterial;
-/** Materials shared by every car; paint is made per car or tinted per instance. */
+/** Materials of a car. Its parts bring their own colours; paint is made per car or tinted per instance. */
 export function carMaterials() {
-  const lamp = (color: number, emissive: number) => lit(new M({ color, emissive, emissiveIntensity: 0, roughness: 0.12, metalness: 0.1 }), { reach: 11 }), solid = (o: THREE.MeshStandardMaterialParameters) => lit(new M(o), { reach: 11 });
+  const side = THREE.DoubleSide, solid = (o: THREE.MeshStandardMaterialParameters) => lit(new M({ side, ...o }), { reach: 11 }), lamp = (emissive: number) => solid({ vertexColors: true, emissive, emissiveIntensity: 0, roughness: 0.12, metalness: 0.1 });
   return {
-    trim: solid({ color: 0x0a0b0c, roughness: 0.75, envMapIntensity: 0.5 }),
-    gap: solid({ color: 0x050607, roughness: 0.9 }),
-    inner: solid({ color: 0x3a3b3e, roughness: 0.95 }),
-    cabin: new M({ side: THREE.DoubleSide, color: 0x57524c, roughness: 0.9, emissive: 0x8f8a82, emissiveIntensity: 0 }),
-    glass: new THREE.MeshPhysicalMaterial({ color: 0x0c1416, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.62, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false }),
+    skin: solid({ vertexColors: true, roughness: 0.75, envMapIntensity: 0.6 }), gloss: solid({ vertexColors: true, roughness: 0.3 }), chrome: solid({ vertexColors: true, roughness: 0.18, metalness: 1 }),
+    cabin: new M({ side, vertexColors: true, roughness: 0.9, emissive: 0x8f8a82, emissiveIntensity: 0 }), steer: solid({ vertexColors: true, roughness: 0.7 }),
+    glass: new THREE.MeshPhysicalMaterial({ color: 0x0c1416, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.62, envMapIntensity: 1.5, side, depthWrite: false }),
     /** The clear cover of a headlamp. */
     lens: new THREE.MeshPhysicalMaterial({ color: 0xe8eef2, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.16, envMapIntensity: 1.6, depthWrite: false }),
-    chrome: solid({ color: 0xd5d9dc, roughness: 0.16, metalness: 1 }),
-    lampBowl: solid({ side: THREE.DoubleSide, color: 0xb9c2c8, roughness: 0.14, metalness: 0.75 }),
-    /** Bare grey plastic. */
-    silver: solid({ color: 0x8b8e90, roughness: 0.55, metalness: 0.2 }),
-    head: lamp(0xf5f7f8, 0xfff1d8), tail: lamp(0x8d0f12, 0xff1a10), brake: lamp(0xa81417, 0xff1408), reverse: lamp(0xe6e6e2, 0xffffff),
-    amberL: lamp(0xd87414, 0xff8a00), amberR: lamp(0xd87414, 0xff8a00),
-    tyre: solid({ color: 0x141416, roughness: 0.88 }), rim: solid({ color: 0xc4c9cd, roughness: 0.3, metalness: 0.85 }), dark: solid({ color: 0x0c0d0e, roughness: 0.95 }),
+    head: lamp(0xfff1d8), tail: lamp(0xff1a10), brake: lamp(0xff1408), reverse: lamp(0xffffff), amberL: lamp(0xff8a00), amberR: lamp(0xff8a00),
   };
 }
 export type CarMats = ReturnType<typeof carMaterials>;
 export const paintMaterial = (color: number) => lit(new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.0 }), { reach: 11 });
+export const pictureMaterial = (map: THREE.Texture) => lit(new M({ map, vertexColors: true, roughness: 0.5, side: THREE.DoubleSide }), { reach: 11 });
 
 let plateNo = 0;
 export function plateTexture(text = ['01', ['A 217 KT', 'B 904 OA', 'H 555 TK'][plateNo++ % 3]]) {
@@ -43,10 +36,7 @@ export function plateTexture(text = ['01', ['A 217 KT', 'B 904 OA', 'H 555 TK'][
 
 export interface LightState { low: boolean; high: boolean; brake: boolean; reverse: boolean; left: boolean; right: boolean }
 
-/** The driver's place in a car of our own drawing. */
-const drawnSeat = (d: Design): Seat => ({ eye: d.eye, gauges: [d.hoodRear - 0.462, d.screen.y0 - 0.09, 0.12, 0.33], reach: d.hoodRear - 0.54, ready: false, wheel: null });
-
-/** The detailed car the player drives or looks at in the menu. */
+/** The car the player drives or looks at in the menu. */
 export class CarModel {
   readonly group = new THREE.Group();
   /** Everything that leans on the springs. */
@@ -57,46 +47,48 @@ export class CarModel {
   readonly spinners: THREE.Group[] = [];
   readonly steering = new THREE.Group();
   readonly eye: THREE.Vector3;
-  private cluster = document.createElement('canvas'); private clusterTex: THREE.CanvasTexture; private last = '';
-  private bezel: THREE.Mesh;
+  /** Lamps for models whose own cannot be told from their pictures. */
+  private spots: { front?: THREE.Mesh; rear?: THREE.Mesh } = {};
+  private cluster = document.createElement('canvas'); private clusterTex: THREE.CanvasTexture | null = null; private last = '';
+  /** A plain driver's place, for models that have none, and what of the model gets in its way. */
+  private place: THREE.Group | null = null; private hidden: THREE.Object3D[] = []; private shell: THREE.Material[] = [];
   /** Dents, scratches and broken lamps. */
   readonly damage: DamageLook;
-  constructor(readonly spec: CarSpec, color: number, parts: Parts = buildBody(spec, true)) {
-    const seat = bakedSeat(spec) ?? drawnSeat(DESIGNS[spec.id as Drawn]); this.eye = new THREE.Vector3(...seat.eye);
-    this.paint = paintMaterial(color); if (seat.ready) { this.paint.side = THREE.DoubleSide; this.paint.shadowSide = THREE.BackSide; } // from inside a model one sees the back of its sheet metal
+  constructor(readonly spec: CarSpec, color: number, { meta, pieces, pictures }: ReadyCar) {
+    this.eye = new THREE.Vector3(...meta.eye);
+    this.paint = paintMaterial(color); this.paint.side = THREE.DoubleSide; this.paint.shadowSide = THREE.BackSide; // from inside one sees the back of the sheet metal
+    const maps = Object.fromEntries(Object.entries(pictures).map(([k, map]) => [k, pictureMaterial(map)])), of = (part: string): THREE.Material => part === 'paint' ? this.paint : maps[part] ?? this.mats[part as keyof CarMats] ?? this.mats.skin;
+    this.shell = [this.paint, this.mats.skin, this.mats.gloss, this.mats.chrome, ...Object.values(maps)];
+    for (const { on, part, geometry } of pieces) {
+      if (on !== 'body' || part === 'steer') continue; const clear = part === 'glass' || part === 'lens', m = new THREE.Mesh(geometry, of(part));
+      m.castShadow = part === 'paint' || part === 'skin' || part === 'glass' || part in pictures; m.receiveShadow = !clear; if (clear) m.renderOrder = 3;
+      m.name = part; this.body.add(m); if (clear || part === 'cabin' || meta.cockpit === 'alone') this.hidden.push(m);
+    }
     const plate = lit(new M({ map: plateTexture(), roughness: 0.5 }), { reach: 11 });
-    for (const k of Object.keys(parts) as Part[]) {
-      const mat = k === 'paint' ? this.paint : k === 'plate' || k === 'plateRear' ? plate : this.mats[k];
-      const m = new THREE.Mesh(parts[k], mat);
-      m.castShadow = k === 'paint' || k === 'trim' || k === 'glass'; m.receiveShadow = k !== 'glass' && k !== 'lens'; if (k === 'glass' || k === 'lens') m.renderOrder = 3;
-      m.name = k; this.body.add(m);
-    }
+    meta.plates.forEach(([x, y], i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.11).rotateY(i ? -Math.PI / 2 : Math.PI / 2).translate(x, y, 0), plate); m.name = i ? 'plateRear' : 'plate'; this.body.add(m); });
     this.group.add(this.body); this.damage = new DamageLook(spec, this.body, this.paint);
-    const w = buildWheel(spec, true);
-    for (const [ax, s] of [[1, -1], [1, 1], [-1, -1], [-1, 1]]) {
-      const pivot = new THREE.Group(), spin = new THREE.Group();
-      for (const k of ['tyre', 'rim', 'dark'] as const) { const m = new THREE.Mesh(w[k], this.mats[k]); m.castShadow = k === 'tyre'; m.receiveShadow = true; spin.add(m); }
-      if (s < 0) spin.rotation.y = Math.PI; const holder = new THREE.Group(); holder.add(spin); pivot.add(holder);
-      pivot.position.set((ax * spec.wheelbase) / 2, spec.wheelRadius, (s * spec.track) / 2); this.group.add(pivot); this.wheels.push(pivot); this.spinners.push(holder);
-    }
-    // Steering wheel and live instruments.
-    const { x: ex, y: ey, z: ez } = this.eye, R = 0.185, col = new THREE.Group();
-    if (seat.wheel) { const { geometry, at, turn } = seat.wheel; this.steering.add(new THREE.Mesh(geometry, this.mats.trim)); col.position.set(...at); col.rotation.setFromRotationMatrix(turn); col.add(this.steering); } else {
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.0155, 12, 48), this.mats.trim), boss = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.062, 0.045, 24).rotateX(Math.PI / 2), this.mats.trim);
-      this.steering.add(rim, boss);
-      for (const a of [0, Math.PI, -Math.PI / 2]) { const s = new THREE.Mesh(new THREE.BoxGeometry(R - 0.03, 0.03, 0.014), this.mats.trim); s.position.set(Math.cos(a) * R * 0.55, Math.sin(a) * R * 0.55, 0); s.rotation.z = a; this.steering.add(s); }
-      col.position.set(Math.min(seat.reach, ex + 0.56), ey - 0.33, ez); col.rotation.set(0, -Math.PI / 2, 0); const tilt = new THREE.Group(); tilt.rotation.x = -0.42; tilt.add(this.steering); col.add(tilt);
-    }
-    this.body.add(col);
-    this.cluster.width = 512; this.cluster.height = 208; this.clusterTex = new THREE.CanvasTexture(this.cluster); this.clusterTex.colorSpace = THREE.SRGBColorSpace;
-    const [gx, gy, lean, width] = seat.gauges;
-    this.bezel = new THREE.Mesh(new THREE.PlaneGeometry(width, width * 0.406), new THREE.MeshBasicMaterial({ map: this.clusterTex, toneMapped: false }));
-    this.bezel.position.set(gx, gy, ez); this.bezel.rotation.y = -Math.PI / 2; this.bezel.rotateX(-lean); this.body.add(this.bezel);
+    const spot = ([x, y, z]: [number, number, number], s: 1 | -1, color: number) => { const m = new THREE.Mesh(mergeGeometries([1, -1].map((k) => new THREE.CircleGeometry(0.07, 20).rotateY((s * Math.PI) / 2).translate(x, y, k * z)))!, new THREE.MeshBasicMaterial({ color, toneMapped: false })); m.visible = false; this.body.add(m); return m; };
+    if (meta.glow) this.spots.front = spot(meta.glow, 1, 0xfff4dc); if (meta.glowback) this.spots.rear = spot(meta.glowback, -1, 0xff2010);
+    const two = pieces.some((p) => p.on === 'wheel1');
+    meta.axles.forEach((x, i) => { for (const s of [-1, 1]) {
+      const pivot = new THREE.Group(), spin = new THREE.Group(), holder = new THREE.Group();
+      for (const p of pieces) if (p.on === (two && i ? 'wheel1' : 'wheel0')) { const m = new THREE.Mesh(p.geometry, of(p.part)); m.castShadow = m.receiveShadow = true; spin.add(m); }
+      if (s < 0) spin.rotation.y = Math.PI; holder.add(spin); pivot.add(holder); pivot.position.set(x, meta.radius, (s * meta.track) / 2); this.group.add(pivot); this.wheels.push(pivot); this.spinners.push(holder);
+    } });
+    const col = new THREE.Group(), wheel = pieces.filter((p) => p.part === 'steer');
+    if (meta.steering && wheel.length) { for (const p of wheel) this.steering.add(new THREE.Mesh(p.geometry, this.mats.steer)); col.position.set(...meta.steering.at); col.rotation.setFromRotationMatrix(new THREE.Matrix4().makeBasis(...(meta.steering.axes.map((v) => new THREE.Vector3(...v)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3]))); col.add(this.steering); this.body.add(col); }
+    if (meta.cockpit) { this.place = cockpit(spec, this.eye, this.steering, this.instruments(0.3)); this.place.visible = false; this.body.add(this.place); }
+    else if (meta.gauges) { const [x, y, lean, width] = meta.gauges, g = this.instruments(width); g.position.set(x, y, this.eye.z); g.rotation.y = -Math.PI / 2; g.rotateX(-lean); this.body.add(g); }
     this.gauges(0, 0, 'N', 0.7, { low: false, high: false, brake: false, reverse: false, left: false, right: false }, false);
+  }
+  /** The live dials, on a plate that faces the driver. */
+  private instruments(width: number) {
+    this.cluster.width = 512; this.cluster.height = 208; this.clusterTex = new THREE.CanvasTexture(this.cluster); this.clusterTex.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.Mesh(new THREE.PlaneGeometry(width, width * 0.406), new THREE.MeshBasicMaterial({ map: this.clusterTex, toneMapped: false }));
   }
   setColor(c: number) { this.paint.color.set(c); }
   gauges(kmh: number, rpm: number, gear: string, fuel: number, l: LightState, night: boolean) {
-    const key = [kmh | 0, (rpm / 60) | 0, gear, l.low, l.high, l.left, l.right, night].join(); if (key === this.last) return; this.last = key;
+    if (!this.clusterTex) return; const key = [kmh | 0, (rpm / 60) | 0, gear, l.low, l.high, l.left, l.right, night].join(); if (key === this.last) return; this.last = key;
     const g = this.cluster.getContext('2d')!, W = 512, H = 208, ink = night ? '#ffd9a0' : '#f2efe6';
     g.fillStyle = night ? '#0a1c20' : '#0d1113'; g.fillRect(0, 0, W, H);
     const dial = (cx: number, max: number, val: number, step: number, lab: (v: number) => string, red = Infinity) => {
@@ -117,7 +109,15 @@ export class CarModel {
     m.head.emissiveIntensity = l.high ? 9 : l.low ? 5 : 0; m.tail.emissiveIntensity = running ? 1.4 : 0; m.brake.emissiveIntensity = l.brake ? 6 : running ? 1 : 0;
     m.reverse.emissiveIntensity = l.reverse ? 3 : 0; m.amberL.emissiveIntensity = l.left ? 5 : 0; m.amberR.emissiveIntensity = l.right ? 5 : 0;
     m.cabin.emissiveIntensity = 0.16 - night * 0.12;
+    if (this.spots.front) this.spots.front.visible = running; if (this.spots.rear) { this.spots.rear.visible = running || l.brake; (this.spots.rear.material as THREE.MeshBasicMaterial).color.setHex(l.brake ? 0xff2010 : 0x8a0c08); }
   }
   /** Glass seen from the driver's seat should barely darken the road. */
-  cabinView(on: boolean) { const g = this.body.getObjectByName('glass'); if (g) g.castShadow = !on; this.mats.glass.opacity = on ? 0.1 : 0.62; this.mats.glass.envMapIntensity = on ? 0.25 : 1.5; }
+  cabinView(on: boolean, bonnet = false) {
+    const g = this.body.getObjectByName('glass'); if (g) { g.castShadow = !on; g.visible = !bonnet && !(on && this.place); } this.mats.glass.opacity = on ? 0.1 : 0.62; this.mats.glass.envMapIntensity = on ? 0.25 : 1.5;
+    if (!this.place || this.place.visible === on) return;
+    // A model without a cabin is only a shell: seen from inside, its walls make way for the plain driver's place, and all of it does ('alone') where something would stand in the way.
+    this.place.visible = on; for (const o of this.hidden) o.visible = !on; for (const m of this.shell) { m.side = on ? THREE.FrontSide : THREE.DoubleSide; m.needsUpdate = true; }
+  }
+  /** Frees what belongs to this car alone; its meshes are freed by `unload` in ready.ts. */
+  dispose() { for (const m of [this.paint, ...this.shell, ...Object.values(this.mats)]) m.dispose(); this.clusterTex?.dispose(); }
 }

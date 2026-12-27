@@ -3,12 +3,12 @@ import { Career, type CareerState } from './career';
 import type { Checkpoint } from './checkpoints';
 import { newTaxiRecord } from '../taxi/record';
 import { SERVICES } from '../taxi/rules';
-import { CAR_COSTS, FUELS } from './rules';
+import { CAR_COSTS, FIRST_CAR, FUELS } from './rules';
 
 /** Where the settings are stored. Up to version 3 they held the colours, `{ colors: { mitti: 0xf2efe6 } }`, free to change. They are only read here, never removed: a career is not stored again until something changes. */
 export const SETTINGS_KEY = 'toshkent-kochalari';
 const KEY = `${SETTINGS_KEY}.career`;
-const VERSION = 6;
+const VERSION = 7;
 /** Step n turns a version n save into version n + 1. Add one, and a fixture in tests, whenever CareerState changes. */
 const MIGRATIONS: Record<number, (state: any, oldColor: OldColor) => unknown> = {
   1: (s) => ({ ...s, stop: null }),
@@ -17,7 +17,19 @@ const MIGRATIONS: Record<number, (state: any, oldColor: OldColor) => unknown> = 
   3: (s, oldColor) => ({ ...s, cars: Object.fromEntries(Object.entries<any>(s.cars).map(([id, c]) => [id, { ...c, color: oldColor(id) }])) }),
   4: (s) => ({ ...s, stop: s.stop && { ...s.stop, refusing: false } }),
   5: (s) => ({ ...s, taxi: newTaxiRecord() }),
+  6: (s) => withoutDrawnCars(s),
 };
+
+/** Cars that were drawn by hand and have left the game, with what they cost. */
+const DRAWN: Record<string, number> = { mitti: 65_000, chaqmoq: 105_000, qobil: 145_000, yoqut: 175_000, chagalay: 190_000, izchi: 215_000, manzil: 225_000, chaqqon: 250_000, yulduz: 260_000, sarbon: 340_000, xon: 560_000 };
+/** Their price is paid back, except that the first car, which was a gift, becomes today's first car. */
+function withoutDrawnCars(s: any) {
+  const cars = { ...s.cars }; let { money, current } = s;
+  if (cars.mitti && !cars[FIRST_CAR]) { const tank = CAR_COSTS[FIRST_CAR].tank * FUELS[cars.mitti.fuelKind as keyof typeof FUELS].tank; cars[FIRST_CAR] = { ...cars.mitti, color: carById(FIRST_CAR).colors[0], fuel: Math.min(cars.mitti.fuel, tank) }; delete cars.mitti; }
+  for (const [id, price] of Object.entries(DRAWN)) if (cars[id]) { delete cars[id]; money += price; }
+  if (!cars[current]) current = cars[FIRST_CAR] ? FIRST_CAR : Object.keys(cars)[0];
+  return { ...s, cars, money, current };
+}
 
 type OldColor = (id: string) => number;
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
@@ -43,7 +55,7 @@ function freeKey(storage: Storage) { let n = 1; while (storage.getItem(`${KEY}.u
 
 export function loadCareer(storage: Storage, checkpoints: Checkpoint[]): { career: Career; status: 'new' | 'loaded' | 'unreadable' } {
   let text: string | null = null; const oldColor = oldColors(storage);
-  const fresh = () => { const c = new Career(checkpoints); for (const [id, car] of Object.entries(c.state.cars)) car.color = oldColor(id); return c; };
+  const fresh = () => { const c = new Career(checkpoints); for (const [id, car] of Object.entries(c.state.cars)) car!.color = oldColor(id); return c; };
   try { text = storage.getItem(KEY); } catch { /* storage is blocked: play without saving */ }
   if (text === null) return { career: fresh(), status: 'new' };
   const state = read(text, oldColor);

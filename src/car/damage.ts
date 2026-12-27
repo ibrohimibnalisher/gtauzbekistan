@@ -11,11 +11,11 @@ const uneven = (a: number, b: number) => 0.5 + 0.25 * Math.sin(a * 2.1 + 1.3 * M
 const look = (mark: number) => Math.min(1, (mark * 2) ** 0.6);
 /** Marks from which the first and the second lamp of an end are broken. */
 const LAMP = [0.1, 0.3];
-const LAMPS = { front: ['head', 'lampBowl'], rear: ['tail', 'brake'] } as const;
+const LAMPS = { front: ['head'], rear: ['tail', 'brake'] } as const;
 
 /** Bends the sheet metal of a car, scratches its paint and breaks its lamps where it was hit. */
 export class DamageLook {
-  private rest = new Map<THREE.Mesh, { at: Float32Array; normal: Float32Array }>(); private wear: THREE.BufferAttribute; private shown = ''; private bad: Marks = NONE;
+  private rest = new Map<THREE.Mesh, { at: Float32Array; normal: Float32Array }>(); private wear: THREE.BufferAttribute | null = null; private shown = ''; private bad: Marks = NONE;
   private lamps: Record<'front' | 'rear', { mesh: THREE.Mesh; whole: THREE.Material }[]> = { front: [], rear: [] };
   private broken = new THREE.MeshStandardMaterial({ color: 0x0b0c0d, roughness: 0.95 });
   /** Headlamps that still work. */
@@ -24,7 +24,8 @@ export class DamageLook {
     const mesh = (name: string) => body.getObjectByName(name) as THREE.Mesh | undefined;
     for (const end of ['front', 'rear'] as const) for (const name of LAMPS[end]) { const m = mesh(name); if (m) { halves(m.geometry); this.lamps[end].push({ mesh: m, whole: m.material as THREE.Material }); } }
     for (const o of body.children) if (o instanceof THREE.Mesh && o.name && o.name !== 'cabin') { const g = o.geometry.attributes; this.rest.set(o, { at: g.position.array.slice(), normal: g.normal.array.slice() }); }
-    const g = mesh('paint')!.geometry, { at } = this.rest.get(mesh('paint')!)!; this.wear = new THREE.BufferAttribute(new Float32Array(at.length / 3), 1); g.setAttribute('wear', this.wear); g.setAttribute('rest', new THREE.BufferAttribute(at, 3)); scratched(paint);
+    const skin = mesh('paint'); if (!skin) return; // its paint is part of its pictures and only gets dents
+    const at = this.rest.get(skin)!.at; this.wear = new THREE.BufferAttribute(new Float32Array(at.length / 3), 1); skin.geometry.setAttribute('wear', this.wear); skin.geometry.setAttribute('rest', new THREE.BufferAttribute(at, 3)); scratched(paint);
   }
   show(marks: Marks = NONE) {
     const key = SIDES.map((s) => marks[s].toFixed(2)).join(); if (key === this.shown) return; const first = !this.shown; this.shown = key;
@@ -36,11 +37,11 @@ export class DamageLook {
     this.headlamps = 2 - Number(left[0]) - Number(right[0]);
   }
   private bend(mesh: THREE.Mesh, { at, normal }: { at: Float32Array; normal: Float32Array }) {
-    const { position, normal: turned } = mesh.geometry.attributes, P = position.array, N = turned.array, wear = mesh.name === 'paint' ? this.wear.array : null, lined = mesh.name === 'inner' || mesh.name === 'gap';
+    const { position, normal: turned } = mesh.geometry.attributes, P = position.array, N = turned.array, wear = mesh.name === 'paint' && this.wear ? this.wear.array : null;
     const p = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0], E = 0.02; P.set(at); N.set(normal);
     for (let i = 0; i < at.length; i += 3) {
       const x = at[i], y = at[i + 1], z = at[i + 2], w = this.touch(x, y, z); if (wear) wear[i / 3] = w; if (w < 0.004) continue;
-      this.move(x, y, z, p); P[i] = p[0]; P[i + 1] = p[1]; P[i + 2] = p[2]; if (lined) continue;
+      this.move(x, y, z, p); P[i] = p[0]; P[i + 1] = p[1]; P[i + 2] = p[2];
       // Two points beside this one move too, and show how the surface has turned.
       const nx = normal[i], ny = normal[i + 1], nz = normal[i + 2], flat = Math.abs(ny) > 0.9;
       let ax = flat ? 0 : -nz, ay = flat ? nz : 0, az = flat ? -ny : nx; const l = E / Math.hypot(ax, ay, az); ax *= l; ay *= l; az *= l;
@@ -48,7 +49,7 @@ export class DamageLook {
       const ux = a[0] - p[0], uy = a[1] - p[1], uz = a[2] - p[2], vx = b[0] - p[0], vy = b[1] - p[1], vz = b[2] - p[2], mx = uy * vz - uz * vy, my = uz * vx - ux * vz, mz = ux * vy - uy * vx, m = (mx * nx + my * ny + mz * nz < 0 ? -1 : 1) / (Math.hypot(mx, my, mz) || 1);
       N[i] = mx * m; N[i + 1] = my * m; N[i + 2] = mz * m;
     }
-    position.needsUpdate = turned.needsUpdate = true; if (wear) this.wear.needsUpdate = true;
+    position.needsUpdate = turned.needsUpdate = true; if (wear) this.wear!.needsUpdate = true;
   }
   private front = 0; private rear = 0; private side = 0; private hood = 0;
   /**
@@ -73,9 +74,9 @@ export class DamageLook {
 
 /** Sorts a lamp's triangles into the left and the right one, so that each can have its own material. */
 function halves(g: THREE.BufferGeometry) {
-  const p = g.attributes.position.array, side: number[][] = [[], []]; for (let i = 0; i < p.length; i += 9) side[p[i + 2] + p[i + 5] + p[i + 8] < 0 ? 0 : 1].push(i);
-  for (const a of Object.values(g.attributes) as THREE.BufferAttribute[]) { const old = a.array.slice(); [...side[0], ...side[1]].forEach((from, i) => a.array.set(old.subarray(from, from + 9), i * 9)); }
-  g.clearGroups(); g.addGroup(0, side[0].length * 3, 0); g.addGroup(side[0].length * 3, side[1].length * 3, 1);
+  const p = g.attributes.position.array, index = g.index!, I = index.array, side: number[][] = [[], []]; for (let i = 0; i < I.length; i += 3) side[p[I[i] * 3 + 2] + p[I[i + 1] * 3 + 2] + p[I[i + 2] * 3 + 2] < 0 ? 0 : 1].push(I[i], I[i + 1], I[i + 2]);
+  I.set([...side[0], ...side[1]]); index.needsUpdate = true;
+  g.clearGroups(); g.addGroup(0, side[0].length, 0); g.addGroup(side[0].length, side[1].length, 1);
 }
 /** Lets bare metal and primer show through the paint where the `wear` of the skin is high. */
 function scratched(m: THREE.MeshPhysicalMaterial) {

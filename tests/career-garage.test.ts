@@ -4,8 +4,8 @@ import { drive, crash } from './career-helpers';
 
 describe('fuel', () => {
   it('burns with distance, faster in the thirstier car', () => {
-    const used = (id: 'mitti' | 'malibor') => { const c = new Career([]); c.earn({ money: 1e6, xp: 1e5 }); c.buyCar('malibor'); c.takeCar(id); const full = c.car.fuel; drive(c, 5); return full - c.car.fuel; };
-    expect(used('mitti')).toBeGreaterThan(0); expect(used('malibor')).toBeGreaterThan(used('mitti'));
+    const used = (id: 'tikan' | 'malibor') => { const c = new Career([]); c.earn({ money: 1e6, xp: 1e5 }); c.buyCar('malibor'); c.takeCar(id); const full = c.car.fuel; drive(c, 5); return full - c.car.fuel; };
+    expect(used('tikan')).toBeGreaterThan(0); expect(used('malibor')).toBeGreaterThan(used('tikan'));
   });
   it('announces an empty tank once and leaves just enough power to crawl', () => {
     const c = new Career([]), events = drive(c, 400).filter((e) => e.type === 'outOfFuel');
@@ -70,7 +70,7 @@ describe('damage and repair', () => {
 describe('buying cars', () => {
   it('starts with the small car only', () => {
     const c = new Career([]);
-    expect(c.state.current).toBe('mitti'); expect(c.owns('mitti')).toBe(true); expect(c.owns('naqsh')).toBe(false);
+    expect(c.state.current).toBe('tikan'); expect(c.owns('tikan')).toBe(true); expect(c.owns('naqsh')).toBe(false);
     expect(c.takeCar('naqsh')).toEqual({ ok: false, reason: 'notOwned' });
   });
   it('asks for the level first, then the money', () => {
@@ -85,6 +85,6 @@ describe('buying cars', () => {
   it('remembers fuel and damage per car', () => {
     const c = new Career([]); crash(c, 12); const hurt = c.car.damage;
     c.earn({ money: 1e6, xp: 1e5 }); c.buyCar('naqsh'); expect(c.car.damage).toBe(0);
-    c.takeCar('mitti'); expect(c.car.damage).toBe(hurt);
+    c.takeCar('tikan'); expect(c.car.damage).toBe(hurt);
   });
 });

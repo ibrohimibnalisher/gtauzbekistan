@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { buildBody, buildWheel, type Part } from './car/body';
-import { carById } from './car/specs';
+import { loaded } from './car/ready';
 import { FUELS, type FuelKind } from './career/rules';
 import { sign } from './i18n';
 import { drawPlaceIcon, PLACE_LOOKS } from './place-kinds';
@@ -75,12 +74,14 @@ function workshop(): Model {
     signs: [{ face: board, at: [plate(3.2, 1.6, -Math.PI / 2, -5.77, high + 1.35, mid - 0.2), plate(3.2, 1.6, Math.PI / 2, -5.43, high + 1.35, mid - 0.2)] }, { face: name, at: [plate(7.4, 0.7, Math.PI, 0, high - 0.35, front - 0.09)] }],
   };
 }
-/** One of our cars as painted parts, standing along the street. */
+/** One of our cars as painted parts, standing along the street. Its light model has to be loaded already; without it the spot stays empty. */
 function parked(id: string, x: number, y: number, z: number, color: number): THREE.BufferGeometry[] {
-  const spec = carById(id), put = (g: THREE.BufferGeometry, hex: number) => paint(g.translate(x, y, z), hex), w = buildWheel(spec, false);
-  const COLOR: Partial<Record<Part, number>> = { paint: color, glass: 0x1a262b, chrome: 0xc3c9cc, head: 0xe8ecee, lampBowl: 0xb9c2c8, tail: 0x8d0f12, brake: 0x8d0f12, amberL: 0xd87414, amberR: 0xd87414, reverse: CREAM, plate: CREAM, plateRear: CREAM };
-  const wheels = [-1, 1].flatMap((ax) => [-1, 1].flatMap((s) => ([[w.tyre, DARK], [w.rim, 0xb4babe], [w.dark, DARK]] as const).map(([g, hex]) => { const o = g.clone(); if (s < 0) o.rotateY(Math.PI); return put(o.translate((ax * spec.wheelbase) / 2, spec.wheelRadius, (s * spec.track) / 2), hex); })));
-  return [...Object.entries(buildBody(spec, false)).map(([k, g]) => put(g, COLOR[k as Part] ?? DARK)), ...wheels];
+  const car = loaded(id, 'light'); if (!car) return []; const { axles, radius, track } = car.meta;
+  return car.pieces.flatMap(({ on, part, geometry }) => {
+    const plain = () => { const g = geometry.toNonIndexed(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); return part === 'paint' ? paint(g, color) : part === 'glass' ? paint(g, 0x1a262b) : g; };
+    if (on === 'body') return [plain().translate(x, y, z)];
+    return axles.flatMap((ax) => [-1, 1].map((s) => { const g = plain(); if (s < 0) g.rotateY(Math.PI); return g.translate(x + ax, y + radius, z + (s * track) / 2); }));
+  });
 }
 /** Jilov ("the reins"), a showroom that exists only in this game: an open hall with two cars on show. */
 function showroom(): Model {

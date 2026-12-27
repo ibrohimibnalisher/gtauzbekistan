@@ -1,3 +1,4 @@
+import { opened } from './career-helpers';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Career, type CareerState, type StopReason } from '../src/career/career';
@@ -76,10 +77,10 @@ describe('levels', () => {
     expect(game({ xp: 19_500 }).sim.career.levelProgress).toEqual({ xp: 19_500, from: 19_000, next: null });
   });
   it('tell which car a new one opens', () => {
-    expect(roll(game({ xp: 290, cleanKm: 0.995 }).sim)).toContainEqual({ type: 'levelUp', level: 3, opens: ['naqsh', 'chaqmoq'] });
-    expect(roll(game({ xp: 90, cleanKm: 0.995 }).sim)).toContainEqual({ type: 'levelUp', level: 2, opens: ['damdor'] });
+    expect(roll(game({ xp: 290, cleanKm: 0.995 }).sim)).toContainEqual({ type: 'levelUp', level: 3, opens: opened(3) });
+    expect(roll(game({ xp: 90, cleanKm: 0.995 }).sim)).toContainEqual({ type: 'levelUp', level: 2, opens: opened(2) });
   });
   it('are announced one by one when a big reward passes several', () => {
-    expect(game().career.earn({ money: 0, xp: 300 })).toEqual([{ type: 'levelUp', level: 2, opens: ['damdor'] }, { type: 'levelUp', level: 3, opens: ['naqsh', 'chaqmoq'] }]);
+    expect(game().career.earn({ money: 0, xp: 300 })).toEqual([{ type: 'levelUp', level: 2, opens: opened(2) }, { type: 'levelUp', level: 3, opens: opened(3) }]);
   });
 });

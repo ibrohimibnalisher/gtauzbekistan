@@ -1,3 +1,4 @@
+import { ROWS, type Row } from '../car/catalog';
 import type { CarId } from '../career/rules';
 
 /** Tuning for taxi and delivery work. Numbers here are ours and meant to be adjusted after play. */
@@ -23,12 +24,9 @@ export const SERVICES: Record<ServiceId, Service> = {
   xurjun: { brand: 'Xurjun', color: '#ff9a62', kind: 'food', carClass: 1, base: 3000, perKm: 1200, wait: [3, 7], cancel: 3 },
 };
 export const SERVICE_IDS = Object.keys(SERVICES) as ServiceId[];
-/** 1: any car, 2: roomy, 3: large and quick. */
-export const CAR_CLASS: Record<CarId, 1 | 2 | 3> = {
-  mitti: 1, tikan: 1, damdor: 1, chaqmoq: 1, chagalay: 1,
-  naqsh: 2, gavhar: 2, qobil: 2, yoqut: 2, izchi: 2, manzil: 2, chaqqon: 2, yulduz: 2,
-  malibor: 3, sarbon: 3, xon: 3,
-};
+/** 0: no taxi at all, 1: any car, 2: roomy, 3: large and quick. */
+const classOf = ([, , , kind, , , , , , price]: Row): 0 | 1 | 2 | 3 => kind === 'truck' || kind === 'bus' ? 0 : kind === 'sedan' || kind === 'suv' || kind === 'van' ? (price >= 300_000 ? 3 : price >= 85_000 ? 2 : 1) : kind === 'sport' ? 2 : 1;
+export const CAR_CLASS: Record<CarId, 0 | 1 | 2 | 3> = Object.fromEntries(ROWS.map((r) => [r[0], classOf(r)]));
 export const serves = (service: ServiceId, car: CarId) => CAR_CLASS[car] >= SERVICES[service].carClass;
 
 /** Stars written when the player gives up with the passenger or the meal already in the car. */
