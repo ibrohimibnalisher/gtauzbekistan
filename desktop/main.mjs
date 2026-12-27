@@ -43,6 +43,13 @@ function open() {
   win.webContents.on('before-input-event', (event, key) => { if (key.type === 'keyDown' && key.code === 'F11' && !key.isAutoRepeat) { win.setFullScreen(!win.isFullScreen()); event.preventDefault(); } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (event) => { if (!event.url.startsWith(HOME)) event.preventDefault(); });
+  // A closing page gets only a moment to save, and a busy one misses it: ask for the save first, then close.
+  let saved = false;
+  win.on('close', async (event) => {
+    if (saved || win.webContents.isCrashed()) return; event.preventDefault();
+    await Promise.race([win.webContents.executeJavaScript("dispatchEvent(new Event('pagehide')); 1").catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
+    if (win.isDestroyed()) return; win.webContents.session.flushStorageData(); saved = true; win.close();
+  });
   if (check) { const errors = []; win.webContents.on('console-message', (e) => { if (e.level === 'error') errors.push(e.message); }); win.webContents.once('did-finish-load', () => report(win, errors)); }
   win.loadURL(`${HOME}index.html`); return win;
 }
