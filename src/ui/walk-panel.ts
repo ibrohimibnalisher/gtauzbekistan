@@ -7,7 +7,7 @@ import { h } from './dom';
 import type { Notice } from './notices';
 
 export interface WalkHost { act(a: 'door'): void; readonly walker: Walker | null; readonly chance: Chance | null; /** Null when it was bought, otherwise why not. */ buyGood(id: string): string | null; readonly career: CareerView }
-const DO: Record<Exclude<Chance['do'], 'buy'>, Key> = { leaveCar: 'doLeaveCar', getIn: 'doGetIn', goIn: 'doGoIn', goOut: 'doGoOut' };
+const DO: Record<Exclude<Chance['do'], 'buy'>, Key> = { leaveCar: 'doLeaveCar', getIn: 'doGetIn', goIn: 'doGoIn', goOut: 'doGoOut', goUp: 'doGoUp', goDown: 'doGoDown' };
 
 /** On foot: what the door key would do now, how much strength is left, and what is for sale at the till. */
 export class WalkPanel {

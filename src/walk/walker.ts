@@ -8,7 +8,7 @@ import { roomOf, type Room } from './room';
 /** Where the player wants to go: a direction on the ground, no longer than 1. */
 export interface Steps { x: number; z: number; run: boolean }
 /** What the key at the door would do now. */
-export type Chance = { do: 'leaveCar' | 'getIn' | 'goOut' | 'buy' } | { do: 'goIn'; venue: Venue };
+export type Chance = { do: 'leaveCar' | 'getIn' | 'goOut' | 'buy' | 'goUp' | 'goDown' } | { do: 'goIn'; venue: Venue };
 const WALK = 2.1, RUN = 5.4, GIRTH = 0.3, /** Seconds one can run from full strength, and rests until it is back. */ BREATH = 22, REST = 14;
 
 /** The player on foot, in the street or inside a place. Knows nothing about graphics. */
@@ -25,11 +25,13 @@ export class Walker {
   }
   goIn(venue: Venue) { this.inside = { venue, room: roomOf(venue) }; this.x = 0; this.z = 1.9; this.yaw = Math.PI / 2; this.v = 0; }
   goOut() { const v = this.inside!.venue, p = before(v, 1.1); this.inside = null; this.x = p.x; this.z = p.z; this.yaw = v.heading; this.v = 0; }
+  /** By lift between the hall of a hotel and the room upstairs. */
+  ride(up: boolean) { const at = this.inside!; at.room = roomOf(at.venue, up); const { lift } = at.room; this.x = lift!.x; this.z = lift!.z + (up ? 0.6 : -0.6); this.yaw = up ? Math.PI / 2 : -Math.PI / 2; this.v = 0; }
   /** Food and drink give strength back. */
   eat(energy: number) { this.breath = Math.min(1, this.breath + energy); }
 
   chance(car: CarBody): Chance | null {
-    if (this.inside) { const { till } = this.inside.room; return this.z < 2.2 && Math.abs(this.x) < 1.4 ? { do: 'goOut' } : Math.hypot(till.x - this.x, till.z - this.z) < 1.3 ? { do: 'buy' } : null; }
+    if (this.inside) { const { till, lift, suite } = this.inside.room; if (lift && Math.hypot(lift.x - this.x, lift.z - this.z) < 1.2) return { do: suite ? 'goDown' : 'goUp' }; if (suite) return null; return this.z < 2.2 && Math.abs(this.x) < 1.4 ? { do: 'goOut' } : Math.hypot(till.x - this.x, till.z - this.z) < 1.3 ? { do: 'buy' } : null; }
     if (Math.hypot(this.x - this.from.x, this.z - this.from.z) > 20) { this.from = { x: this.x, z: this.z }; this.near = this.map.venues.filter((v) => Math.hypot(v.x - this.x, v.z - this.z) < 30); }
     let best: Venue | null = null, d = 2.3; for (const v of this.near) { const p = before(v, 0.6), e = Math.hypot(p.x - this.x, p.z - this.z); if (e < d) { d = e; best = v; } }
     if (best) return { do: 'goIn', venue: best };

@@ -167,7 +167,7 @@ const found = new WeakMap<Square, [string, number[], number[][]][]>();
 /** Houses of a square that are known by sight, with their outlines. */
 function sites(q: Square) {
   let out = found.get(q); if (out) return out; found.set(q, (out = []));
-  for (const [k, { x, z, open }] of Object.entries(SITES)) if (q.holds(x, z)) { if (open) { out.push([k, [], []]); continue; } const b = q.raw.buildings.find((o) => !o[1] && inside(o[6][0], x * 10, z * 10)); if (b) out.push([k, b[6][0], b[6]]); }
+  for (const [k, { x, z, open, h }] of Object.entries(SITES)) if (q.holds(x, z)) { if (open) { out.push([k, [], []]); continue; } const b = q.raw.buildings.find((o) => !o[1] && (!h || Math.abs(o[0] - h * 10) < 1) && inside(o[6][0], x * 10, z * 10)); if (b) out.push([k, b[6][0], b[6]]); }
   return out;
 }
 const BEAM = lin(0xe9e4d8);
