@@ -1,6 +1,6 @@
 # Toshkent Ko'chalari
 
-Toshkent markazida mashina haydash haqidagi brauzer o'yini. Modellar, ovozlar va kod o'zimizniki. Atamalar [GLOSSARY.md](GLOSSARY.md) da, qarorlar [docs/adr](docs/adr) da.
+Toshkent markazida mashina haydash haqidagi brauzer o'yini. Kod, ovozlar va ko'pchilik modellar o'zimizniki, to'rtta mashina modeli tayyor olingan (pastda). Atamalar [GLOSSARY.md](GLOSSARY.md) da, qarorlar [docs/adr](docs/adr) da.
 
 ## Ishga tushirish
 
@@ -32,8 +32,23 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/world/`: xarita, yo'l topish, shahar, yorug'lik, svetoforlar
 - `src/traffic.ts`, `src/traffic-view.ts`: tirbandlik qoidalari va chizilishi
 - `src/game.ts`, `src/ui/`, `src/audio.ts`, `src/input.ts`: ekran, menyu, ovoz, boshqaruv
+- `src/car/baked.ts`: tayyor olingan modellarni `public/cars.bin` dan o'qiydi
+- `tools/cars/`: yuklab olingan modellarni qismlarga ajratib, `public/cars.bin` ga joylaydi
 - `tools/`: xaritani yuklab olish va `public/tashkent-center.json` ga aylantirish
 
 ## Xarita
 
 © OpenStreetMap contributors, ODbL. Ma'lumot Overture Maps 2026-12-16 nashridan olingan.
+
+## Mashina modellari
+
+To'rtta mashinaning modeli Sketchfab mualliflariniki, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) litsenziyasi bilan. O'yin uchun o'zgartirilgan: belgilari va yozuvlari olingan, qismlarga ajratilgan, yengillashtirilgan.
+
+| O'yinda | Asl nomi | Muallif | `tools/cars/sort.py` kutadigan fayl |
+| --- | --- | --- | --- |
+| Naqsh | [Daewoo - Nexia\Cielo](https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1) | sMoKi (SevKa) | `nexia.glb` |
+| Malibor | [Chevrolet Malibu Premier 2022](https://sketchfab.com/3d-models/55aa80115ee04aa79c802f3baf454326) | Type_S | `malibu.glb` |
+| Damdor | [Chevrolet Damas](https://sketchfab.com/3d-models/70f8556e4b3840e7b975f0e000b54757) | own.guest | `damas1.glb` |
+| Tikan | [Tico car](https://sketchfab.com/3d-models/d9c29cddd29847b49682be539fa79cfc) | Jamshidbek | `tico.glb` |
+
+GLB fayllar Hugging Face'dagi `allenai/objaverse` to'plamidan olingan (fayl nomi havoladagi oxirgi kod) va repoda saqlanmaydi.

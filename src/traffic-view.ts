@@ -32,7 +32,7 @@ export class TrafficView {
       ['head', mergeGeometries([B(0.06, 0.2, 0.4, 5.7, 0.85, 0.9), B(0.06, 0.2, 0.4, 5.7, 0.85, -0.9)])!, base.head], ['brake', mergeGeometries([B(0.06, 0.36, 0.2, -5.71, 1.1, 1.05), B(0.06, 0.36, 0.2, -5.71, 1.1, -1.05)])!, stop],
       ['dark', mergeGeometries([B(11, 0.3, 2.3, 0, 0.36, 0), B(0.05, 0.3, 1.7, 5.71, 2.9, 0)])!, base.trim]];
     this.meshes.push(busParts.map(([part, g, m]) => { const mesh = wrapM(g, m, 12, part === 'paint'); if (part === 'paint' || part === 'brake') mesh.setColorAt(0, new THREE.Color(1, 1, 1)); return { part, mesh }; }));
-    const bw = buildWheel({ ...CARS[1], wheelRadius: 0.48 }, false); this.wheelM.push([wrapM(mergeGeometries([bw.tyre, bw.dark])!, base.tyre, 48, false), wrapM(bw.rim, base.rim, 48, false)]);
+    const bw = buildWheel({ ...CARS[0], wheelRadius: 0.48 }, false); this.wheelM.push([wrapM(mergeGeometries([bw.tyre, bw.dark])!, base.tyre, 48, false), wrapM(bw.rim, base.rim, 48, false)]);
     // Headlight pools on the asphalt after dark.
     const pg = new THREE.PlaneGeometry(13, 5.5).rotateX(-Math.PI / 2).translate(8.6, 0.05, 0); this.pool = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xffe2b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4 }), max + 12); this.pool.frustumCulled = false; this.pool.count = 0; this.group.add(this.pool);
     this.mats = base;

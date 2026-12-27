@@ -1,4 +1,5 @@
 import '@fontsource-variable/onest'; import '@fontsource/russo-one'; import './style.css'; import './career.css'; import './fines.css'; import './patrol.css'; import './places.css'; import './income.css'; import './showroom.css'; import './paint.css';
+import { creditsDialog } from './credits';
 import { CARS } from '../car/specs';
 import { fill, getLang, LANGS, li, meters, sum, t, type Key, type Lang } from '../i18n';
 import { CAR_COSTS, SPEED_TOLERANCE, type CarId } from '../career/rules';
@@ -70,7 +71,7 @@ export class UI {
         this.row('time', this.seg('time', [['now', t('now')], ['morning', t('morning')], ['day', t('day')], ['evening', t('evening')], ['night', t('night')]])), this.row('traffic', this.seg('traffic', [[0, t('none')], [1, t('light')], [2, t('normal')], [3, t('heavy')]])),
         this.row('quality', this.seg('quality', [['eco', t('eco')], ['auto', t('auto')], ['ultra', t('ultra')]])), this.row('sound', this.seg('sound', [[true, t('on')], [false, t('off')]])), h('div', { class: 'seg', role: 'group' }, ...LANGS.map((l) => h('button', { type: 'button', lang: l, 'aria-pressed': String(getLang() === l), click: () => { s.lang = l; this.host.change('lang'); this.menu(running); } }, { uz: 'O‘zbekcha', ru: 'Русский', en: 'English' }[l]))),
         h('button', { class: 'go', type: 'button', id: 'go', click: () => owned ? this.host.start() : this.showroom() }, !owned ? t('toShowroom') : running ? t('resume') : t('start'))),
-      h('div', { class: 'record' }, this.career.el, h('div', { class: 'ask' }, (this.cars = h('button', { class: 'plain showroom-open', type: 'button', click: () => this.showroom() }, t('showroom'))), this.incomeButton(), this.finesButton())), h('div', { class: 'credit' }, osm()));
+      h('div', { class: 'record' }, this.career.el, h('div', { class: 'ask' }, (this.cars = h('button', { class: 'plain showroom-open', type: 'button', click: () => this.showroom() }, t('showroom'))), this.incomeButton(), this.finesButton())), h('div', { class: 'credit' }, osm(), h('button', { type: 'button', click: () => this.open(creditsDialog(() => this.closeDialog()), () => this.closeDialog()) }, t('credits'))));
     this.root.prepend(this.menuEl); this.careerFrame();
   }
   /** Leads to the fines and comes back to the screen it was opened from. */

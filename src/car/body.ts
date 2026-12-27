@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { DESIGNS, type Cut, type Design, type Shape } from './designs';
+import { bakedBody, bakedWheel } from './baked';
+import { DESIGNS, type Cut, type Design, type Drawn, type Shape } from './designs';
 import { clamp, curve, lerp, loft, polySd, raise, refine, rounded, score, shrink, smooth, split, toGeometry, within, type Field, type Pt, type Tri, type V } from './loft';
 import type { CarSpec } from './specs';
 
-export type Part = 'paint' | 'trim' | 'gap' | 'glass' | 'inner' | 'head' | 'lampBowl' | 'amberL' | 'amberR' | 'tail' | 'brake' | 'reverse' | 'chrome' | 'lens' | 'cabin' | 'plate' | 'plateRear';
+export type Part = 'paint' | 'trim' | 'gap' | 'glass' | 'inner' | 'head' | 'lampBowl' | 'amberL' | 'amberR' | 'tail' | 'brake' | 'reverse' | 'chrome' | 'lens' | 'cabin' | 'silver' | 'plate' | 'plateRear';
 export type Parts = Partial<Record<Part, THREE.BufferGeometry>>;
 
 function profile(spec: CarSpec, d: Design) {
@@ -109,7 +110,8 @@ const box = (w: number, h: number, l: number, x: number, y: number, z: number, r
 
 /** Build every skin and fitting of a car except the wheels. `fine` adds shut lines, cabin and dense lofting. */
 export function buildBody(spec: CarSpec, fine: boolean): Parts {
-  const d = DESIGNS[spec.id], P = profile(spec, d), out: Record<string, THREE.BufferGeometry[]> = {};
+  const ready = bakedBody(spec, fine); if (ready) return ready;
+  const d = DESIGNS[spec.id as Drawn], P = profile(spec, d), out: Record<string, THREE.BufferGeometry[]> = {};
   const put = (k: Part, g: THREE.BufferGeometry) => { (out[k] ??= []).push(g); };
   let skin: Tri[] = loft((s, v) => P.point(P.xAt(s), v), fine ? 132 : 44, fine ? 52 : 22);
   const plain = skin;
@@ -282,7 +284,8 @@ function flip(g: THREE.BufferGeometry) {
 
 /** A wheel lying in the x-y plane with its outer face towards +z. */
 export function buildWheel(spec: CarSpec, fine: boolean): { tyre: THREE.BufferGeometry; rim: THREE.BufferGeometry; dark: THREE.BufferGeometry } {
-  const { spokes: n, rim: kind, tyre: w, rimSize } = DESIGNS[spec.id].wheel, R = spec.wheelRadius, rr = R * rimSize, seg = fine ? 64 : 18, h = w / 2;
+  const ready = bakedWheel(spec, fine); if (ready) return ready;
+  const { spokes: n, rim: kind, tyre: w, rimSize } = DESIGNS[spec.id as Drawn].wheel, R = spec.wheelRadius, rr = R * rimSize, seg = fine ? 64 : 18, h = w / 2;
   const lathe = (pts: Pt[]) => { const g = new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)).reverse(), seg); g.rotateX(Math.PI / 2); return bare(g); };
   const side = R - rr, tyre = lathe([[rr, h * 0.8], [rr + 0.004, h * 0.92], [rr + side * 0.25, h * 0.99], [rr + side * 0.5, h], [rr + side * 0.74, h * 0.97], [rr + side * 0.8, h * 0.95], [R * 0.985, h * 0.82], [R, h * 0.6], [R, -h * 0.6], [R * 0.985, -h * 0.82], [rr + side * 0.5, -h], [rr, -h * 0.86]]);
   const cover = kind === 'cover', lip = lathe([[rr - 0.03, -h * 0.4], [rr - 0.016, h * 0.3], [rr - 0.014, h * 0.8], [rr - 0.006, h * 0.93], [rr + 0.005, h * 0.93]]);

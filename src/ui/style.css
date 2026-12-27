@@ -18,7 +18,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .showcar small{display:block;color:var(--cream);font-size:15px}.showcar h2{margin:0;font:400 52px/1 var(--title)}
 .pick{display:flex;align-items:center;gap:18px;pointer-events:auto}.arrow{width:46px;height:46px;border-radius:50%;background:var(--panel);display:grid;place-items:center}.arrow:hover{background:#1b4148}.arrow svg{width:20px;height:20px}
 .stats{display:flex;gap:26px}.stats b{display:block;font:400 25px/1.15 var(--title)}.stats i{font-style:normal;font-size:13px}
-.credit{position:absolute;left:30px;top:116px;font-size:12px;text-shadow:0 1px 6px #000;pointer-events:auto}.credit a,.attr a{color:inherit}
+.credit{position:absolute;left:30px;top:116px;font-size:12px;text-shadow:0 1px 6px #000;pointer-events:auto}.credit a,.attr a,.credits a{color:inherit}.credit button{margin-left:12px;padding:0;background:none;border:0;color:inherit;font:inherit;text-decoration:underline;text-shadow:inherit;cursor:pointer}
+.credits{padding:24px 28px;max-width:560px;font-size:15px;line-height:1.5}.credits ul{margin:14px 0 20px;padding:0;list-style:none;display:grid;gap:8px}
 /* driving */
 .hud{position:absolute;inset:0}.tr{position:absolute;right:20px;top:20px;display:flex;gap:8px}.icon{width:44px;height:44px;border-radius:10px;background:var(--panel);display:grid;place-items:center;pointer-events:auto}.icon:hover{background:#1b4148}.icon svg{width:21px;height:21px}
 .nav{position:absolute;left:20px;top:20px;padding:13px 18px 13px 14px;display:flex;gap:14px;align-items:center;min-width:220px;max-width:340px}.nav svg{width:42px;height:42px;color:var(--gold);flex:none}.nav b{display:block;font:400 25px/1.1 var(--title)}.nav span{color:var(--dim);font-size:14px}

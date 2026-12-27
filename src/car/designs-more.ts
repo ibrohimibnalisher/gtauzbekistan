@@ -60,10 +60,8 @@ const badge = (y: number, rx = 0.075, ry = 0.03): Cut => ({ part: 'chrome', shap
 const fog = (q: number, y: number, pocket: Pt[]): Cut[] => [{ part: 'head', shape: { c: [q, y], rx: 0.034 } }, { part: 'lampBowl', shape: { c: [q, y], rx: 0.043 } }, { part: 'gap', shape: pocket, r: 0.014, dish: [0.026, 0.024] }];
 const rows = (from: number, to: number, n: number) => Array.from({ length: n }, (_, i) => from + ((to - from) * i) / (n - 1));
 
-type More = 'damdor' | 'tikan' | 'chaqmoq' | 'qobil' | 'gavhar' | 'yoqut' | 'manzil' | 'izchi' | 'chagalay' | 'chaqqon' | 'yulduz' | 'sarbon' | 'xon';
+type More = 'chaqmoq' | 'qobil' | 'gavhar' | 'yoqut' | 'manzil' | 'izchi' | 'chagalay' | 'chaqqon' | 'yulduz' | 'sarbon' | 'xon';
 const L: Record<string, Pt[]> = {
-  damdor: [[0.27, 0.77], [0.3, 0.9], [0.56, 0.925], [0.68, 0.88], [0.67, 0.78], [0.5, 0.75]],
-  tikan: [[0.36, 0.6], [0.36, 0.715], [0.6, 0.73], [0.6, 0.605]],
   chaqmoq: [[0.4, 0.715], [0.47, 0.82], [0.62, 0.93], [0.76, 1.0], [0.84, 0.97], [0.8, 0.8], [0.64, 0.71]],
   qobil: [[0.42, 0.72], [0.43, 0.88], [0.6, 0.945], [0.84, 0.95], [0.94, 0.9], [0.86, 0.73], [0.64, 0.68]],
   gavhar: [[0.38, 0.675], [0.42, 0.755], [0.62, 0.83], [0.86, 0.855], [0.98, 0.82], [0.9, 0.72], [0.66, 0.65]],
@@ -79,35 +77,6 @@ const L: Record<string, Pt[]> = {
 const led = (pts: Pt[]): Cut => ({ part: 'head', shape: pts, out: 0.002 });
 
 export const MORE: Record<More, Design> = {
-  // The little cab-over van that carries half the market.
-  damdor: draw({
-    size: [1.84, 0.265, 1.4, 1.9], fittings: 'black', sill: 0.3, rearSill: 0.32,
-    top: [[-1.845, 1.02], [-1.82, 1.4], [-1.75, 1.72], [-1.62, 1.84], [-1.3, 1.888], [-0.4, 1.9], [0.3, 1.868], [0.62, 1.8], [0.84, 1.66], [1.02, 1.42], [1.27, 1.075], [1.42, 1.02], [1.54, 0.95], [1.61, 0.84], [1.64, 0.7]],
-    windows: [[1.19, 1.05], [0.76, 1.62], [0.3, 1.69], [-1.57, 1.66], [-1.66, 1.08]], pillars: { b: 0.4, c: [-0.62, -0.63] }, shoulder: [1.02, 1.03, 0.78], taper: [0.96, 0.95],
-    screens: [[1.11, 1.7, 0.62, 0.52], [1.12, 1.67, 0.56, 0.5]], bumpers: [0.6, 0.56], crease: [0.01, -0.01], hoodRear: 1.29, hoodHalf: 0.56, roofHalf: 0.53, crown: 0.045,
-    plan: { front: 0.3, rear: 0.16, nF: 2.6, nR: 3.4 }, side: { front: 0.12, rear: 0.09 }, extra: [{ at: 'side', line: [[-1.7, 0.83], [0.3, 0.83], [1.0, 0.83]], d: -0.012, up: 0.03, down: 0.03 }],
-    front: [
-      ...eye(0.44, 0.84, 0.046, 0.04), { part: 'amber', shape: [[0.56, 0.8], [0.56, 0.89], [0.7, 0.88], [0.7, 0.8]], r: 0.012, out: -0.006 }, { part: 'lampBowl', shape: L.damdor, r: 0.02, out: -0.008, dish: [0.028, 0.03] }, { part: 'gap', shape: shrink(L.damdor, -0.008), r: 0.02 }, badge(0.86, 0.05, 0.03),
-      { part: 'amber', shape: [[0.38, 0.45], [0.38, 0.5], [0.56, 0.5], [0.56, 0.45]], r: 0.008 }, { part: 'gap', shape: [[-0.1, 0.36], [-0.1, 0.41], [0.36, 0.41], [0.36, 0.36]], r: 0.008, dish: [0.02, 0.012] }, { part: 'trim', shape: bar(0.2, 0.575, 3), out: 0.006 },
-    ],
-    lens: [L.damdor], back: [{ part: 'amber', shape: [[0.575, 0.86], [0.575, 0.94], [0.8, 0.94], [0.8, 0.86]], r: 0.008 }, { part: 'reverse', shape: [[0.575, 0.64], [0.575, 0.71], [0.8, 0.71], [0.8, 0.64]], r: 0.008 }, { part: 'brake', shape: [[0.565, 0.72], [0.565, 0.85], [0.8, 0.85], [0.8, 0.72]], r: 0.008 }, { part: 'tail', shape: [[0.555, 0.62], [0.555, 0.96], [0.82, 0.96], [0.82, 0.62]], r: 0.014 }, { part: 'trim', shape: bar(0.2, 0.535, 3), out: 0.006 }],
-    plateY: [0.47, 0.82], trunkY: 0.575, lidDepth: 0.14, exhaust: 'pipe', aerial: { x: 0.55, kind: 'whip' }, eye: [0.36, 1.4, -0.33], wheel: { rim: 'cover', spokes: 7, tyre: 0.155, rimSize: 0.66 },
-  }),
-  // The smallest: all glass and straight lines, big black bumpers.
-  tikan: draw({
-    size: [2.335, 0.255, 1.4, 1.395], fittings: 'black', sill: 0.25,
-    top: [[-1.6125, 0.86], [-1.585, 0.98], [-1.47, 1.22], [-1.38, 1.34], [-1.22, 1.378], [-0.6, 1.395], [0, 1.385], [0.2, 1.355], [0.4, 1.255], [0.92, 0.94], [1.1, 0.9], [1.45, 0.82], [1.62, 0.755], [1.7, 0.67], [1.7275, 0.58]],
-    windows: [[0.79, 0.92], [0.28, 1.25], [-0.1, 1.315], [-1.25, 1.31], [-1.4, 0.925]], pillars: { b: -0.24, c: [-1.0, -0.98] }, shoulder: [0.9, 0.89, 0.66], taper: [0.95, 0.94],
-    screens: [[0.965, 1.325, 0.6, 0.49], [0.985, 1.31, 0.56, 0.48]], bumpers: [0.56, 0.54], crease: [0.012, -0.008], hoodRear: 0.97, hoodHalf: 0.58, roofHalf: 0.5, crown: 0.03,
-    plan: { front: 0.26, rear: 0.17, nF: 2.9, nR: 3.4 }, side: { front: 0.1, rear: 0.09 },
-    front: [
-      { part: 'head', shape: { c: [0.47, 0.665], rx: 0.04 }, out: -0.02, dish: [-0.014, 0.035] }, { part: 'lampBowl', shape: L.tikan, r: 0.012, out: -0.006, dish: [0.028, 0.03] }, { part: 'amber', shape: [[0.61, 0.605], [0.61, 0.73], [0.84, 0.735], [0.84, 0.615]], r: 0.01, out: -0.004 },
-      { part: 'gap', shape: [[0.345, 0.588], [0.345, 0.73], [0.6, 0.745], [0.86, 0.748], [0.86, 0.595]], r: 0.014 }, { part: 'chrome', shape: bar(0.7, 0.714, 0.335), out: 0.008 }, grille(bar(0.612, 0.7, 0.335), { ys: [0.655], h: 0.02, part: 'trim' }),
-      { part: 'amber', shape: [[0.44, 0.42], [0.44, 0.465], [0.6, 0.465], [0.6, 0.42]], r: 0.008 }, { part: 'gap', shape: bar(0.32, 0.395, 0.4), r: 0.01, dish: [0.025, 0.014], bars: { ys: [0.357], h: 0.01, part: 'trim' } }, { part: 'trim', shape: bar(0.1, 0.55, 3), out: 0.012 },
-    ],
-    lens: [L.tikan], back: [{ part: 'amber', shape: [[0.56, 0.84], [0.565, 0.9], [0.8, 0.9], [0.8, 0.84]], r: 0.008 }, { part: 'reverse', shape: [[0.56, 0.78], [0.56, 0.83], [0.8, 0.83], [0.8, 0.78]], r: 0.008 }, { part: 'brake', shape: [[0.55, 0.67], [0.555, 0.77], [0.8, 0.77], [0.8, 0.67]], r: 0.008 }, { part: 'tail', shape: [[0.535, 0.65], [0.545, 0.92], [0.82, 0.92], [0.82, 0.65]], r: 0.014 }, { part: 'trim', shape: bar(0.1, 0.535, 3), out: 0.012 }],
-    plateY: [0.45, 0.72], trunkY: 0.575, lidDepth: 0.3, moulding: [0.48, 0.52], exhaust: 'pipe', aerial: { x: 0.12, kind: 'whip' }, wheel: { rim: 'cover', spokes: 7, tyre: 0.145, rimSize: 0.64 },
-  }),
   // A wedge on wheels with lamps that climb up the wings.
   chaqmoq: draw({
     size: [2.375, 0.285, 1.597, 1.522],
