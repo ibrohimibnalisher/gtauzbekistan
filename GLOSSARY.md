@@ -14,6 +14,21 @@ _Avoid_: original, nusxa
 Epizodlarga bo'lingan syujetli rejim.
 _Avoid_: kampaniya, story
 
+**Epizod**:
+**Hikoya**ning o'z boshi va oxiri bor bo'lagi. Qadamlardan iborat, tugagach mukofot beradi va keyingisini ochadi.
+_Avoid_: missiya, bosqich, qism
+
+**Qarz**:
+**Hikoya**da amakidan qolgan, ulushlab uziladigan pul. O'yinchining o'z puliga aloqasi yo'q.
+_Avoid_: kredit
+
+**Kassa**:
+**Hikoya**da yo'lovchilardan yig'ilgan pul. **Qarz** shundan to'lanadi.
+
+**Taksi parki**:
+**Hikoya**da o'yinchi uchun ishlaydigan mashinalar va haydovchilar. Har **O'yin kuni** o'yinchining o'z puliga tushum qo'shadi.
+_Avoid_: garaj, avtopark
+
 **Haydash**:
 Topshiriqsiz erkin yurish rejimi.
 _Avoid_: free roam, sayr

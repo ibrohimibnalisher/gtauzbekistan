@@ -3,7 +3,8 @@ import type { Career } from '../career/career';
 import type { ReadSignal } from '../career/checkpoints';
 import type { CarId } from '../career/rules';
 import type { Lamps, SimEvent } from '../sim';
-import type { Hit } from '../traffic';
+import type { Hit, TrafficCar } from '../traffic';
+import type { Walker } from '../walk/walker';
 import type { CityMap } from '../world/data';
 import type { Route } from '../world/route';
 
@@ -34,13 +35,19 @@ export interface Shell {
   put(at: Point & { yaw: number }): void;
   /** Lends the player a car in perfect condition, or puts them back into their own. */
   sit(car: CarId | null): void;
+  /** The player on foot; null in the car. */
+  walker(): Walker | null;
+  /** Puts the player on foot there, with the car left where it stands. */
+  alight(at: Point & { yaw: number }): void;
+  /** Lets a car come up behind the player from there and follow them, no faster than `pace` in m/s. It takes the street like all the others. */
+  tail(at: Point & { yaw: number }, pace: number): TrafficCar | null;
   /** Closes the streets to other traffic, and patrols with it, or opens them again. */
   close(closed: boolean): void;
   /** Drives on this ground from now on, or on that of the city again. */
   stand(ground: Ground | null): void;
 }
 /**
- * A way to play on top of driving: taxi, races and the driving exam now, the story later. The core runs whichever is on
+ * A way to play on top of driving: taxi, races, the driving exam and the story. The core runs whichever is on
  * and knows nothing of its rules, so a new mode changes src/modes/modes.ts and not the driving.
  */
 export interface Mode<Command> {
@@ -48,6 +55,8 @@ export interface Mode<Command> {
   readonly on: boolean;
   command(c: Command): SimEvent[];
   step(seen: Seen): SimEvent[];
+  /** Nobody moves now, on foot either. */
+  readonly still?: boolean;
   /** The car was put somewhere else or exchanged for another one. */
   moved(): SimEvent[];
   /** Has a say in the controls, as on the grid of a race. */
