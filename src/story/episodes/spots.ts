@@ -30,4 +30,9 @@ export const SPOTS = {
   notary: { x: -125, z: 814, name: ['Notarius idorasi', 'Нотариальная контора', 'The notary’s office'] },
   anvar: { x: 1334, z: 1221, name: ['Anvarning eski uyi', 'Старый дом Анвара', 'Anvar’s old house'] },
   school: { x: 977, z: -580, name: ['Hamida opaning maktabi', 'Школа Хамиды-опа', 'Hamida opa’s school'] },
+  history: { x: -917, z: -69, name: ['Oʻzbekiston tarixi muzeyi', 'Музей истории Узбекистана', 'Museum of the History of Uzbekistan'] },
+  xonobod: { x: -790, z: 9006, name: ['Xonobod metrosi', 'Метро «Ханабад»', 'Khanabad metro'] },
+  roadside: { x: -4184, z: 13965, name: ['Shahar chetidagi koʻcha', 'Улица на краю города', 'A street on the edge of the city'] },
+  bypass: { x: -5839, z: 15223, name: ['Aylanma yoʻl, yuk mashinalari bekati', 'Объездная, стоянка грузовиков', 'The lorry stop on the bypass'] },
+  office: { x: -701, z: 121, name: ['“Rustam taksi” idorasi', 'Контора «Рустам такси»', 'The Rustam Taxi office'] },
 } satisfies Record<string, Spot>;

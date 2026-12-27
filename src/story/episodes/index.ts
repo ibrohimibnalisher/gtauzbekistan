@@ -6,10 +6,12 @@ import { EPISODE_4 } from './4';
 import { EPISODE_5 } from './5';
 import { EPISODE_6 } from './6';
 import { EPISODE_7 } from './7';
+import { EPISODE_8 } from './8';
+import { EPISODE_9 } from './9';
+import { EPISODE_10 } from './10';
+import { EPISODE_11 } from './11';
 
 /** The episodes that can be played, in order. */
-export const EPISODES: readonly Episode[] = [EPISODE_1, EPISODE_2, EPISODE_3, EPISODE_4, EPISODE_5, EPISODE_6, EPISODE_7];
-/** The ones still to be written. What happens in them: docs/story.md. */
-export const COMING: readonly Text[] = [
-  ['Garov', 'Пари', 'The wager'], ['Boysun yoʻli', 'Дорога на Байсун', 'The Boysun road'], ['Soʻnggi ulush', 'Последний взнос', 'The last instalment'], ['Yoʻl davom etadi', 'Дорога продолжается', 'The road goes on'],
-];
+export const EPISODES: readonly Episode[] = [EPISODE_1, EPISODE_2, EPISODE_3, EPISODE_4, EPISODE_5, EPISODE_6, EPISODE_7, EPISODE_8, EPISODE_9, EPISODE_10, EPISODE_11];
+/** Titles of episodes still to be written; the list of episodes shows them as coming. */
+export const COMING: readonly Text[] = [];
