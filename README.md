@@ -17,6 +17,7 @@ npm run smoke    # tayyor o'yinni brauzerda sinaydi (Playwright kerak)
 npm run smoke:phone  # xuddi shuni telefon ekranida, barmoqlar bilan
 npm run smoke:race   # bitta poygani boshidan natijalarigacha o'ynaydi, kompyuterda va telefonda
 npm run smoke:exam   # imtihon markazini sinaydi: nazariya, bitta mashq va haydash imtihoni, kompyuterda va telefonda
+npm run smoke:story  # uch epizodni boshidan oxirigacha o'ynaydi, kompyuterda va telefonda
 node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha haydashni taksi va poyga daromadini hisoblaydi
 ```
 
@@ -42,6 +43,7 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/taxi/`, `src/taxi-scene.ts`, `src/ui/taxi-*.ts`: taksi va yetkazib berish qoidalari (`rules.ts`), bekatlar, reyting, yo'lovchi ko'rinishi, buyurtma kartasi va xizmatlar oynasi
 - `src/race/`, `src/race-view.ts`, `src/ui/race-*.ts`: poyga: trassalar (`tracks.json`, ularni `tools/bake-tracks.mjs` xaritadan yasaydi), raqiblar (`racer.ts`), aylana hisobi va natijalar (`race.ts`), mukofot (`rules.ts`), darvoza va burilish taxtalari, oynalar
 - `src/exam/`, `src/exam-view.ts`, `src/ui/exam-*.ts`: imtihon markazi: savollar (`questions.ts`, birinchi javob doim to'g'ri), nazariy imtihon (`theory.ts`), avtodrom chizmasi (`course.ts`), 15 mashqning qoidalari (`exercises.ts`), imtihon borishi (`yard.ts`), chegaralar va jarima ballari (`rules.ts`); yo'l belgilari `src/ui/road-signs.ts` da chiziladi
+- `src/story/`, `src/story-scene.ts`, `src/ui/story-*.ts`: hikoya: epizodlar (`episodes/`, faqat ma'lumot), qahramonlar (`cast.ts`), epizodning borishi (`story.ts`), qarz va taksi parki (`record.ts`), qahramonlar va suhbat kamerasi, oynalar; ssenariy `docs/story.md` da
 - `src/places.ts`, `src/place-view.ts`, `src/place-kinds.ts`: yo'l bo'yidagi shoxobcha, ustaxona va avtosalon joylari, binolari, belgilari va tugmalari
 - `src/ui/showroom.ts`, `src/car-pictures.ts`: avtosalon jadvali va undagi mashina rasmlari
 - `src/ui/paint-row.ts`: bosh menyuda mashinani bo'yash

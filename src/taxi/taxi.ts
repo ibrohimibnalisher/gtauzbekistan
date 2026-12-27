@@ -1,9 +1,11 @@
 import type { CareerEvent } from '../career/career';
 import { LineWatch, stopLines } from '../career/checkpoints';
 import type { Mode, Point, Seen, Shell } from '../modes/mode';
+import type { Look } from '../person';
+import { Feeling } from './feeling';
 import { review, standing } from './record';
 import {
-  ABANDONED, CALMING, DEADLINE, DISTANCES, LATE, LOW_RATING, MOOD, NOTICED, OFFER_SECONDS, PRACTICE_REWARD, RANKS, SERVICES, serves, STARS, STOP, TRIP_XP, WISHES, type Cause, type ServiceId, type Wish,
+  ABANDONED, DEADLINE, DISTANCES, LATE, LOW_RATING, OFFER_SECONDS, PRACTICE_REWARD, RANKS, SERVICES, serves, STARS, STOP, TRIP_XP, WISHES, type Cause, type ServiceId, type Wish,
 } from './rules';
 import { cityStops, type Stop } from './stops';
 
@@ -11,6 +13,8 @@ export interface Order {
   id: number; kind: 'ride' | 'food';
   /** Rows of PEOPLE and MEALS in src/texts/taxi.ts, picked by the remainder. */
   who: number; meal: number;
+  /** Somebody of the story, who always looks the same. */
+  look?: Look;
   /** Meals ask for nothing: they only have to be there in time. */
   wish: Wish | null;
   from: Stop; to: Stop;
@@ -66,8 +70,7 @@ export const loaded = (phase: Phase) => phase === 'trip' || phase === 'leaving' 
 export class Taxi implements Mode<TaxiCommand> {
   shift: Shift | null = null;
   private nextId = 1; private lines: LineWatch<ReturnType<typeof stopLines>[number]>; private retry = 0; private lastWho = -1;
-  /** What the passenger has noticed so far; see NOTICED. */
-  private felt = this.calm();
+  private feeling = new Feeling();
   constructor(private shell: Shell) { this.lines = new LineWatch(stopLines(shell.map)); }
   get on() { return !!this.shift; }
   /** Where the car has to stop next. */
@@ -129,7 +132,7 @@ export class Taxi implements Mode<TaxiCommand> {
     if (!getting) { if (there && seen.kmh < STOP.still) { s.phase = s.phase === 'pickup' ? 'boarding' : 'leaving'; s.progress = 0; } return events; }
     if (!there || seen.kmh > STOP.creep) { s.phase = s.phase === 'boarding' ? 'pickup' : 'trip'; s.progress = 0; return events; }
     if ((s.progress += dt / STOP.seconds) < 1) return events;
-    if (s.phase === 'boarding') { s.phase = 'trip'; s.progress = 0; s.mood = 100; s.clock = s.order!.seconds; this.felt = this.calm(); this.shell.lead(s.order!.to); events.push({ type: 'taxiBoarded', order: s.order! }); } else events.push(...this.arrive(s));
+    if (s.phase === 'boarding') { s.phase = 'trip'; s.progress = 0; s.mood = 100; s.clock = s.order!.seconds; this.feeling.reset(); this.shell.lead(s.order!.to); events.push({ type: 'taxiBoarded', order: s.order! }); } else events.push(...this.arrive(s));
     return events;
   }
 
@@ -138,28 +141,9 @@ export class Taxi implements Mode<TaxiCommand> {
     const goal = this.goal!; this.retry -= seen.dt; if (this.shell.route() || this.retry > 0 || away(goal, seen) < 40) return;
     this.retry = 2; this.shell.lead(goal);
   }
-  private calm() { return { hit: 0, shed: 0, last: 0, turn: 0, slide: 0, nitro: 0, over: 0, late: 0, nearest: Infinity, quiet: 0 }; }
   private feel(seen: Seen, s: Shift, ranRed: boolean, events: (TaxiEvent | CareerEvent)[]) {
-    const f = this.felt, N = NOTICED, { dt, kmh } = seen, order = s.order!, causes: Cause[] = [];
-    f.hit -= dt; if (seen.jolt > N.soft && f.hit <= 0) { causes.push(seen.jolt > N.hard ? 'crash' : 'hit'); f.hit = N.hitPause; }
-    // One braking is felt once, when it has taken off enough speed; a hit is not braking.
-    if (seen.ax < -N.braking && f.hit <= 0) { const was = f.shed; f.shed += Math.max(0, f.last - kmh); if (was < N.shed && f.shed >= N.shed) causes.push('brake'); } else if (seen.ax > -N.braking / 2) f.shed = 0;
-    f.last = kmh;
-    const lasts = (now: boolean, key: 'turn' | 'slide' | 'nitro', seconds: number, cause: Cause) => { const was = f[key]; f[key] = now ? was + dt : 0; if (was < seconds && f[key] >= seconds) causes.push(cause); };
-    lasts(Math.abs(seen.ay) > N.turning && kmh > N.turningFrom, 'turn', N.turnSeconds, 'turn'); lasts(seen.slip > N.sliding && kmh > 20, 'slide', N.slideSeconds, 'drift'); lasts(seen.nitro, 'nitro', N.nitroSeconds, 'nitro');
-    f.over = seen.limit > 0 && kmh > seen.limit + N.over ? f.over + dt : 0; if (f.over >= N.overSeconds) { f.over -= N.overSeconds; causes.push('speeding'); }
-    if (ranRed) causes.push('redLight'); if (seen.events.some((e) => e.type === 'patrolSignal')) causes.push('patrol');
-    const route = this.shell.route();
-    // On the player's own way, to a workshop perhaps, nobody counts metres.
-    if (!route || away(route.to, order.to) > 1) f.nearest = Infinity; else if (route.left < f.nearest) f.nearest = route.left; else if (route.left > f.nearest + N.detour) { f.nearest = route.left; causes.push('detour'); }
-    if (s.clock !== null && s.clock < 0 && s.phase === 'trip') { if (f.late <= 0) { f.late = N.lateSeconds; causes.push('late'); } f.late -= dt; }
-
-    f.quiet = causes.length ? 0 : f.quiet + dt;
-    if (order.kind === 'ride' && f.quiet > CALMING.after && kmh > 5 && (s.clock ?? 0) >= 0) s.mood = Math.min(100, s.mood + CALMING.rate * dt);
-    for (const cause of causes) {
-      const m = MOOD[cause]; if (order.kind === 'food' && !m.food) continue;
-      const lost = Math.min(s.mood, m.loses * (m.twice && m.twice === order.wish ? 2 : 1)); s.mood -= lost; events.push({ type: 'taxiMood', order, cause, lost });
-    }
+    const order = s.order!, route = this.shell.route(), left = !route || away(route.to, order.to) > 1 ? null : route.left;
+    const { mood, felt } = this.feeling.step(seen, { kind: order.kind, wish: order.wish, clock: s.clock, going: s.phase === 'trip', ranRed, left }, s.mood); s.mood = mood; events.push(...felt.map((f) => ({ type: 'taxiMood' as const, order, ...f })));
     if (s.mood <= 0 && order.kind === 'ride') { s.phase = 'quit'; s.progress = 0; this.shell.lead(null); events.push({ type: 'taxiQuit', order }); }
   }
 

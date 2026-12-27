@@ -4,7 +4,7 @@ import type { CarModel } from './car/model';
 import type { CarBody } from './car/physics';
 import { SERVICES } from './taxi/rules';
 import type { TaxiView } from './taxi/taxi';
-import { DARK, LOOKS, Person, type Point } from './person';
+import { DARK, LOOKS, Person, type Look, type Point } from './person';
 import { PEOPLE } from './texts/taxi';
 import { GOAL_COLORS } from './ui/taxi-look';
 import { city, lit } from './world/light';
@@ -14,11 +14,11 @@ import { canvas, tex } from './world/textures';
 /** Passengers at the kerb, the mark where the taxi has to stop, and the sign on its roof. */
 export class TaxiScene {
   readonly group = new THREE.Group();
-  private people: Person[]; private who: Person | null = null; private stays: { person: Person; at: Point; bag: boolean; face: number; walk: number; to: Point } | null = null;
+  private people: Person[]; private cast = new Map<Look, Person>(); private mat: THREE.Material; private who: Person | null = null; private stays: { person: Person; at: Point; bag: boolean; face: number; walk: number; to: Point } | null = null;
   private ring: THREE.Mesh; private beam: THREE.Mesh; private pin: THREE.Sprite; private paints: Record<'pickup' | 'dropoff', THREE.Color>; private pins: Record<'pickup' | 'dropoff', THREE.Texture>;
   private lamp = new THREE.Group(); private faces = new Map<string, THREE.MeshStandardMaterial>(); private roofs = new Map<string, THREE.Vector3>(); private last: { order: number; phase: string } = { order: 0, phase: '' }; private time = 0;
   constructor() {
-    const mat = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }), { reach: 10 }); this.people = LOOKS.map((l) => new Person(l, mat)); for (const p of this.people) { p.group.visible = false; this.group.add(p.group); }
+    const mat = (this.mat = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }), { reach: 10 })); this.people = LOOKS.map((l) => new Person(l, mat)); for (const p of this.people) { p.group.visible = false; this.group.add(p.group); }
     const glow = () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
     const disc = canvas(256, 256, (g) => { const q = g.createRadialGradient(128, 128, 20, 128, 128, 126); q.addColorStop(0, 'rgba(255,255,255,.1)'); q.addColorStop(0.78, 'rgba(255,255,255,.16)'); q.addColorStop(0.8, 'rgba(255,255,255,1)'); q.addColorStop(0.93, 'rgba(255,255,255,1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); }), fade = canvas(4, 128, (g) => { const q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(1, 'rgba(255,255,255,.55)'); g.fillStyle = q; g.fillRect(0, 0, 4, 128); });
     this.ring = new THREE.Mesh(new THREE.PlaneGeometry(7, 7).rotateX(-Math.PI / 2), Object.assign(glow(), { map: tex(disc, true, false) })); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 7, 32, 1, true).translate(0, 3.5, 0), Object.assign(glow(), { map: tex(fade, true, false) }));
@@ -35,10 +35,12 @@ export class TaxiScene {
     const between = (a: Point, b: Point, t: number) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }), look = (a: Point, b: Point) => Math.atan2(b.z - a.z, b.x - a.x);
     if (this.stays) { const t = this.stays; t.walk = Math.min(1, t.walk + dt / 1.6); t.person.put(between(t.at, t.to, t.walk), 0.14, dt, t.face, t.bag, 0); if (Math.hypot(t.to.x - car.x, t.to.z - car.z) > 45 || !playing) { t.person.group.visible = false; this.stays = null; } }
     const was = this.last; this.last = { order: o?.id ?? 0, phase: s?.phase ?? '' };
+    // Somebody of the story: src/story-scene.ts goes on with them.
+    if (this.who && [...this.cast.values()].includes(this.who) && o?.id !== was.order) { this.who.group.visible = false; this.who = null; }
     // The order has just ended: whoever was seen last walks on to the pavement.
     if (this.who && (!o || o.id !== was.order)) { const p = this.who.group.position; if (this.stays) this.stays.person.group.visible = false; this.stays = this.who.group.visible ? { person: this.who, at: { x: p.x, z: p.z }, bag: false, face: -this.who.group.rotation.y, walk: 0, to: { x: p.x, z: p.z } } : null; this.who = null; }
     if (!o || !s || s.phase === 'offer') return;
-    if (!this.who) { const own = this.people.filter((p, i) => LOOKS[i].woman === !(o.who % PEOPLE.length % 2) && p !== this.stays?.person); this.who = own[o.id % own.length]; }
+    if (!this.who && o.look) this.who = this.known(o.look); else if (!this.who) { const own = this.people.filter((p, i) => LOOKS[i].woman === !(o.who % PEOPLE.length % 2) && p !== this.stays?.person); this.who = own[o.id % own.length]; }
     const who = this.who, food = o.kind === 'food', t = s.progress, show = (at: Point, face: number, bag = false, waves = false) => who.put(at, 0.14, dt, face, bag, waves ? this.time : 0);
     const to = o.to.kerb, from = o.from.kerb, there = Math.min(1, t * 2), home = Math.max(0, t * 2 - 1);
     // Somebody handing a bag over walks to the car and back; a passenger walks one way.
@@ -49,6 +51,7 @@ export class TaxiScene {
     else if (s.phase === 'quit') { const side = { x: car.x - Math.sin(car.yaw) * 9, z: car.z + Math.cos(car.yaw) * 9 }, a = door(side); if (t > 0) show(between(a, side, t * 0.3), look(car, side)); else who.group.visible = false; }
     if (!playing) who.group.visible = false;
   }
+  private known(look: Look) { let p = this.cast.get(look); if (!p) { p = new Person(look, this.mat); this.cast.set(look, p); this.group.add(p.group); } return p; }
   private mark(taxi: TaxiView, eye: THREE.Vector3, playing: boolean) {
     const { goal, shift } = taxi, on = !!goal && playing; this.ring.visible = this.beam.visible = this.pin.visible = on; if (!on) return;
     const kind = shift!.phase === 'pickup' || shift!.phase === 'boarding' ? 'pickup' : 'dropoff', d = Math.hypot(goal.x - eye.x, goal.z - eye.z), size = Math.min(14, Math.max(1.7, d * 0.05));
