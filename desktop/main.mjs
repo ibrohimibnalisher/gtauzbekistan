@@ -6,7 +6,7 @@ import { extname, join, normalize, sep } from 'node:path';
 const ROOT = join(import.meta.dirname, 'game'), HOME = 'app://game/';
 // Named here and not asked from Windows: its registry can call .js plain text, and then the game would not start.
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg' };
-/** --check=<folder>: open the game, start driving, write what was seen into the folder and close. */
+/** --check=<folder>: open the game, drive for some seconds, write what was seen into the folder and close. It must not pause when another window covers it, as a player's game does. */
 const check = app.commandLine.getSwitchValue('check');
 
 // Laptops have two graphics cards and Windows hands out the weak one unless asked.
@@ -23,13 +23,13 @@ async function serve(request) {
 async function report(win, errors) {
   const run = (code) => win.webContents.executeJavaScript(code), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const until = async (code) => { for (const end = Date.now() + 120000; Date.now() < end; await wait(250)) if (await run(code)) return; throw new Error(`waited too long for ${code}`); };
-  const seen = { version: app.getVersion() };
+  const seen = { version: app.getVersion() }, from = Date.now(), since = () => Math.round((Date.now() - from) / 100) / 10;
   try {
-    await until('!!window.__game'); await run("document.querySelector('#go').click()"); await until("window.__game.mode === 'drive'"); await wait(5000);
+    await until('!!window.__game'); seen.secondsToMenu = since(); await run("document.querySelector('#go').click()"); await until("window.__game.mode === 'drive'"); seen.secondsToDrive = since(); await wait(3000); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'W' });
     Object.assign(seen, await run(`(async () => {
       const gl = window.__game.renderer.getContext(), named = gl.getExtension('WEBGL_debug_renderer_info');
-      let frames = 0; const from = performance.now(); while (performance.now() - from < 5000) { await new Promise(requestAnimationFrame); frames++; }
-      return { card: gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER), framesPerSecond: Math.round(frames / 5), size: [innerWidth, innerHeight], weather: window.__game.sim.weather, mode: window.__game.mode };
+      const times = []; let last = performance.now(); const end = last + 10000; while (last < end) { await new Promise(requestAnimationFrame); const now = performance.now(); times.push(now - last); last = now; }
+      return { visible: document.visibilityState, card: gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER), framesPerSecond: Math.round(times.length / 10), longestFrameMs: Math.round(Math.max(...times)), kmh: Math.round(window.__game.sim.car.kmh), size: [innerWidth, innerHeight], weather: window.__game.sim.weather, mode: window.__game.mode };
     })()`));
     await mkdir(check, { recursive: true }); await writeFile(join(check, 'check.png'), (await win.webContents.capturePage()).toPNG());
   } catch (e) { errors.push(String(e)); }
@@ -37,7 +37,7 @@ async function report(win, errors) {
 }
 
 function open() {
-  const win = new BrowserWindow({ width: 1280, height: 760, show: false, backgroundColor: '#0d1420', autoHideMenuBar: true, title: 'Toshkent Koʻchalari', webPreferences: { autoplayPolicy: 'no-user-gesture-required' } });
+  const win = new BrowserWindow({ width: 1280, height: 760, show: false, backgroundColor: '#0d1420', autoHideMenuBar: true, title: 'Toshkent Koʻchalari', webPreferences: { autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: !check } });
   // Without a menu its shortcuts are gone too: Ctrl+W or Ctrl+R while driving would end the game.
   win.removeMenu(); win.maximize(); win.show();
   win.webContents.on('before-input-event', (event, key) => { if (key.type === 'keyDown' && key.code === 'F11' && !key.isAutoRepeat) { win.setFullScreen(!win.isFullScreen()); event.preventDefault(); } });
