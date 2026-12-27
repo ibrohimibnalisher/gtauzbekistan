@@ -9,6 +9,7 @@ import { booksAt } from '../src/story/record';
 import { DEBT, FLEET_PAY, type Step } from '../src/story/script';
 import { stopLines } from '../src/career/checkpoints';
 import { signalColor } from '../src/world/signals';
+import { stopAt } from '../src/taxi/stops';
 import { CityMap, Surf } from '../src/world/data';
 import { fetchMapWith, loadStreets } from '../src/world/squares';
 import { follow } from './driver';
@@ -54,7 +55,7 @@ describe('the script', () => {
     expect(booksAt(0, 0)).toEqual({ debt: DEBT, till: 0, fleet: [] }); expect(booksAt(2, 0)).toEqual({ debt: 90_000, till: 1000, fleet: [] }); expect(booksAt(3, 0)).toEqual({ debt: 60_000, till: 13_000, fleet: [{ car: 'damdor', driver: 'shuhrat' }] }); expect(booksAt(7, 0)).toEqual({ debt: 60_000, till: 57_000, fleet: [{ car: 'damdor', driver: 'shuhrat' }, { car: 'vaz2106', driver: 'ergash' }] });
   });
   it('sends the player only to stops they can reach, with people on the pavement', () => {
-    for (const e of EPISODES) for (const s of e.steps) for (const at of 'from' in s ? [s.from, s.to] : 'to' in s ? [s.to] : []) { setUp(); sim.command({ do: 'route', x: at.x, z: at.z }); expect(sim.route, at.name[0]).not.toBeNull(); }
+    for (const e of EPISODES) for (const s of e.steps) for (const at of 'from' in s ? [s.from, s.to] : 'to' in s ? [s.to] : []) { setUp(); const stop = stopAt(map, at); expect(Math.hypot(stop.x - at.x, stop.z - at.z), at.name[0]).toBeLessThan(200); sim.command({ do: 'route', x: stop.x, z: stop.z }); expect(sim.route, at.name[0]).not.toBeNull(); }
   });
 });
 
