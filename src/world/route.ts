@@ -28,7 +28,13 @@ function search(map: CityMap, s: ReturnType<CityMap['nearest']>, yaw: number, tx
     if (goals.has(a.id) && prev.has(a.id)) { const list = [a]; let c = a; while (prev.has(c.id)) { c = prev.get(c.id)!; list.unshift(c); } return build(list, pos(list[0], s.s), goals.get(a.id)!); }
     for (const o of a.out.length ? a.out : a.twin ? [a.twin] : []) { const c = g.get(a.id)! + cost(o, o.edge.len); if (c < (g.get(o.id) ?? Infinity) && !done.has(o.id)) { g.set(o.id, c); prev.set(o.id, a); push(c + h(o), o); } }
   }
-  return null;
+  // The goal lies behind on this very one-way street: round the block and back into it.
+  let round: Route | null = null;
+  for (const a of map.arcsOf[s.edge.id]) if (goals.has(a.id)) for (const o of a.out) {
+    if (o.edge === t.edge) continue; const r = search(map, { ...s, edge: o.edge, s: o.dir ? o.edge.len : 0 }, along(o, 0).h, tx, tz);
+    if (r) { const whole = build([a, ...r.arcs], pos(a, s.s), goals.get(r.arcs[r.arcs.length - 1].id)!); if (!round || whole.len < round.len) round = whole; }
+  }
+  return round;
   function build(arcs: Arc[], s0: number, s1: number): Route {
     const P: number[] = [];
     arcs.forEach((a, i) => {

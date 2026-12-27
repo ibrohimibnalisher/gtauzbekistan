@@ -12,12 +12,12 @@ export interface Spot { x: number; z: number; name: Text }
 export type Step =
   /** A talk; `with` stands at the kerb, without it the talk is on the phone or in the car. */
   | { do: 'talk'; with?: CastId; lines: Line[] }
-  /** Drive there and stop. `hurry`: there is a time limit. `care`: something breakable is on board. `car`: this one from here on. */
-  | { do: 'drive'; to: Spot; task: Text; hurry?: boolean; care?: Text; car?: CarId }
+  /** Drive there and stop. `hurry`: there is a time limit. `care`: something breakable is on board. `tail`: somebody follows the player, who has to lose them first. `car`: this one from here on. */
+  | { do: 'drive'; to: Spot; task: Text; hurry?: boolean; care?: Text; tail?: boolean; car?: CarId }
   /** Go on foot to somebody who stands `off` metres along the pavement from the place. `seconds`: how long they wait. */
   | { do: 'walk'; to: Spot; who: CastId; off: number; task: Text; seconds?: number }
-  /** Fetch a passenger and take them where they want to go. They talk on the way. */
-  | { do: 'ride'; who: CastId; from: Spot; to: Spot; wish: Wish; fare: number; chat: Line[]; car?: CarId }
+  /** Fetch a passenger and take them where they want to go. They talk on the way. `least`: the mood they have to arrive in. */
+  | { do: 'ride'; who: CastId; from: Spot; to: Spot; wish: Wish; fare: number; chat: Line[]; least?: number; car?: CarId }
   /** Money goes into the till or out of it, and the debt changes. */
   | { do: 'books'; till?: number; debt?: number }
   /** A car and its driver join the taxi fleet. */
@@ -38,5 +38,7 @@ export const UNCLES_CAR: CarId = 'gaz24';
 export const DEBT = 120_000;
 /** Seconds on the move that somebody in a hurry allows: the way at this many metres a second, and some more for lights. */
 export const HURRY = { speed: 7.5, extra: 45 };
+/** Somebody who follows the player: metres of driving before they appear and how far behind, their top speed in m/s, the distance and seconds that lose them, and the distance and seconds of standing still in which they catch up. */
+export const TAIL = { after: 120, behind: 50, pace: 10, lost: 130, lostFor: 2, near: 20, nearFor: 8 };
 /** What one car of the fleet brings in a game day. */
 export const FLEET_PAY = 3000;

@@ -16,7 +16,7 @@ npm run smoke    # tayyor o'yinni brauzerda sinaydi (Playwright kerak)
 npm run smoke:phone  # xuddi shuni telefon ekranida, barmoqlar bilan
 npm run smoke:race   # bitta poygani boshidan natijalarigacha o'ynaydi, kompyuterda va telefonda
 npm run smoke:exam   # imtihon markazini sinaydi: nazariya, bitta mashq va haydash imtihoni, kompyuterda va telefonda
-npm run smoke:story  # uch epizodni boshidan oxirigacha o'ynaydi, kompyuterda va telefonda
+npm run smoke:story  # tayyor epizodlarni boshidan oxirigacha o'ynaydi, kompyuterda va telefonda
 node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha haydashni taksi va poyga daromadini hisoblaydi
 ```
 

@@ -46,8 +46,8 @@ export function storyDialog(host: StoryHost, close: () => void): HTMLElement {
 }
 /** The step was not done: once more from there, or from the beginning of the episode. */
 export function storyFailedDialog(host: StoryHost): HTMLElement {
-  const p = host.story.play!, s = host.story.task!, title = p.failure === 'late' ? t('storyLate') : p.failure === 'mood' ? t('passengerLeft') : s.do === 'drive' && s.care ? `${say(s.care)}: ${t('storyBroken').toLowerCase()}` : t('storyBroken');
-  return veil(h('div', { class: 'panel story-end', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1' }, h('small', {}, fill('episodeN', { n: p.episode + 1 })), h('h2', { class: 'lost' }, title), h('p', {}, t(p.failure === 'late' ? 'storyLateMore' : 'storyMoodMore')),
+  const p = host.story.play!, s = host.story.task!, title = p.failure === 'late' ? t('storyLate') : p.failure === 'mood' ? t('passengerLeft') : p.failure === 'sour' ? t('storySour') : p.failure === 'caught' ? t('storyCaught') : s.do === 'drive' && s.care ? `${say(s.care)}: ${t('storyBroken').toLowerCase()}` : t('storyBroken');
+  return veil(h('div', { class: 'panel story-end', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1' }, h('small', {}, fill('episodeN', { n: p.episode + 1 })), h('h2', { class: 'lost' }, title), h('p', {}, t(p.failure === 'late' ? 'storyLateMore' : p.failure === 'caught' ? 'storyCaughtMore' : 'storyMoodMore')),
     h('footer', {}, button('plain', t('leaveStory'), () => host.leaveStory()), button('plain', t('freshEpisode'), () => void host.startStory(p.episode, true)), button('go', t('retryStep'), () => void host.retryStory()))), () => host.leaveStory());
 }
 /** The episode is over: what it brought, and on to the next one. */

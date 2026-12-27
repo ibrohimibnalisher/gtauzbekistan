@@ -3,7 +3,7 @@ import type { Career } from '../career/career';
 import type { ReadSignal } from '../career/checkpoints';
 import type { CarId } from '../career/rules';
 import type { Lamps, SimEvent } from '../sim';
-import type { Hit } from '../traffic';
+import type { Hit, TrafficCar } from '../traffic';
 import type { Walker } from '../walk/walker';
 import type { CityMap } from '../world/data';
 import type { Route } from '../world/route';
@@ -39,6 +39,8 @@ export interface Shell {
   walker(): Walker | null;
   /** Puts the player on foot there, with the car left where it stands. */
   alight(at: Point & { yaw: number }): void;
+  /** Lets a car come up behind the player from there and follow them, no faster than `pace` in m/s. It takes the street like all the others. */
+  tail(at: Point & { yaw: number }, pace: number): TrafficCar | null;
   /** Closes the streets to other traffic, and patrols with it, or opens them again. */
   close(closed: boolean): void;
   /** Drives on this ground from now on, or on that of the city again. */
