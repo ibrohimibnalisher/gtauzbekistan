@@ -27,7 +27,7 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 
 - Dastur kuchli videokartani so'raydi. F11 butun ekran, Alt+F4 yopish.
 - Saqlangan o'yin `%APPDATA%/Toshkent Kochalari` da turadi, brauzerdagisidan alohida.
-- `"Toshkent Kochalari.exe" --check=<papka>` o'yinni o'zi ochib, videokarta nomi, kadr tezligi, xatolar va rasmni papkaga yozadi va yopiladi.
+- `"Toshkent Kochalari.exe" --check=<papka>` o'yinni o'zi ochib, ko'chada va eng ko'p raqibli poygada haydab ko'radi, videokarta nomi, kadr tezligi, xatolar va rasmlarni papkaga yozadi va yopiladi. Saqlangan o'yinga tegmaydi.
 
 ## Tuzilishi
 

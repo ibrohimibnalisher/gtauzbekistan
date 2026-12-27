@@ -1,6 +1,8 @@
 // The Windows program: one window around the built game in game/, without a browser or a server.
 import { app, BrowserWindow, protocol, shell } from 'electron';
+import { mkdtempSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { extname, join, normalize, sep } from 'node:path';
 
 const ROOT = join(import.meta.dirname, 'game'), HOME = 'app://game/';
@@ -8,6 +10,8 @@ const ROOT = join(import.meta.dirname, 'game'), HOME = 'app://game/';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg' };
 /** --check=<folder>: open the game, drive for some seconds, write what was seen into the folder and close. It must not pause when another window covers it, as a player's game does. */
 const check = app.commandLine.getSwitchValue('check');
+// The check drives and races: it must not touch the player's own save.
+if (check) app.setPath('userData', mkdtempSync(join(tmpdir(), 'toshkent-kochalari-check-')));
 
 // Laptops have two graphics cards and Windows hands out the weak one unless asked.
 app.commandLine.appendSwitch('force_high_performance_gpu');
@@ -26,12 +30,18 @@ async function report(win, errors) {
   const seen = { version: app.getVersion() }, from = Date.now(), since = () => Math.round((Date.now() - from) / 100) / 10;
   try {
     await until('!!window.__game'); seen.secondsToMenu = since(); await run("document.querySelector('#go').click()"); await until("window.__game.mode === 'drive'"); seen.secondsToDrive = since(); await wait(3000); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'W' });
-    Object.assign(seen, await run(`(async () => {
-      const gl = window.__game.renderer.getContext(), named = gl.getExtension('WEBGL_debug_renderer_info');
+    const measure = () => run(`(async () => {
       const times = []; let last = performance.now(); const end = last + 10000; while (last < end) { await new Promise(requestAnimationFrame); const now = performance.now(); times.push(now - last); last = now; }
-      return { visible: document.visibilityState, card: gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER), framesPerSecond: Math.round(times.length / 10), longestFrameMs: Math.round(Math.max(...times)), kmh: Math.round(window.__game.sim.car.kmh), size: [innerWidth, innerHeight], weather: window.__game.sim.weather, mode: window.__game.mode };
-    })()`));
+      return { framesPerSecond: Math.round(times.length / 10), longestFrameMs: Math.round(Math.max(...times)), kmh: Math.round(window.__game.sim.car.kmh), mode: window.__game.mode };
+    })()`);
+    seen.street = await measure();
+    Object.assign(seen, await run(`(() => { const gl = window.__game.renderer.getContext(), named = gl.getExtension('WEBGL_debug_renderer_info'); return { card: gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER), visible: document.visibilityState, size: [innerWidth, innerHeight], weather: window.__game.sim.weather }; })()`));
     await mkdir(check, { recursive: true }); await writeFile(join(check, 'check.png'), (await win.webContents.capturePage()).toPNG());
+    // The heaviest thing in the game: a race against as many rivals as there can be.
+    win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'W' }); await run("window.__game.toMenu(); document.querySelector('.race-open').click()"); await until("!!document.querySelector('.race-dialog .go')");
+    await run("[...document.querySelectorAll('.race-dialog [data-value]')].filter((b) => Number(b.dataset.value) > 0).sort((a, b) => b.dataset.value - a.dataset.value)[0].click(); document.querySelector('.race-dialog .go').click()");
+    await until("window.__game.sim.modes.race.heat?.clock > 1"); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'W' });
+    seen.race = { rivals: await run('window.__game.sim.modes.race.racers.length'), ...await measure() }; await writeFile(join(check, 'race.png'), (await win.webContents.capturePage()).toPNG());
   } catch (e) { errors.push(String(e)); }
   await mkdir(check, { recursive: true }); await writeFile(join(check, 'check.json'), JSON.stringify({ ...seen, errors }, null, 2)); win.close();
 }
