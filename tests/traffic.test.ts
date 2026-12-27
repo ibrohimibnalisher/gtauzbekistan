@@ -7,7 +7,7 @@ import { CityMap, Surf } from '../src/world/data';
 import { signalColor } from '../src/world/signals';
 import { rng } from './rng';
 
-const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', 'utf8')));
+const map = new CityMap(JSON.parse(readFileSync('tests/fixtures/centre.json', 'utf8')));
 it('flows for four minutes: on the road, apart, stopping at red', () => {
   const t = new Traffic(map, rng(3)), me = new CarBody(CARS[1]); t.target = 40; me.place(40, 300, 0);
   let off = 0, near = 0, all = 0, red = 0, passes = 0, moving = 0; const seen = new Map<object, { arc: number; s: number }>(), dt = 1 / 20, where: string[] = [], bump: string[] = [];

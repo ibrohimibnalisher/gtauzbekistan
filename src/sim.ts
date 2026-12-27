@@ -5,7 +5,7 @@ import { placeCheckpoints } from './career/checkpoints';
 import { DONE_AT, isCareerCommand, runCareerCommand, type CareerCommand, type CareerView, type Refusal } from './career/commands';
 import { DAY_SECONDS } from './career/rules';
 import { WEATHER, type Weather } from './weather';
-import { buildPlaces, placeNear, PLACES, type Place, type PlaceEvent, type PlaceKind } from './places';
+import { buildPlaces, placeNear, placesOn, type Place, type PlaceEvent, type PlaceKind } from './places';
 import { isModeCommand, Modes, type ModeCommand, type ModeEvent } from './modes/modes';
 import { Patrol, type PatrolEvent } from './patrol';
 import { Traffic, type Hit } from './traffic';
@@ -33,7 +33,10 @@ export interface Lamps { on: boolean; high: boolean; left: boolean; right: boole
 
 const GRIP: Record<Surf, number> = { [Surf.Yard]: 0.8, [Surf.Road]: 1, [Surf.Walk]: 0.95, [Surf.Park]: 0.62, [Surf.Water]: 0.45, [Surf.Pitch]: 0.8 };
 const HEIGHT: Record<Surf, number> = { [Surf.Yard]: 0.1, [Surf.Road]: 0, [Surf.Walk]: 0.14, [Surf.Park]: 0.11, [Surf.Water]: -0.02, [Surf.Pitch]: 0.12 };
-const EDGE = 1385;
+/** The car cannot get closer than this to the edge of the map, in metres. */
+const EDGE = 15;
+/** Ways are worked out to this many places of a kind, the nearest as the crow flies. */
+const TRIED = 6;
 
 export class Sim {
   car: CarBody; readonly traffic: Traffic; readonly patrol: Patrol; readonly modes: Modes; time = 0;
@@ -47,13 +50,13 @@ export class Sim {
   /** The roadside place the car has stopped at. */
   near: Place | null = null; readonly places: readonly Place[]; private readonly record: Career; private hit: Hit | null = null;
   private events: SimEvent[] = []; private slow = 0; private off = 0; private turned = 0; private crashWait = 0;
-  constructor(readonly map: CityMap, rnd: () => number = Math.random, { career, places = PLACES, at, cast }: SimOptions = {}) {
+  constructor(readonly map: CityMap, rnd: () => number = Math.random, { career, places = placesOn(map), at, cast }: SimOptions = {}) {
     this.record = career ?? new Career(placeCheckpoints(map)); this.places = places; buildPlaces(map, places);
     this.car = new CarBody(carById(this.record.state.current)); this.traffic = new Traffic(map, rnd, cast); this.patrol = new Patrol(map, this.traffic, this.record); this.place(0, 120);
     this.modes = new Modes({ map, career: this.record, rnd, way: (from, to) => findRoute(map, from.x, from.z, from.yaw, to.x, to.z), lead: (to) => this.lead(to), route: () => this.route && { to: { x: this.route.tx, z: this.route.tz }, left: this.route.len - this.at } });
     // Closing the game during a stop ended it, but not the fines.
     this.events.push(...this.record.settleStop());
-    if (at && Math.abs(at.x) < EDGE && Math.abs(at.z) < EDGE) this.place(at.x, at.z);
+    if (at && map.holds(at.x, at.z, EDGE)) this.place(at.x, at.z);
   }
   /** Money, level, fines and garage. */
   get career(): CareerView { return this.record; }
@@ -65,7 +68,7 @@ export class Sim {
     switch (c.do) {
       case 'place': this.events.push(...this.patrol.leave()); this.place(c.x, c.z); this.route = null; this.traffic.reset(); this.events.push(...this.modes.moved()); break;
       case 'route': this.follow(this.wayTo(c)); break;
-      case 'routeTo': this.follow(this.places.filter((p) => p.kind === c.kind).map((p) => this.wayTo(p)).reduce((best, r) => (r && (!best || r.len < best.len) ? r : best), null)); break;
+      case 'routeTo': this.follow(this.places.filter((p) => p.kind === c.kind).sort((a, b) => this.away(a) - this.away(b)).slice(0, TRIED).map((p) => this.wayTo(p)).reduce((best, r) => (r && (!best || r.len < best.len) ? r : best), null)); break;
       case 'traffic': this.traffic.target = c.count; this.traffic.enabled = c.count > 0; if (this.traffic.cars.length > c.count) this.traffic.cars.length = c.count; break;
       case 'weather': this.weather = c.is; break;
       case 'clearRoute': this.route = null; this.turn = null; break;
@@ -80,6 +83,7 @@ export class Sim {
     }
   }
   private wayTo(to: { x: number; z: number }) { return findRoute(this.map, this.car.x, this.car.z, this.car.yaw, to.x, to.z); }
+  private away(p: { x: number; z: number }) { return Math.hypot(p.x - this.car.x, p.z - this.car.z); }
   private follow(r: Route | null) { if (r) { this.route = r; this.off = 0; this.navigate(); } else this.events.push({ type: 'noRoute' }); }
   /** A mode shows the way: without a word when there is none. */
   private lead(to: { x: number; z: number } | null) { const r = to && this.wayTo(to); this.route = r; this.turn = null; this.off = this.at = 0; if (r) this.navigate(); return !!r; }
@@ -102,7 +106,7 @@ export class Sim {
   /** Puts the car on the nearest street, in the right-hand lane, facing along it. */
   private place(x: number, z: number) {
     const n = this.map.nearest(x, z, 250, (e) => e.cls < 6 && e.len > 14) ?? this.map.nearest(x, z, 900, (e) => e.cls !== SERVICE); if (!n) return;
-    const both = this.map.arcs.filter((a) => a.edge.id === n.edge.id), arc = both.sort((a, b) => Math.abs(wrap(along(a, 1).h - this.car.yaw)) - Math.abs(wrap(along(b, 1).h - this.car.yaw)))[0];
+    const arc = [...this.map.arcsOf[n.edge.id]].sort((a, b) => Math.abs(wrap(along(a, 1).h - this.car.yaw)) - Math.abs(wrap(along(b, 1).h - this.car.yaw)))[0];
     const s = arc.dir ? n.edge.len - n.s : n.s, m = Math.min(6, n.edge.len / 2), p = along(arc, Math.max(m, Math.min(n.edge.len - m, s)), laneOffset(arc, 0));
     this.car.place(p.x, p.z, p.h); this.cruise = null;
     for (let i = this.traffic.cars.length - 1; i >= 0; i--) {
@@ -148,8 +152,7 @@ export class Sim {
     for (const q of [half, 0, -half]) {
       const x = c.x + Math.cos(c.yaw) * q, z = c.z + Math.sin(c.yaw) * q;
       for (const w of this.map.contacts(x, z, R)) push(w.x, w.z, w.nx, w.nz, w.depth);
-      if (Math.abs(x) > EDGE) push(x, z, -Math.sign(x), 0, Math.abs(x) - EDGE);
-      if (Math.abs(z) > EDGE) push(x, z, 0, -Math.sign(z), Math.abs(z) - EDGE);
+      for (const w of this.map.limits(x, z, EDGE)) push(w.x, w.z, w.nx, w.nz, w.depth);
     }
     this.crash(hard);
   }

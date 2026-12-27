@@ -28,9 +28,7 @@ import { careerNotice, isCareerEvent } from './ui/career-notices';
 import { engaged } from './ui/taxi-look';
 import { isTaxiEvent, taxiNotices } from './ui/taxi-notices';
 import type { Host, Settings, UI } from './ui/ui';
-import { buildCity } from './world/city';
 import type { CityMap } from './world/data';
-import { bakeLamps } from './world/light';
 import { isPlaceKind } from './place-kinds';
 import { PlaceView } from './place-view';
 import { ceiling, lotLights, type PlaceKind } from './places';
@@ -38,6 +36,7 @@ import { Props, Trees } from './world/props';
 import { wrap } from './world/route';
 import { Sky } from './world/sky';
 import { Rainfall } from './world/rainfall';
+import { Town } from './world/town';
 import { tashkentWeather, WEATHER, type Weather } from './weather';
 
 type Mode = 'menu' | 'drive' | 'pause';
@@ -48,7 +47,9 @@ const PHONE = { eco: { shadow: 0, max: 0.8, reach: 170, near: 18, bloom: false }
 const LOOKS = TOUCH ? PHONE : QUALITY;
 const TRAFFIC = TOUCH ? [0, 9, 18, 32] : [0, 16, 34, 60];
 /** How far a phone draws the city, lamp posts and traffic. A thicker haze hides where it ends. */
-const SIGHT = { city: 1000, props: 230, cars: 240, haze: 0.0008 };
+const SIGHT = { city: 1000, squares: 420, props: 230, cars: 240, haze: 0.0008 };
+/** How far a computer keeps the city around the player. The haze beyond hides the rest. */
+const CITY_REACH = 1100;
 /** Seconds between two looks at the weather in Tashkent. */
 const WEATHER_EVERY = 900;
 const V = THREE.Vector3;
@@ -57,7 +58,7 @@ const V = THREE.Vector3;
 export class Game implements Host {
   readonly sim: Sim; readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(58, 1, 0.1, 4000); readonly sky: Sky;
   mode: Mode = 'menu'; viewed: CarId; tried: number | null = null; view: (typeof VIEWS)[number] = 'near'; private lastOutside: (typeof VIEWS)[number] = 'near';
-  private composer: EffectComposer; private bloom: UnrealBloomPass; private props!: Props; private trees!: Trees; private cars!: TrafficView; private fx!: Effects; private posts!: CheckpointView; private lots!: PlaceView; private patrols = new PatrolView(); private riders = new TaxiScene(); private falling = new Rainfall(TOUCH ? 1400 : 5000); private askWait = 0; /** Tashkent's weather: undefined until the answer, null when there is none. */ private outside: Weather | null | undefined; private model!: CarModel; private models = new Map<string, CarModel>(); private pictures: CarPictures; /** The kinds of car on the road in this game. */ private cast = castTraffic(TOUCH ? 8 : 13, Math.random); private beam = new THREE.SpotLight(0xffeccb, 0, 95, 0.62, 0.75, 1.6);
+  private composer: EffectComposer; private bloom: UnrealBloomPass; private props!: Props; private town!: Town; /** The city at a new place is still on its way. */ private away = false; private trees!: Trees; private cars!: TrafficView; private fx!: Effects; private posts!: CheckpointView; private lots!: PlaceView; private patrols = new PatrolView(); private riders = new TaxiScene(); private falling = new Rainfall(TOUCH ? 1400 : 5000); private askWait = 0; /** Tashkent's weather: undefined until the answer, null when there is none. */ private outside: Weather | null | undefined; private model!: CarModel; private models = new Map<string, CarModel>(); private pictures: CarPictures; /** The kinds of car on the road in this game. */ private cast = castTraffic(TOUCH ? 8 : 13, Math.random); private beam = new THREE.SpotLight(0xffeccb, 0, 95, 0.62, 0.75, 1.6);
   private audio = new Audio(); private input = new Input(); private running = false; private ratio = 1; private frames = 0; private spent = 0; private ceiling = 9; private hold = 0; private last = 0; private clock = 0; private orbit = 0.72; private camYaw = 0; private look = { yaw: 0, pitch: 0, idle: 0, on: false }; private shake = 0; private spin = 0; private horn = false; private lens = 58; private hudWait = 0; private pull = 1;
   constructor(readonly map: CityMap, canvas: HTMLCanvasElement, private ui: UI, readonly settings: Settings, private save: () => void, career: Career, private autosave: Autosave) {
     this.sim = new Sim(map, Math.random, { career, at: settings.at, cast: this.cast }); this.viewed = career.state.current;
@@ -70,8 +71,8 @@ export class Game implements Host {
   }
   /** Builds the scene in steps, so that the progress bar can move. */
   async build(step: (v: number) => Promise<void>) {
-    bakeLamps(this.map.raw, lotLights(this.sim.places)); await step(0.45); this.scene.add(buildCity(this.map, TOUCH ? 560 : Infinity).group); await step(0.7);
-    const q = LOOKS[this.settings.quality]; this.props = new Props(this.map, !TOUCH); this.trees = new Trees(this.map, q.reach, q.near); this.scene.add(this.props.group, this.trees.group); await step(0.82);
+    const q = LOOKS[this.settings.quality], { x, z } = this.sim.car; this.props = new Props(this.map, !TOUCH); this.trees = new Trees(q.reach, q.near);
+    this.town = new Town(this.map, this.props, this.trees, TOUCH ? SIGHT.squares : CITY_REACH, lotLights(this.sim.places).map((l) => ({ ...l, power: 1 })), TOUCH); this.scene.add(this.town.group); await step(0.4); await this.town.open(x, z, (done) => step(0.4 + 0.42 * Math.min(1, done)));
     // One missing car does not keep the game from starting.
     const road = new Map<number, ReadyCar>(); let come = 0; await Promise.all([this.setCar(), loadCar('malibor', 'light').catch(() => {}), ...this.cast.map((k) => loadCar(CARS[k].id, 'light').then((car) => { road.set(k, car); }, () => {}).then(() => step(0.82 + 0.08 * (++come / this.cast.length))))]);
     this.cars = new TrafficView(Math.max(...TRAFFIC), road, !TOUCH); this.fx = new Effects(); this.posts = new CheckpointView(this.career.checkpoints); this.lots = new PlaceView(this.sim.places); this.scene.add(this.lots.group, this.cars.group, this.patrols.group, this.riders.group, this.fx.group, this.posts.group, this.falling.group); await step(0.92);
@@ -131,7 +132,8 @@ export class Game implements Host {
   routeTo(kind: PlaceKind) { this.sim.command({ do: 'routeTo', kind }); return !this.happen().some((e) => e.type === 'noRoute'); }
   get places() { return this.sim.places; }
   clearRoute() { this.sim.command({ do: 'clearRoute' }); }
-  teleport(x: number, z: number) { this.sim.command({ do: 'place', x, z }); this.camYaw = this.sim.car.yaw; this.trees.refresh(); this.keep(); }
+  /** The city has to be there first: without its houses the car could be set down in one. */
+  async teleport(x: number, z: number) { this.away = true; try { await this.town.open(x, z); } finally { this.away = false; } this.sim.command({ do: 'place', x, z }); this.camYaw = this.sim.car.yaw; this.trees.refresh(); this.keep(); }
   me() { return this.sim.car; }
   get fingers() { return this.input.fingers; }
   currentRoute() { return this.sim.route; }
@@ -198,15 +200,16 @@ export class Game implements Host {
   }
   frame(dt: number) {
     const sim = this.sim; this.clock += dt; let lookX = 0, back = false;
-    if (this.mode === 'drive') {
+    if (this.mode === 'drive' && !this.away) {
       const i = this.input.read(); this.horn = i.horn; lookX = i.lookX; back = i.back; sim.step(dt, i); this.autosave.tick(dt); this.happen();
     } else { this.input.read(); this.horn = false; if (this.mode === 'menu') sim.idle(dt); }
+    if (!this.away) this.town.update(dt, sim.car.x, sim.car.z, this.camera.position);
     this.askWeather(dt); if (this.mode !== 'pause') this.ui.notices.tick(dt);
     const c = sim.car, [vx, vz] = c.worldVelocity(), x = c.x + vx * c.pending, z = c.z + vz * c.pending, yaw = c.yaw + c.r * c.pending;
     this.drawCar(x, z, yaw, this.mode === 'drive' ? dt : 0); this.place(x, z, yaw, dt, lookX, back);
     const dir = this.camera.getWorldDirection(new V()), f = new V(x, 0, z).addScaledVector(new V(dir.x, 0, dir.z).normalize(), this.view === 'cabin' || this.view === 'hood' ? 45 : 32);
     this.sky.update(dt, this.mode === 'menu' ? new V(x, 0, z) : f); this.renderer.toneMappingExposure = 0.92 + this.sky.night * 0.35; this.bloom.strength = 0.1 + this.sky.night * 0.3;
-    this.props.update(sim.time); if (TOUCH) this.props.near(this.camera.position, SIGHT.props); this.trees.update(this.camera.position, dir); this.lots.update(this.camera.position, this.clock, this.mode !== 'menu'); this.cars.update(sim.traffic.cars, TOUCH ? { at: this.camera.position, dir, reach: SIGHT.cars } : undefined); this.patrols.update(sim.traffic.cars, sim.time); this.riders.update(this.mode === 'drive' ? dt : 0, this.taxi, sim.car, this.model, this.camera.position, this.mode !== 'menu'); this.fx.update(dt, sim, this.mode === 'drive'); if (this.mode !== 'pause') this.posts.update(dt);
+    this.props.update(sim.time); if (TOUCH) this.props.near(this.camera.position, SIGHT.props); this.trees.update(this.camera.position, dir); this.lots.update(this.camera.position, this.clock, this.mode !== 'menu'); this.cars.update(sim.traffic.cars, TOUCH ? { at: this.camera.position, dir, reach: SIGHT.cars } : undefined); this.patrols.update(sim.traffic.cars, sim.time); this.riders.update(this.mode === 'drive' ? dt : 0, this.taxi, sim.car, this.model, this.camera.position, this.mode !== 'menu'); this.fx.update(dt, sim, this.mode === 'drive'); if (this.mode !== 'pause') this.posts.update(dt, this.camera.position);
     this.falling.update(this.mode === 'pause' ? 0 : dt, this.camera.position, this.view === 'cabin' && this.mode !== 'menu' ? 2.6 : 0.5, this.sky.fog.color);
     const blink = this.blink(), k = sim.controls, inside = this.view === 'cabin'; this.audio.frame({ rpm: c.rpm, throttle: c.gear < 0 ? k.brake : k.throttle, speed: Math.hypot(c.u, c.v), slip: c.slip, horn: this.horn, blink: blink.any, nitro: c.nitroOn, inside, idle: this.mode !== 'drive', siren: this.siren(), rain: sim.weather === 'rain' ? 1 : 0 });
     if (this.mode !== 'menu' && (this.hudWait -= dt) <= 0) { this.hudWait = 1 / 40; this.ui.careerFrame(); this.ui.taxiFrame(); this.ui.patrolFrame(sim.patrol.stop); const l = sim.lamps; this.ui.frame({ x, z, yaw, kmh: Math.hypot(c.u, c.v) * 3.6, rpm: c.rpm, redline: c.spec.redline, gear: this.gear(), nitro: c.nitro, limit: sim.limit, street: sim.street >= 0 ? this.map.raw.names[sim.street][li()] : '', route: sim.route, at: sim.at, turn: sim.turn, tells: { left: blink.left, right: blink.right, hazard: l.hazard && blink.phase, lights: l.on, high: l.high }, cruise: sim.cruise, cars: sim.traffic.cars }); }

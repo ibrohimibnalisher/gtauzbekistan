@@ -6,7 +6,7 @@ import { CityMap } from '../src/world/data';
 import { wrap } from '../src/world/route';
 import { rng } from './rng';
 
-const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', 'utf8')));
+const map = new CityMap(JSON.parse(readFileSync('tests/fixtures/centre.json', 'utf8')));
 const none: Controls = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false };
 let sim: Sim;
 const run = (s: number, c: Partial<Controls> | (() => Partial<Controls>) = {}, dt = 1 / 30) => { const ev: SimEvent[] = []; for (let i = 0; i < s / dt; i++) { sim.step(dt, { ...none, ...(typeof c === 'function' ? c() : c) }); ev.push(...sim.drain()); } return ev; };

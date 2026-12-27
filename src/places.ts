@@ -7,8 +7,8 @@ export interface Place { id: string; kind: PlaceKind; x: number; z: number; head
 export type PlaceEvent = { type: 'placeEntered' | 'placeLeft'; place: Place };
 
 /**
- * Every place in the city. The map names no fuel stations or workshops, so these spots are ours: straight kerbs with
- * room for a lot between the street and the next building, tree or lamp.
+ * The places in the centre. The map names no fuel stations or workshops, so these spots are ours: straight kerbs with
+ * room for a lot between the street and the next building. tools/bake-city.py keeps these and finds those of the other districts.
  */
 export const PLACES: Place[] = [
   { id: 'station-square', kind: 'station', x: -47.7, z: 260.4, heading: 1.733 },
@@ -29,6 +29,8 @@ export const PLACES: Place[] = [
   { id: 'showroom-south', kind: 'showroom', x: 54, z: 1005.4, heading: -2.269 },
 ];
 
+/** The places of this map. */
+export const placesOn = (map: CityMap): Place[] => map.city?.lots ?? PLACES;
 /** The lot, in metres: along the kerb, away from it, and how far from the kerb the driving lane and the pumps are. */
 export const LOT = { length: 15, depth: 9, lane: 2.4, island: 5 };
 /** A building across the whole back of the lot. */

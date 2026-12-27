@@ -8,7 +8,7 @@ import { CityMap } from '../src/world/data';
 import { rng } from './rng';
 
 const answer = (body: unknown, ok = true) => (async () => ({ ok, json: async () => body })) as unknown as typeof fetch;
-const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', 'utf8')));
+const map = new CityMap(JSON.parse(readFileSync('tests/fixtures/centre.json', 'utf8')));
 
 describe('weather', () => {
   it('reads the codes of the forecast', () => {

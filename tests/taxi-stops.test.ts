@@ -5,7 +5,7 @@ import { cityStops } from '../src/taxi/stops';
 import { CityMap, Surf } from '../src/world/data';
 import { findRoute } from '../src/world/route';
 
-const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', 'utf8'))), { stops, cafes } = cityStops(map), all = [...stops, ...cafes];
+const map = new CityMap(JSON.parse(readFileSync('tests/fixtures/centre.json', 'utf8'))), { stops, cafes } = cityStops(map), all = [...stops, ...cafes];
 
 describe('taxi stops', () => {
   it('are many, all over the city, and every café has one', () => { expect(stops.length).toBeGreaterThan(80); expect(cafes).toHaveLength(7); });

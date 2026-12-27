@@ -28,22 +28,29 @@ export function castTraffic(cars: number, rnd: () => number): number[] {
   const cast = [PATROL_CAR], add = (n: number, fits: (k: number) => boolean) => { for (let i = 0; i < n; i++) { const left = CARS.map((_, k) => k).filter((k) => SHARE[k] > 0 && fits(k) && !cast.includes(k)); if (left.length) cast.push(pick(left, rnd())); } };
   add(cars - 1, (k) => !BIG[k]); add(2, (k) => CARS[k].kind === 'bus'); add(2, (k) => CARS[k].kind === 'truck'); return cast;
 }
+/** Cars join within this many metres of the player. */
+const JOIN = 330;
 /** Without a word about it, the everyday cars. */
 const EVERYDAY = ['naqsh', 'gavhar', 'malibor', 'damdor', 'tikan', 'vaz2107', 'niva', 'k5', 'paz', 'townbus', 'kamaz55111', 'dafcf'].map((id) => CARS.findIndex((c) => c.id === id));
 
 /** Traffic rules and movement. Knows nothing about graphics; see traffic-view.ts. */
 export class Traffic {
-  readonly cars: TrafficCar[] = []; target = 40; enabled = true; /** The player stands at the roadside with a patrol: drive round both. */ pass = false; private plan = 0; private turning = false; private streets: Arc[];
+  readonly cars: TrafficCar[] = []; target = 40; enabled = true; /** The player stands at the roadside with a patrol: drive round both. */ pass = false; private plan = 0; private turning = false; /** Where cars may join: streets near the player, looked up again after some way. */ private streets: Arc[] = []; private from = { x: Infinity, z: 0 };
   private small: number[]; private big: number[];
-  constructor(private map: CityMap, private rnd: () => number = Math.random, readonly cast: readonly number[] = EVERYDAY) { this.small = cast.filter((k) => !BIG[k]); this.big = cast.filter((k) => BIG[k]); this.streets = map.arcs.filter((a) => a.edge.cls < 6 && a.edge.len > 12); }
+  constructor(private map: CityMap, private rnd: () => number = Math.random, readonly cast: readonly number[] = EVERYDAY) { this.small = cast.filter((k) => !BIG[k]); this.big = cast.filter((k) => BIG[k]); }
+  private lookRound(x: number, z: number) {
+    if (Math.hypot(x - this.from.x, z - this.from.z) < 40) return; this.from = { x, z };
+    this.streets = this.map.edgesIn(x - JOIN, z - JOIN, x + JOIN, z + JOIN).filter((e) => e.cls < 6 && e.len > 12).flatMap((e) => this.map.arcsOf[e.id]);
+  }
   private choose(a: Arc): Arc | null {
     const h = along(a, a.edge.len).h, o = a.out.filter((b) => b.edge.cls !== SERVICE && b.edge.cls < 6); if (!o.length) return null;
     const w = o.map((b) => { const t = Math.abs(wrap(along(b, 1).h - h)); return (t > 2.2 ? 0.02 : t < 0.4 ? 5 : 1.5) * (b.edge.cls <= a.edge.cls ? 2 : 1); }); let q = this.rnd() * w.reduce((x, y) => x + y, 0); for (let i = 0; i < o.length; i++) if ((q -= w[i]) <= 0) return o[i]; return o[0];
   }
   private spawn(px: number, pz: number, fx: number, fz: number, first: boolean) {
+    this.lookRound(px, pz); if (!this.streets.length) return;
     for (let t = 0; t < 30; t++) {
       const a = this.streets[(this.rnd() * this.streets.length) | 0], s = this.rnd() * a.edge.len, lane = (this.rnd() * a.lanes) | 0, p = along(a, s, laneOffset(a, lane)), dx = p.x - px, dz = p.z - pz, d = Math.hypot(dx, dz);
-      if (d > 330 || d < (first ? 22 : 90)) continue; if (!first && d < 230 && (dx * fx + dz * fz) / d > 0.35) continue; if (Math.abs(p.x) > 1380 || Math.abs(p.z) > 1380) continue; if (this.cars.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 13)) continue;
+      if (d > JOIN || d < (first ? 22 : 90)) continue; if (!first && d < 230 && (dx * fx + dz * fz) / d > 0.35) continue; if (!this.map.holds(p.x, p.z, 20)) continue; if (this.cars.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 13)) continue;
       const big = this.big.length > 0 && a.edge.cls <= 2 && this.rnd() < 0.11 && this.cars.filter((c) => BIG[c.kind]).length < 7, q = this.rnd(), patrol = !big && this.needsPatrol, kind = big ? pick(this.big, q) : patrol ? PATROL_CAR : pick(this.small, q), sp = CARS[kind], shades = sp.colors.length > 1 && !big ? COLORS : sp.colors;
       this.cars.push({ kind, x: p.x, z: p.z, yaw: p.h, v: first ? 6 : 9, vx: 0, vz: 0, spin: 0, stun: 0, arcs: [a], lanes: [big ? 0 : lane], s, color: patrol ? (this.rnd(), 0xf4f4f1) : shades[(this.rnd() * shades.length) | 0], wait: 0, brake: false, turn: 0, cruise: 0.78 + this.rnd() * 0.3, roll: 0, len: sp.length, wid: sp.width, mass: sp.mass, steer: 0, patrol, chase: false, shift: 0 }); return;
     }

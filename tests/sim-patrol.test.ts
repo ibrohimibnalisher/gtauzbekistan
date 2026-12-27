@@ -8,7 +8,7 @@ import { along, CityMap, laneOffset } from '../src/world/data';
 import { signalColor } from '../src/world/signals';
 import { rng } from './rng';
 
-const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', 'utf8')));
+const map = new CityMap(JSON.parse(readFileSync('tests/fixtures/centre.json', 'utf8')));
 /** Three lanes one way for 870 m, limit 60, with no camera, radar or traffic light. */
 const avenue = map.arcs[5274];
 

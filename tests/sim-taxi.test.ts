@@ -11,7 +11,7 @@ import { CityMap } from '../src/world/data';
 import { follow } from './driver';
 import { rng } from './rng';
 
-const map = new CityMap(JSON.parse(readFileSync('public/tashkent-center.json', 'utf8')));
+const map = new CityMap(JSON.parse(readFileSync('tests/fixtures/centre.json', 'utf8')));
 const REST = { throttle: 0, brake: 0, steer: 0, handbrake: true, nitro: false };
 type Of<T> = Extract<SimEvent, { type: T }>;
 

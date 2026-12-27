@@ -7,7 +7,11 @@ import { drawPlaceIcon, PLACE_LOOKS } from './place-kinds';
 import { CANOPY, LOT, type Place, type PlaceKind } from './places';
 import { city, lit } from './world/light';
 import { box, paint } from './world/painted';
+import { Standing } from './world/standing';
 import { canvas, tex } from './world/textures';
+
+/** Metres from the camera to the farthest lot drawn. */
+const REACH = 1100;
 
 const Std = THREE.MeshStandardMaterial;
 const FLAME = 0xe2552b, CREAM = 0xf3ecdc, STEEL = 0x5b666b, DARK = 0x161c1f, CONCRETE = 0x9c988d, LAMP = 0xfff0cf;
@@ -106,7 +110,7 @@ const MODELS: Record<PlaceKind, () => Model> = { station, workshop, showroom };
 export class PlaceView {
   readonly group = new THREE.Group();
   private readonly glow = new Std({ vertexColors: true, roughness: 0.5, emissive: 0xffe2b0, emissiveIntensity: 0 });
-  private readonly signs: THREE.MeshStandardMaterial[] = []; private readonly marks: THREE.Sprite[] = [];
+  private readonly signs: THREE.MeshStandardMaterial[] = []; private readonly marks: THREE.Sprite[] = []; private readonly lots: Standing[] = []; private readonly seen = new THREE.Vector3(1e9, 0, 0);
   constructor(places: readonly Place[]) {
     const body = lit(new Std({ vertexColors: true, roughness: 0.6 }), { reach: 12 }), ground = lit(new Std({ color: CONCRETE, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     for (const kind of new Set(places.map((p) => p.kind))) {
@@ -122,10 +126,11 @@ export class PlaceView {
   }
   private stand(g: THREE.BufferGeometry, mat: THREE.Material, at: readonly Place[]) {
     const o = new THREE.InstancedMesh(g, mat, at.length), m = new THREE.Matrix4(); at.forEach((p, i) => o.setMatrixAt(i, m.makeRotationY(-p.heading!).setPosition(p.x, 0, p.z)));
-    o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.group.add(o);
+    o.castShadow = o.receiveShadow = true; this.group.add(o); this.lots.push(new Standing(o));
   }
   /** Marks keep a readable size from afar and are gone once the car is there. */
   update(eye: THREE.Vector3, time: number, marked: boolean) {
+    if (eye.distanceToSquared(this.seen) > 2500) { this.seen.copy(eye); for (const l of this.lots) l.near(eye.x, eye.z, REACH); }
     const n = city.night.value; this.glow.emissiveIntensity = 0.1 + n * 1.1; for (const s of this.signs) s.emissiveIntensity = 0.05 + n * 0.75;
     for (const o of this.marks) { const d = Math.hypot(o.position.x - eye.x, o.position.z - eye.z); o.visible = marked && d > 16 && d < 500; const size = Math.min(12, Math.max(1.6, d * 0.045)); o.scale.setScalar(size); o.position.y = 6.2 + size * 0.6 + Math.sin(time * 2) * 0.12; }
   }

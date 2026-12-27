@@ -1,12 +1,12 @@
 import type { LocalName } from '../career/checkpoints';
-import { PLACES } from '../places';
+import { placesOn } from '../places';
 import { along, laneOffset, Surf, type Arc, type CityMap, type Edge } from '../world/data';
 
 /** A spot where someone gets in or out. x, z is in the right-hand lane, `kerb` where they stand on the pavement. */
 export interface Stop { name: LocalName; x: number; z: number; heading: number; kerb: { x: number; z: number } }
 
 /** Metres: from a junction, from a roadside place, from the edge of the city, and between two stops. */
-const CLEAR = { junction: 16, place: 30, edge: 1250, stops: 110, sameStreet: 330 };
+const CLEAR = { junction: 16, place: 30, edge: 150, stops: 110, sameStreet: 330 };
 const quiet = (e: Edge) => e.cls <= 5 && !e.link && e.len > 2 * CLEAR.junction + 6;
 
 /** The spot on this side of the street nearest to `near` metres along it where the pavement is free. */
@@ -14,8 +14,8 @@ function spotOn(map: CityMap, arc: Arc, near: number, name: LocalName): Stop | n
   const { edge } = arc;
   for (let step = 0; step < edge.len; step += 4) for (const s of step ? [near - step, near + step] : [near]) {
     if (s < CLEAR.junction || s > edge.len - CLEAR.junction) continue;
-    const lane = along(arc, s, laneOffset(arc, 0)); if (Math.max(Math.abs(lane.x), Math.abs(lane.z)) > CLEAR.edge) continue;
-    if (PLACES.some((p) => Math.hypot(p.x - lane.x, p.z - lane.z) < CLEAR.place)) continue;
+    const lane = along(arc, s, laneOffset(arc, 0)); if (!map.holds(lane.x, lane.z, CLEAR.edge)) continue;
+    if (placesOn(map).some((p) => Math.hypot(p.x - lane.x, p.z - lane.z) < CLEAR.place)) continue;
     for (const out of [1.2, 1.8, 2.6]) {
       const { x, z } = along(arc, s, edge.width / 2 + out), g = map.surface(x, z);
       if (g === Surf.Road || g === Surf.Water || map.contacts(x, z, 0.7).length) continue;
@@ -30,7 +30,7 @@ function stopNear(map: CityMap, open: Set<number>, x: number, z: number, name: L
   for (let i = 0; i < 8; i++) {
     const n = map.nearest(x, z, 260, (e) => quiet(e) && !tried.has(e.id)); if (!n) return null; tried.add(n.edge.id);
     const at = (a: Arc) => (a.dir ? n.edge.len - n.s : n.s), side = (a: Arc) => { const p = along(a, at(a), 3); return Math.hypot(p.x - x, p.z - z); };
-    for (const arc of map.arcs.filter((a) => a.edge === n.edge && open.has(a.id)).sort((a, b) => side(a) - side(b))) { const s = spotOn(map, arc, at(arc), name); if (s) return s; }
+    for (const arc of map.arcsOf[n.edge.id].filter((a) => open.has(a.id)).sort((a, b) => side(a) - side(b))) { const s = spotOn(map, arc, at(arc), name); if (s) return s; }
   }
   return null;
 }
@@ -49,18 +49,18 @@ const CAFES: { name: LocalName; x: number; z: number }[] = [
 /** Streets one can both reach from the middle of the city and come back from: at its edge some lead only out or only in. */
 function connected(map: CityMap): Set<number> {
   const next = (a: Arc) => (a.out.length ? a.out : a.twin ? [a.twin] : []), back = new Map<number, Arc[]>();
-  for (const a of map.arcs) for (const o of next(a)) back.set(o.id, [...(back.get(o.id) ?? []), a]);
-  const middle = map.nearest(0, 0, 400, quiet)!.edge, spread = (go: (a: Arc) => Arc[]) => { const seen = new Set<number>(), todo = map.arcs.filter((a) => a.edge === middle).slice(0, 1); for (let a; (a = todo.pop()); ) if (!seen.has(a.id)) { seen.add(a.id); todo.push(...go(a)); } return seen; };
+  for (const a of map.arcs) for (const o of next(a)) { const b = back.get(o.id); if (b) b.push(a); else back.set(o.id, [a]); }
+  const middle = map.nearest(0, 0, 400, quiet)!.edge, spread = (go: (a: Arc) => Arc[]) => { const seen = new Set<number>(), todo = map.arcsOf[middle.id].slice(0, 1); for (let a; (a = todo.pop()); ) if (!seen.has(a.id)) { seen.add(a.id); todo.push(...go(a)); } return seen; };
   const out = spread(next), home = spread((a) => back.get(a.id) ?? []); return new Set([...out].filter((id) => home.has(id)));
 }
 /** Stops at the places on the map and along the named streets, and the cafés. The same map always gives the same ones. */
 export function cityStops(map: CityMap): { stops: Stop[]; cafes: Stop[] } {
-  const old = known.get(map); if (old) return old;
+  if (map.city?.stops) return map.city; const old = known.get(map); if (old) return old;
   const open = connected(map), stops: Stop[] = [], far = (s: Stop, all: Stop[], d: number) => all.every((o) => Math.hypot(o.x - s.x, o.z - s.z) >= d);
   for (const [uz, ru, en, x, z] of map.raw.places) { const s = stopNear(map, open, x / 10, z / 10, [uz, ru, en]); if (s) stops.push(s); }
   for (const e of map.edges) {
     if (e.name < 0 || !quiet(e)) continue;
-    const arcs = map.arcs.filter((a) => a.edge === e && open.has(a.id)); if (!arcs.length) continue;
+    const arcs = map.arcsOf[e.id].filter((a) => open.has(a.id)); if (!arcs.length) continue;
     const name = map.raw.names[e.name], s = spotOn(map, arcs[e.id % arcs.length], e.len / 2, name);
     if (s && far(s, stops, CLEAR.stops) && far(s, stops.filter((o) => o.name === name), CLEAR.sameStreet)) stops.push(s);
   }

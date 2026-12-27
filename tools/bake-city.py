@@ -1,0 +1,496 @@
+"""Bake the raw Overture/OSM extract of the whole city into the files the game loads.
+
+usage: python3 tools/bake-city.py <raw dir> <out dir> [tile_x,tile_z ...]
+Raw files come from tools/fetch-map.py. The result is one file for the whole city (streets, lights, places) and one for
+each square of TILE metres (ground, buildings, trees). tools/bake-roadside.mjs then adds what the game's own rules place.
+World axes: x = east, z = south, metres, origin = centre of Amir Temur square. Coordinates are integer decimetres.
+"""
+import sys, json, math, random, re, collections, zlib, base64, os, time, multiprocessing as mp
+import numpy as np, pyarrow.parquet as pq, shapely
+from shapely.geometry import Point, Polygon, LineString, box
+from shapely.ops import unary_union, substring
+from shapely.strtree import STRtree
+
+RAW, OUT = sys.argv[1].rstrip('/') + '/', sys.argv[2].rstrip('/') + '/'
+ONLY = {tuple(map(int, a.split(','))) for a in sys.argv[3:]}
+LON0, LAT0 = 69.2797, 41.3111
+KX, KY = 111320 * math.cos(math.radians(LAT0)), 111133
+TILE, AROUND = 700, 45          # metres: a square's side, and how far beyond it shapes are worked out so that borders match
+T0 = time.time()
+def say(*a): print(f'{time.time()-T0:6.0f}s', *a, flush=True)
+def project(g): return shapely.transform(g, lambda a: np.stack([(a[:, 0] - LON0) * KX, -(a[:, 1] - LAT0) * KY], 1))
+def load(n, columns=None):
+    t = pq.read_table(RAW + n + '.parquet', columns=columns and columns + ['geometry'])
+    g = project(shapely.from_wkb(t['geometry'].to_numpy(zero_copy_only=False)))
+    rows = t.drop(['geometry']).to_pylist()
+    for r, q in zip(rows, g): r['g'] = q
+    return rows
+
+CITY = shapely.unary_union([r['g'] for r in load('division_area') if r['subtype'] == 'region' and r['country'] == 'UZ' and r['g'].contains(Point(0, 0)) and r['g'].area < 2e9])
+shapely.prepare(CITY)
+x0, z0, x1, z1 = (int(v // TILE) for v in CITY.bounds)
+TILES = [(i, j) for i in range(x0, x1 + 1) for j in range(z0, z1 + 1) if CITY.intersects(box(i*TILE, j*TILE, (i+1)*TILE, (j+1)*TILE))]
+AREA = unary_union([box(i*TILE, j*TILE, (i+1)*TILE, (j+1)*TILE) for i, j in TILES]); shapely.prepare(AREA)
+INSIDE = set(TILES)
+def tile_of(x, z): return int(x // TILE), int(z // TILE)
+random.seed(7)
+
+def name(r):
+    n = r.get('names')
+    if not n or not n['primary']: return None
+    c = dict(n['common'] or [])
+    return c.get('uz') or n['primary'], c.get('ru') or n['primary'], c.get('en') or n['primary']
+
+def dm(v): return int(round(v * 10))
+def flat(cs): return [dm(v) for p in cs for v in p[:2]]
+def deltas(a, step=2):
+    """Differences to the value `step` places before, which pack far better."""
+    return [v - a[i - step] if i >= step else v for i, v in enumerate(a)]
+def polys(g):
+    if g is None or g.is_empty: return []
+    if g.geom_type == 'Polygon': return [g]
+    return [p for q in getattr(g, 'geoms', []) for p in polys(q)]
+def tri(g):
+    """Triangulate; returns {v:[x,z..], i:[..]} with shared vertices."""
+    vs, idx, out = {}, [], []
+    for p in polys(g):
+        if p.area < 0.5: continue
+        for t in shapely.get_coordinates(shapely.get_parts(shapely.constrained_delaunay_triangles(p))).reshape(-1, 4, 2)[:, :3]:
+            c = t.tolist()
+            if (c[1][0]-c[0][0])*(c[2][1]-c[0][1])-(c[1][1]-c[0][1])*(c[2][0]-c[0][0]) > 0: c.reverse()   # up-facing in x/z with y up
+            k = []
+            for q in c:
+                key = (dm(q[0]), dm(q[1]))
+                if key not in vs: vs[key] = len(vs); out.extend(key)
+                k.append(vs[key])
+            if len(set(k)) == 3: idx += k
+    return {'v': deltas(out), 'i': deltas(idx, 1)}
+def write(file, key, data):
+    raw = json.dumps(data, separators=(',', ':'), ensure_ascii=False, default=int).encode()
+    z = zlib.compressobj(9, zlib.DEFLATED, -15); body = base64.b64encode(z.compress(raw) + z.flush()).decode()
+    open(OUT + file + '.js', 'w').write(f'mapFile("{key}","{body}")\n'); return len(body)
+
+# ---------------------------------------------------------------- roads
+seg = [s for s in load('segment', ['id', 'subtype', 'class', 'names', 'connectors', 'road_flags', 'access_restrictions', 'speed_limits']) if s['subtype'] == 'road']
+LANES = {'trunk': (4, 6), 'primary': (4, 6), 'secondary': (3, 4), 'tertiary': (2, 2),
+         'unclassified': (1, 2), 'residential': (1, 2), 'living_street': (1, 2), 'service': (1, 1)}
+LW = {'trunk': 3.5, 'primary': 3.5, 'secondary': 3.4, 'tertiary': 3.4, 'unclassified': 3.3,
+      'residential': 3.2, 'living_street': 2.8, 'service': 4.2}
+DRIVE = set(LANES)
+def has_flag(s, f):
+    return any(f in (x['values'] or []) and (x['between'] is None or x['between'][1]-x['between'][0] > .6) for x in (s['road_flags'] or []))
+def oneway(s):
+    r = 0
+    for a in s['access_restrictions'] or []:
+        w = a['when'] or {}
+        if a['access_type'] == 'denied' and w.get('heading') and not w.get('mode') and not w.get('vehicle') and not w.get('using'):
+            r = 1 if w['heading'] == 'backward' else -1
+    return r
+nodes, node_id, edges, names, name_id = [], {}, [], [], {}
+def nid(cid, p):
+    if cid not in node_id: node_id[cid] = len(nodes); nodes.append((p.x, p.y))
+    return node_id[cid]
+drive = [s for s in seg if s['class'] in DRIVE and not has_flag(s, 'is_tunnel') and not has_flag(s, 'is_indoor') and AREA.intersects(s['g'])]
+uses = collections.Counter(q for s in drive for q in {k['connector_id'] for k in s['connectors']})
+for s in drive:
+    c = s['class']
+    ow, L = oneway(s), s['g']
+    lk = has_flag(s, 'is_link')
+    n = LANES[c][0 if ow else 1]
+    if lk: n = 2 if c in ('trunk', 'primary') and ow else (1 if ow else 2)
+    w = n * LW[c] + (0.6 if c != 'service' else 0)
+    sp = next((x['max_speed']['value'] for x in s['speed_limits'] or [] if x['max_speed']), None)
+    sp = sp or {'service': 20, 'living_street': 20, 'residential': 30}.get(c, 60)
+    nm = name(s)
+    if nm and nm not in name_id: name_id[nm] = len(names); names.append(nm)
+    cs = sorted(s['connectors'], key=lambda q: q['at']); cs = [q for i, q in enumerate(cs) if i in (0, len(cs)-1) or uses[q['connector_id']] > 1]   # footpaths alone do not cut a street
+    for a, b in zip(cs, cs[1:]):
+        if b['at'] - a['at'] < 1e-6: continue
+        g = substring(L, a['at'], b['at'], normalized=True).simplify(0.25)
+        if g.geom_type != 'LineString' or g.length < 0.5 or not g.intersects(AREA): continue
+        A, B = nid(a['connector_id'], Point(g.coords[0])), nid(b['connector_id'], Point(g.coords[-1]))
+        if ow < 0: g = LineString(list(g.coords)[::-1]); A, B = B, A
+        edges.append(dict(a=A, b=B, c=c, g=g, ow=int(ow != 0), n=n, w=w, sp=int(sp), nm=name_id.get(nm, -1), lk=lk, sid=s['id']))
+MAIN = {'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'}
+say('edges', len(edges), 'nodes', len(nodes))
+
+# Keep opposing carriageways from swallowing the median between them.
+big = [e for e in edges if e['c'] in ('trunk', 'primary', 'secondary') and e['ow'] and e['g'].length > 12]
+T = STRtree([e['g'] for e in big])
+for e in big:
+    m = e['g'].interpolate(.5, normalized=True)
+    d0 = (e['g'].coords[-1][0]-e['g'].coords[0][0], e['g'].coords[-1][1]-e['g'].coords[0][1])
+    for j in T.query(m.buffer(26)):
+        o = big[j]
+        if o is e or o['a'] in (e['a'], e['b']) or o['b'] in (e['a'], e['b']): continue
+        d1 = (o['g'].coords[-1][0]-o['g'].coords[0][0], o['g'].coords[-1][1]-o['g'].coords[0][1])
+        cosv = (d0[0]*d1[0]+d0[1]*d1[1])/(math.hypot(*d0)*math.hypot(*d1)+1e-9)
+        if abs(cosv) > .93:
+            gap = o['g'].distance(m) - 1.2
+            while e['n'] > 1 and gap < e['w'] and gap > 3: e['n'] -= 1; e['w'] = e['n']*LW[e['c']]+.6
+
+# ---------------------------------------------------------------- buildings
+cols = ['id', 'names', 'class', 'height', 'num_floors', 'roof_shape', 'is_underground']
+blds = [b for b in load('building', cols) if not b['is_underground'] and b['class'] != 'roof' and b['g'].geom_type in ('Polygon', 'MultiPolygon') and AREA.intersects(b['g'])]
+bfoot = list(shapely.buffer(np.array([b['g'] for b in blds]), 0))
+BT = STRtree(bfoot); say('buildings', len(blds))
+for e in edges:                                   # narrow lanes squeezed between houses
+    near = BT.query(e['g'], 'dwithin', e['w']/2)
+    if len(near):
+        d = min(bfoot[j].distance(e['g']) for j in near)
+        if d < e['w']/2 - .2:
+            e['w'] = max(3.2 if e['c'] in ('service', 'living_street') else 5.5, 2*d)
+            while e['n'] > 1 and e['n']*2.7 > e['w']: e['n'] -= 1
+G = np.array([e['g'] for e in edges]); WID = np.array([e['w'] for e in edges]); ISMAIN = np.array([e['c'] in MAIN for e in edges])
+E_T = STRtree(G); say('streets narrowed')
+def clear_of_roads(x, z, gap):
+    """Which of these points stand more than `gap` metres off every carriageway."""
+    P = shapely.points(x, z); q, j = E_T.query(P, 'dwithin', float(WID.max())/2 + gap); ok = np.ones(len(P), bool)
+    ok[q[shapely.distance(P[q], G[j]) < WID[j]/2 + gap]] = False; return ok
+
+# ---------------------------------------------------------------- signals, crossings
+infra = load('infrastructure', ['class', 'names'])
+def near_edges(p, r, main=True):
+    return [(edges[j]['g'].distance(p), j) for j in E_T.query(p, 'dwithin', r) if not main or edges[j]['c'] in MAIN]
+raw = [r['g'] for r in infra if r['class'] == 'traffic_signals' and r['g'].geom_type == 'Point' and AREA.contains(r['g'])]
+sig = {}
+for p in raw:
+    for d, j in near_edges(p, 1.5):
+        e = edges[j]; s = e['g'].project(p); ln = e['g'].length
+        if s > .5 and (e['ow'] or s > ln/2): sig[(j, 0)] = max(sig.get((j, 0), 0), s)
+        if not e['ow'] and s < ln - .5 and s <= ln/2: sig[(j, 1)] = max(sig.get((j, 1), 0), ln - s)
+def head(j, dr, s):
+    g = edges[j]['g']; ln = g.length
+    a, b = (g.interpolate(max(0, s-8)), g.interpolate(s)) if dr == 0 else (g.interpolate(min(ln, ln-s+8)), g.interpolate(ln-s))
+    return math.atan2(b.y-a.y, b.x-a.x), b
+S = []
+for (j, dr), s in sorted(sig.items()):
+    h, p = head(j, dr, s); S.append(dict(e=j, d=dr, s=s, h=h, p=p))
+grp = list(range(len(S)))
+def find(i):
+    while grp[i] != i: i = grp[i]
+    return i
+for i, k in STRtree([q['p'] for q in S]).query([q['p'] for q in S], 'dwithin', 48).T:
+    if k < i: grp[find(i)] = find(k)
+groups = collections.defaultdict(list)
+for i in range(len(S)): groups[find(i)].append(S[i])
+signals = []
+for gi, m in enumerate(groups.values()):
+    for q in m: signals.append([q['e'], q['d'], dm(q['s']), gi, 0 if abs(math.cos(q['h']-m[0]['h'])) > .7 else 1])
+say('signals', len(signals), 'junctions', len(groups))
+crossings = []
+for r in infra:
+    if r['class'] != 'crossing' or r['g'].geom_type != 'Point' or not AREA.contains(r['g']): continue
+    ne = near_edges(r['g'], 1.5)
+    if not ne: continue
+    e = edges[min(ne)[1]]; s = e['g'].project(r['g'])
+    if e['w'] < 6 or not 1 < s < e['g'].length-1 and e['g'].length > 6: continue
+    a, b = e['g'].interpolate(max(0, s-2)), e['g'].interpolate(min(e['g'].length, s+2))
+    crossings.append([dm(r['g'].x), dm(r['g'].y), int(math.degrees(math.atan2(b.y-a.y, b.x-a.x))), dm(e['w'])])
+
+# ---------------------------------------------------------------- names: one trilingual entry per street
+def tidy(names):
+    import re, collections
+    lat = dict(zip('абвгдежзийклмнопрстуфхцчшъыьэюя', ['a','b','v','g','d','e','j','z','i','y','k','l','m','n','o','p','r','s','t','u','f','x','s','ch','sh','','i','','e','yu','ya'])); lat.update({'ё':'yo','ў':'oʻ','қ':'q','ғ':'gʻ','ҳ':'h'})
+    fix = {'Srkver': ('Amir Temur xiyoboni', 'Сквер Амира Темура', 'Amir Temur Square'), 'Navoiy strato': ('Alisher Navoiy koʻchasi', 'Алишера Навои улица', 'Alisher Navoiy Street'), 'Дорога ведущая к 2 мойкам и автосервису': ('Xizmat yoʻli', 'Служебный проезд', 'Service road')}
+    cyr = lambda t: bool(re.search('[а-яё]', t.lower())); out = []
+    for uz, ru, en in names:
+        uz, ru, en = (re.sub('[\u200b]', '', t) for t in (uz, ru, en))
+        if uz in fix: out.append(list(fix[uz])); continue
+        if cyr(uz):
+            lane = 'переулок' in uz; core = re.sub('улица+|переулок|проезд', '', uz).strip(); core = re.sub('ская$', '', core)
+            t = ''.join(lat.get(c.lower(), c) if c.islower() else lat.get(c.lower(), c).capitalize() for c in core); uz = t + (' tor koʻchasi' if lane else ' koʻchasi')
+        uz = re.sub("([OoGg])['’‘ʼ]", '\\1ʻ', uz); uz = re.sub("ʻko", 'ʻ ko', re.sub("['’‘]", 'ʼ', uz)); uz = re.sub('koʻcha$', 'koʻchasi', uz).replace('-otish', '-oʻtish').replace('Navoiy koʻchasi', 'Alisher Navoiy koʻchasi').replace('Alisher Alisher', 'Alisher').replace('Yaʼxyo', 'Yahyo').replace('Yaxʼyo', 'Yahyo').replace('Yaxyo', 'Yahyo').replace('Maxatma', 'Mahatma')
+        for a, b in {'Ulmasa Umarbekova': 'Oʻlmas Umarbekov', 'Xamidulli Aripova': 'Hamidulla Oripov', 'Djavaxarlala Neru': 'Javoharlal Neru', 'Maxatmi Gandi': 'Mahatma Gandi', 'Lva Tolstogo': 'Lev Tolstoy', 'Xodjent': 'Xoʻjand', 'Samarkand': 'Samarqand', 'Dostaevskiy Street': 'Dostoyevskiy koʻchasi', 'Niazbek Street': 'Niyozbek yoʻli koʻchasi', 'Niyozbek yulli': 'Niyozbek yoʻli', 'Niyozbek Yuli': 'Niyozbek yoʻli', 'Alay koʻ': 'Oloy koʻ', 'Alleya Paradov koʻchasi': 'Paradlar xiyoboni', 'Anxor Buyi': 'Anhor boʻyi', 'Xamid': 'Hamid', 'kochasi': 'koʻchasi', 'ko`chasi': 'koʻchasi'}.items(): uz = uz.replace(a, b)
+        if uz.startswith('Movarounnahr') or uz.startswith('Hamid Olimjon'): en = uz.replace(' koʻchasi', ' Street').replace(' maydoni', ' Square')
+        out.append([uz, ru.replace('улицаа', 'улица'), en])
+    pick = collections.defaultdict(lambda: (collections.Counter(), collections.Counter()))
+    for uz, ru, en in out:
+        if cyr(ru): pick[uz][0][ru] += 1
+        if not cyr(en) and not re.search("ko.?chasi|улица", en): pick[uz][1][en[0].upper() + en[1:].replace(' street', ' Street').replace(' avenue', ' Avenue')] += 1
+    plain = lambda uz: re.sub(' ?(shoh )?koʻchasi$', '', uz)
+    return [[uz, (pick[uz][0].most_common(1) or [(plain(uz),)])[0][0], (pick[uz][1].most_common(1) or [(plain(uz) + (' Street' if uz.endswith('koʻchasi') else ''),)])[0][0]] for uz, ru, en in out]
+names = tidy(names); same, first = {}, []            # different spellings of one street become one
+for n in names: first.append(same.setdefault(n[0], len(same)))
+names = [names[first.index(k)] for k in range(len(same))]
+for e in edges:
+    if e['nm'] >= 0: e['nm'] = first[e['nm']]
+
+# ---------------------------------------------------------------- places for the map search (public landmarks only, no company names)
+places = [[u, r, e, x*10, z*10, k] for u, r, e, x, z, k in [
+    ("Amir Temur xiyoboni", "Сквер Амира Темура", "Amir Temur Square", 0, 0, 'p'),
+    ("Oʻzbekiston mehmonxonasi", "Гостиница «Узбекистан»", "Hotel Uzbekistan", 254, -27, 'b'),
+    ("Temuriylar tarixi muzeyi", "Музей истории Темуридов", "Museum of the Temurids", -60, -287, 'b'),
+    ("Oʻzbekiston xalqaro anjumanlar saroyi", "Дворец форумов", "Forums Palace", 241, 173, 'b'),
+    ("Toshkent kurantlari", "Ташкентские куранты", "Tashkent Chimes", 12, 166, 'b'),
+    ("Toshkent davlat yuridik universiteti", "Юридический университет", "University of Law", -175, 2, 'b'),
+    ("Fotografiya uyi", "Дом фотографии", "House of Photography", 132, 222, 'b'),
+    ("Navoiy teatri", "Театр имени Навои", "Navoi Theatre", -683, 209, 'b'),
+    ("Rus akademik drama teatri", "Русский драматический театр", "Russian Drama Theatre", -596, 86, 'b'),
+    ("Oʻzbekiston tarixi muzeyi", "Музей истории Узбекистана", "Museum of the History of Uzbekistan", -865, -51, 'b'),
+    ("Davlat sanʼat muzeyi", "Музей искусств", "State Museum of Arts", -147, 923, 'b'),
+    ("Tasviriy sanʼat galereyasi", "Галерея изобразительного искусства", "Fine Arts Gallery", -706, -491, 'b'),
+    ("Milliy kutubxona", "Национальная библиотека", "National Library", -433, -668, 'b'),
+    ("Toshkent univermagi", "Ташкентский ЦУМ", "Central Department Store", -877, 311, 'b'),
+    ("Oloy bozori", "Алайский базар", "Alay Bazaar", 417, -859, 'b'),
+    ("Turkiston saroyi", "Дворец «Туркистон»", "Turkiston Palace", -847, -1096, 'b'),
+    ("Lyuteran cherkovi", "Лютеранская церковь", "Lutheran Church", 1062, 24, 'b'),
+    ("Moviy gumbazlar xiyoboni", "Парк «Голубые купола»", "Blue Domes Park", -1021, 519, 'p'),
+    ("Kosmonavtlar maydoni", "Площадь Космонавтов", "Cosmonauts Square", -1270, 664, 'p'),
+    ("Gogol xiyoboni", "Аллея Гоголя", "Gogol Alley", 588, -549, 'p'),
+    ("Bobur ekobogʻi", "Экопарк имени Бабура", "Babur Eco Park", 1325, 153, 'p'),
+    ("Amir Temur xiyoboni metrosi", "Метро «Амир Темур хиёбони»", "Amir Temur Xiyoboni metro", 298, -175, 'm'),
+    ("Yunus Rajabiy metrosi", "Метро «Юнус Раджаби»", "Yunus Rajabiy metro", 318, -310, 'm'),
+    ("Mustaqillik maydoni metrosi", "Метро «Мустакиллик майдони»", "Mustaqillik Maydoni metro", -722, -427, 'm'),
+    ("Abdulla Qodiriy metrosi", "Метро «Абдулла Кадыри»", "Abdulla Qodiriy metro", 172, -1010, 'm'),
+    ("Mingoʻrik metrosi", "Метро «Мингурик»", "Mingorik metro", -442, 1271, 'm'),
+    ("Kosmonavtlar metrosi", "Метро «Космонавтлар»", "Kosmonavtlar metro", -1252, 660, 'm'),
+    ("Hamid Olimjon metrosi", "Метро «Хамид Олимжон»", "Hamid Olimjon metro", 1341, -785, 'm')]]
+KIND = {'subway_station': 'm', 'railway_station': 't'}
+METRO = (' metrosi', 'Метро «{}»', '{} metro')
+taken = [(p[0], p[3]/10, p[4]/10) for p in places]
+def place(uz, ru, en, p, k):
+    """Adds a place unless the list above or an earlier row already has it."""
+    if any(math.hypot(a-p.x, b-p.y) < (260 if k == 'm' and 'metro' in u else 60) for u, a, b in taken) or not AREA.contains(p): return
+    places.append([uz, ru, en, dm(p.x), dm(p.y), k]); taken.append((uz, p.x, p.y))
+def one(t): return tidy([t])[0]
+seen = set()
+for r in infra:
+    if r['class'] not in KIND or not name(r): continue
+    n = list(name(r)); k = KIND[r['class']]; n = one(n) if re.search('[а-яё]', n[0].lower()) else n
+    core = re.sub("([OoGg])['’‘ʻ`]", '\\1ʻ', n[0].replace(' koʻchasi', '')).replace("'", 'ʼ')
+    if (core, k) in seen: continue
+    seen.add((core, k)); p = r['g'].centroid; ru = n[1] if re.search('[а-яё]', n[1].lower()) else core
+    place(*((core + METRO[0], METRO[1].format(ru), METRO[2].format(n[2])) if k == 'm' else (core + ' stansiyasi', f'Станция «{ru}»', f'{core} station')), p, k)
+DISTRICTS = {'Bektemir Tumani': ('Bektemir', 'Бектемир'), 'Sergeli tumani': ('Sergeli', 'Сергели'), 'Yashnobod Tumani': ('Yashnobod', 'Яшнабад'), 'Mirobod Tumani': ('Mirobod', 'Мирабад'), 'Yakkasaroy Tumani': ('Yakkasaroy', 'Яккасарай'),
+    'Chilonzor Tumani': ('Chilonzor', 'Чиланзар'), 'Uchtepa Tumani': ('Uchtepa', 'Учтепа'), 'Shayhontohur Tumani': ('Shayxontohur', 'Шайхантахур'), 'Mirzo Ulug‘bek Tumani': ('Mirzo Ulugʻbek', 'Мирзо Улугбек'), 'Yunusobod Tumani': ('Yunusobod', 'Юнусабад'),
+    'Olmazor Tumani': ('Olmazor', 'Алмазар'), 'Yangi hayot Tumani': ('Yangihayot', 'Янгихаёт')}
+found = {(r['names'] or {}).get('primary'): r['g'] for r in load('division', ['subtype', 'names']) if r['subtype'] == 'county'}
+for raw_name, (uz, ru) in DISTRICTS.items(): p = found[raw_name]; places.append([f'{uz} tumani', f'{ru} район', f'{uz} district', dm(p.x), dm(p.y), 'd'])
+say('places', len(places), collections.Counter(p[5] for p in places))
+
+# ---------------------------------------------------------------- ground cover, as features; the shapes are worked out square by square
+seg = [s for s in seg if s['class'] in ('footway', 'pedestrian', 'path', 'steps', 'cycleway') and not has_flag(s, 'is_tunnel') and AREA.intersects(s['g'])]
+lu, land, water = load('land_use', ['class', 'subtype']), load('land', ['class', 'subtype']), load('water', ['class', 'level'])
+areal = lambda r: r['g'].geom_type in ('Polygon', 'MultiPolygon')
+WET = {'canal': 7, 'river': 9, 'stream': 3, 'ditch': 1.6, 'drain': 1.6}
+fount = [r['g'] for r in infra if r['class'] == 'fountain']
+class Layer:
+    def __init__(self, shapes): self.g = np.array(list(shapes) or [Point(1e7, 1e7).buffer(1)]); self.t = STRtree(self.g)
+    def near(self, w): return both(*[within(g, w) for g in shapely.buffer(self.g[self.t.query(w, 'intersects')], 0)])
+buffers = lambda e, extra: shapely.buffer(G[e], WID[e]/2 + extra, cap_style='round', quad_segs=5)
+every = np.arange(len(edges)); walkw = {'trunk': 5, 'primary': 5, 'secondary': 4, 'tertiary': 3.2}
+L_main, L_serv = Layer(buffers(every[ISMAIN], 0)), Layer(buffers(every[~ISMAIN], 0))
+L_walk = Layer(buffers(every[ISMAIN], np.array([walkw.get(e['c'], 2) for e in edges])[ISMAIN]))
+L_wat = Layer([r['g'] for r in water if areal(r) and r['class'] not in ('swimming_pool', 'wastewater')] + [g for g in fount if g.geom_type in ('Polygon', 'MultiPolygon')]
+              + [r['g'].buffer(WET.get(r['class'], 2)/2, cap_style='flat') for r in water if r['g'].geom_type.endswith('LineString') and (r['level'] or 0) >= 0])
+L_paved = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pedestrian', 'plaza')])
+L_foot = Layer([s['g'].buffer({'pedestrian': 3.5, 'steps': 1.3}.get(s['class'], 1.25), cap_style='round', quad_segs=3) for s in seg])
+GREEN = ('park', 'grass', 'garden', 'flowerbed', 'recreation_ground', 'farmland', 'orchard', 'meadow', 'vineyard', 'allotments', 'cemetery', 'green', 'fairway')
+L_park = Layer([r['g'] for r in lu if areal(r) and r['class'] in GREEN] + [r['g'] for r in land if areal(r) and r['subtype'] in ('forest', 'grass', 'shrub', 'wetland')])
+L_pitch = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pitch', 'track', 'playground', 'stadium')])
+L_wood = Layer([r['g'] for r in land if areal(r) and r['subtype'] == 'forest'])
+L_garden = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('park', 'orchard')])
+fences = [[*r['g'].coords[0], flat(r['g'].simplify(.2).coords) + [0 if r['class'] == 'fence' else 1 if r['class'] == 'wall' else 2]]
+          for r in infra if r['class'] in ('fence', 'wall', 'hedge') and r['g'].geom_type == 'LineString' and AREA.contains(r['g']) and not len(L_main.t.query(r['g'], 'intersects'))]
+furn = [[r['class'], r['g']] for r in infra if r['class'] in ('bench', 'bus_stop', 'waste_basket') and r['g'].geom_type == 'Point' and AREA.contains(r['g'])]
+furniture = []
+for (c, p), ok in zip(furn, clear_of_roads([p.x for _, p in furn], [p.y for _, p in furn], 0)):
+    if not ok: continue
+    n = near_edges(p, 40); q = n and edges[min(n)[1]]['g']; h = 0
+    if n: t = q.interpolate(q.project(p)); h = math.atan2(t.y-p.y, t.x-p.x)
+    furniture.append([c, dm(p.x), dm(p.y), int(math.degrees(h))])
+fountains = [[dm(g.centroid.x), dm(g.centroid.y), dm(math.sqrt(max(g.area, 3)/math.pi))] for g in fount if AREA.contains(g.centroid)]
+say('ground features')
+
+# ---------------------------------------------------------------- lots for stations, workshops and showrooms: straight kerbs with room behind them
+LOT = dict(length=15, depth=9)
+def lot_at(p, h, pad=0):
+    c, s = math.cos(h), math.sin(h); l = LOT['length']/2 + pad
+    return Polygon([(p[0]+c*u-s*v, p[1]+s*u+c*v) for u, v in ((-l, -pad+.4), (l, -pad+.4), (l, LOT['depth']+.8+pad), (-l, LOT['depth']+.8+pad))])
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../src/places.ts')).read()
+lots = [dict(id=i, kind=k, x=float(x), z=float(z), heading=float(h)) for i, k, x, z, h in re.findall(r"\{ id: '([^']+)', kind: '(\w+)', x: ([-\d.]+), z: ([-\d.]+), heading: ([-\d.]+) \}", src)]
+assert len(lots) == 16
+GAPS = {'station': 1500, 'workshop': 2300, 'showroom': 3600}
+hard = STRtree([f for f in [LineString(np.array(f[2][:-1]).reshape(-1, 2)/10) for f in fences]])
+cand = [j for j, e in enumerate(edges) if e['c'] in ('primary', 'secondary', 'tertiary') and not e['lk'] and e['g'].length > 60]
+random.shuffle(cand)
+for j in cand:
+    want = [k for k in ('showroom', 'workshop', 'station') if edges[j]['c'] != 'tertiary' or k == 'workshop']
+    e = edges[j]; m = e['g'].interpolate(.5, normalized=True)
+    want = [k for k in want if all(math.hypot(l['x']-m.x, l['z']-m.y) > (GAPS[k] if l['kind'] == k else 250) for l in lots)]
+    if not want or not CITY.contains(m): continue
+    if len(BT.query(m, 'dwithin', 400)) < 25: continue                      # not in the fields
+    for s in np.arange(20, e['g'].length - 20, 8):
+        a, b, c = (e['g'].interpolate(s + d) for d in (-9, 0, 9)); h = math.atan2(c.y-a.y, c.x-a.x)
+        if abs(math.sin(math.atan2(c.y-b.y, c.x-b.x) - math.atan2(b.y-a.y, b.x-a.x))) > .03: continue
+        for d in ((0,) if e['ow'] else (0, 1)):
+            hh = h + math.pi*d; hh = math.atan2(math.sin(hh), math.cos(hh)); off = e['w']/2; p = (b.x - math.sin(hh)*off, b.y + math.cos(hh)*off); q = lot_at(p, hh)
+            if len(BT.query(q, 'dwithin', 1)) or len(L_wat.t.query(q, 'intersects')) or len(hard.query(q, 'dwithin', 1)): continue
+            others = [k for k in E_T.query(q, 'intersects') if k != j]
+            if others or any(edges[k]['g'].distance(q) < edges[k]['w']/2 + .3 for k in E_T.query(q, 'dwithin', 14) if k != j): continue
+            lots.append(dict(id=f'{want[0]}-{len(lots)}', kind=want[0], x=round(p[0], 1), z=round(p[1], 1), heading=round(hh, 3))); break
+        else: continue
+        break
+say('lots', collections.Counter(l['kind'] for l in lots))
+LOTS = STRtree([lot_at((l['x'], l['z']), l['heading'], .6) for l in lots])
+in_lot = lambda x, z: np.isin(np.arange(len(x)), LOTS.query(shapely.points(x, z), 'intersects')[0])
+furniture = [f for f, no in zip(furniture, in_lot([f[1]/10 for f in furniture], [f[2]/10 for f in furniture])) if not no]
+
+# ---------------------------------------------------------------- lamps and plane trees along the streets
+cl, cp = [], []
+for e in edges:
+    if e['c'] == 'service' or e['g'].length < 14: continue
+    big_, lane_ = e['c'] in ('trunk', 'primary', 'secondary'), e['c'] == 'living_street'; step = 30 if big_ else 46 if lane_ else 34; ln = e['g'].length
+    sides = (1,) if not big_ or (e['ow'] and e['w'] < 9.5) else (1, -1); todo = []
+    for sd in sides: todo += [(s, sd, e['w']/2 + .8, None) for s in (np.arange(step/2, ln, step) if ln > step else [ln/2])]
+    if not e['lk']:
+        for sd in (1, -1) if not e['ow'] else (1,):
+            s = 5
+            while s < ln: todo.append((s, sd, e['w']/2 + (2.6 if big_ else 1.6), 1)); s += random.uniform(8, 12) * (2.4 if lane_ else 1)
+    if not todo: continue
+    at = np.array([t[0] for t in todo]); A, B, M = (shapely.get_coordinates(shapely.line_interpolate_point(e['g'], np.clip(at + d, 0, ln))) for d in (-1, 1, 0))
+    D = B - A; D /= np.hypot(D[:, 0], D[:, 1])[:, None] + 1e-9
+    for (s, sd, off, tree), (dx, dz), (mx, mz) in zip(todo, D.tolist(), M.tolist()):
+        nx, nz = -dz*sd, dx*sd; (cp if tree else cl).append((mx+nx*off, mz+nz*off, math.atan2(-nz, -nx), int(big_)))
+cl, cp = np.array(cl), np.array(cp)
+def standing(c, gap): return c[clear_of_roads(c[:, 0], c[:, 1], gap) & shapely.contains_xy(AREA, c[:, 0], c[:, 1]) & ~in_lot(c[:, 0], c[:, 1])]
+class Spread:
+    """Keeps things of one kind at least `r` metres apart."""
+    def __init__(self, r): self.r, self.c = r, collections.defaultdict(list)
+    def add(self, x, z):
+        i, j = int(x // self.r), int(z // self.r)
+        if any(math.hypot(a-x, b-z) < self.r for u in (-1, 0, 1) for v in (-1, 0, 1) for a, b in self.c.get((i+u, j+v), ())): return False
+        self.c[i, j].append((x, z)); return True
+sp = Spread(17); lamps = [l for l in standing(cl, .35).tolist() if sp.add(l[0], l[1])]
+plane = [p[:2] for p in standing(cp, 1).tolist() if random.random() < .8]
+say('lamps', len(lamps), 'street trees', len(plane))
+wild = [(r['g'].x, r['g'].y) for r in land if r['class'] == 'tree' and r['g'].geom_type == 'Point']
+for r in land:
+    if r['class'] == 'tree_row' and r['g'].geom_type == 'LineString': wild += [tuple(q.coords[0]) for q in shapely.line_interpolate_point(r['g'], np.arange(0, r['g'].length, 8))]
+def by_tile(items, at):
+    d = collections.defaultdict(list)
+    for q in items:
+        t = tile_of(*at(q))
+        if t in INSIDE: d[t].append(q)
+    return d
+xy = lambda q: (q[0], q[1]); xy10 = lambda q: (q[0]/10, q[1]/10)
+T_lamps, T_plane, T_wild, T_cross, T_fount, T_fence = by_tile(lamps, xy), by_tile(plane, xy), by_tile(wild, xy), by_tile(crossings, xy10), by_tile(fountains, xy10), by_tile(fences, xy)
+T_furn = by_tile(furniture, lambda f: (f[1]/10, f[2]/10))
+centres = shapely.get_coordinates(shapely.centroid(np.array([b['g'] for b in blds])))
+T_bld = by_tile(range(len(blds)), lambda i: centres[i])
+parts = collections.defaultdict(list)
+for p in load('building_part', ['building_id', 'height', 'num_floors', 'min_height', 'is_underground']): parts[p['building_id']].append(p)
+
+LAND = {'Temuriylar Tarixi Davlat Muzeyi': 'timurid', "O'zbekiston mehmonxonasi": 'hotel', 'Temuriylar tarixi davlat muzeyi': 'timurid', 'Oʻzbekiston xalqaro anjumanlar saroyi': 'forum', 'Ташкентские куранты': 'chimes'}
+def style(cls, a, fl, h):
+    if cls in ('house', 'detached') or (a < 260 and fl <= 2): return 0          # mahalla house
+    if cls in ('apartments', 'residential') and fl >= 7: return 2                # panel tower
+    if cls in ('apartments', 'residential') or (cls is None and 3 <= fl <= 5 and a < 1500): return 1     # brick/panel mid-rise
+    if h > 28: return 4                                                          # glass
+    if cls in ('commercial', 'retail', 'office'): return 3 if a < 1800 or fl < 4 else 4
+    return 5                                                                     # stone public building
+def emit(out, g, h, mh, st, rs, key):
+    for p in polys(g.buffer(0)):
+        p = p.simplify(.15)
+        if p.area < 6: continue
+        p = shapely.geometry.polygon.orient(p)
+        rings = [deltas(flat(list(p.exterior.coords)[:-1]))] + [deltas(flat(list(i.coords)[:-1])) for i in p.interiors if Polygon(i).area > 8]
+        out.append([dm(h), dm(mh), st, rs, -1, key % 9973, rings])
+
+# Everything on a grid of a centimetre: exact overlays of so many touching shapes fail now and then.
+GRID = .01
+def areas(g): return shapely.MultiPolygon(polys(g)) if g.geom_type == 'GeometryCollection' else g
+def both(*g): return areas(shapely.union_all([areas(q) for q in g], grid_size=GRID))
+def within(a, b): return areas(shapely.intersection(areas(a), b, grid_size=GRID))
+def less(a, *b):
+    for q in b: a = areas(shapely.difference(a, areas(q), grid_size=GRID))
+    return a
+
+def bake(tile):
+    i, j = tile; T = box(i*TILE, j*TILE, (i+1)*TILE, (j+1)*TILE); W = T.buffer(AROUND, join_style='mitre'); rnd = random.Random(i*1009 + j)
+    main = L_main.near(W)
+    main = both(main.buffer(3, quad_segs=5).buffer(-6, quad_segs=5).buffer(3, quad_segs=5), main)       # round the kerb corners
+    road = both(main, L_serv.near(W)).simplify(.06)
+    road = both(*[p for p in polys(road) if p.area > 30])
+    road = within(both(*[Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area > 14]) for p in polys(road)]), T)   # no slivers of pavement inside junctions
+    near = BT.query(W, 'intersects'); bun = both(*[bfoot[k] for k in near]); foot = L_foot.near(W)
+    wat = within(less(L_wat.near(W), road, bun), T)
+    walk = within(less(both(L_walk.near(W), L_paved.near(W), foot), road, wat).simplify(.08), T)
+    walk = both(*[p for p in polys(walk) if p.area > 3])
+    pitch = less(L_pitch.near(T), road, walk, wat)
+    park = less(L_park.near(T), road, walk, wat, pitch).simplify(.1)
+    yard = less(T, road, walk, wat, park, pitch).simplify(.1)
+    ground = {k: tri(v) for k, v in dict(road=road, walk=walk, park=park, yard=yard, water=wat, pitch=pitch).items()}
+    kerbs, inner = [], T.buffer(-.05)
+    for p in polys(road):
+        for ring in [p.exterior, *p.interiors]:
+            ls = LineString(ring.coords).intersection(inner)
+            for l in getattr(ls, 'geoms', [ls]):
+                if l.geom_type == 'LineString' and l.length > 1: kerbs.append([int(ring.is_ccw == (ring is p.exterior))] + deltas(flat(l.coords)))   # the raised side lies outside the road
+    # trees: those on the map, those along the streets, and woods and parks filled at random
+    spots = [(x, z, 0, False) for x, z in T_wild[tile]] + [(x, z, 1, True) for x, z in T_plane[tile]]
+    for layer, each in ((L_wood, 95), (L_garden, 190)):
+        a = layer.near(T)
+        if a.is_empty: continue
+        x0, z0, x1, z1 = a.bounds; n = int((x1-x0)*(z1-z0)/each); x, z = np.array([[rnd.uniform(x0, x1), rnd.uniform(z0, z1)] for _ in range(n)]).reshape(-1, 2).T
+        ok = shapely.contains_xy(a, x, z); spots += [(p, q, 0, True) for p, q in zip(x[ok].tolist(), z[ok].tolist())]
+    trees, lamps = [], [l[:] for l in T_lamps[tile]]
+    pl = Spread(27); [pl.add(l[0], l[1]) for l in lamps]
+    for pg in polys(park):                          # lamps along the park paths
+        if pg.area < 250 or foot.is_empty or pg.distance(foot) > 1: continue
+        for ip in polys(pg.buffer(-.5)):
+            c = shapely.get_coordinates(shapely.line_interpolate_point(ip.exterior, np.arange(6, ip.exterior.length, 7)))
+            if not len(c): continue
+            P = shapely.points(c); ok = (shapely.distance(P, foot) < .8) & (shapely.distance(P, road) > 6 if not road.is_empty else True)
+            for (x, z), q in zip(c[ok].tolist(), P[ok]):
+                if pl.add(x, z): t = foot.boundary.interpolate(foot.boundary.project(q)); lamps.append([x, z, math.atan2(t.y-z, t.x-x), 0])
+    if spots:
+        X, Z = np.array([s[0] for s in spots]), np.array([s[1] for s in spots]); chk = np.array([s[3] for s in spots]); P = shapely.points(X, Z)
+        nogo = unary_union([road.buffer(.5), wat, foot]); shapely.prepare(nogo); shapely.prepare(road)
+        ok = ~shapely.contains(road, P) & ~(chk & shapely.contains(nogo, P)) & ~in_lot(X, Z)
+        q, _ = BT.query(P, 'dwithin', 1.2); hit = np.zeros(len(P), bool); hit[q] = True; ok &= ~(hit & chk)
+        gap, post = Spread(3.4), STRtree(shapely.points([l[0] for l in lamps], [l[1] for l in lamps])) if lamps else None
+        if post is not None: q, _ = post.query(P, 'dwithin', 2.2); ok[q] = False
+        for (x, z, k, _), good in zip(spots, ok):
+            if good and gap.add(x, z): trees.append((dm(x), dm(z), k))
+    trees.sort(key=lambda t: (t[0]//200, t[1]))     # neighbours next to each other pack better
+    B, special = [], {}
+    for n in T_bld[tile]:
+        b = blds[n]; g = b['g']; nm = name(b); a = g.area; cls = b['class']
+        if nm and (nm[0] in LAND or nm[1] in LAND):
+            special[LAND.get(nm[0]) or LAND[nm[1]]] = dict(ring=flat(list(g.minimum_rotated_rectangle.exterior.coords)[:-1]), foot=flat(list(polys(g)[0].exterior.coords)[:-1]), h=b['height']); continue
+        key = int(abs(centres[n][0]*31 + centres[n][1]*17)); r = random.Random(key).random(); fl = b['num_floors']
+        if fl is None and b['height']: fl = max(1, round(b['height']/3.3))
+        if fl is None:
+            fl = 1 if a < 170 else (1 if r < .6 else 2) if a < 340 else (4 if r < .55 else 3) if a < 1300 else (4 if r < .4 else 3 if r < .7 else 2)
+            if cls in ('garages', 'garage', 'service', 'shelter', 'greenhouse', 'hangar', 'warehouse', 'industrial'): fl = 1 if a < 1300 else 2
+            if a/(g.length+1) < 2.4: fl = min(fl, 2)
+        h = b['height'] or fl*3.25 + (1.0 if fl > 2 else .5); st = style(cls, a, fl, h)
+        rs = 1 if (b['roof_shape'] in ('hipped', 'gabled', 'mansard') or st == 0 and r < .75) else 0; ps = parts.get(b['id'])
+        if ps:
+            for p in ps:
+                if p['g'].geom_type in ('Polygon', 'MultiPolygon') and not p['is_underground']: emit(B, p['g'], p['height'] or (p['num_floors'] or fl)*3.25+.6, p['min_height'] or 0, st, 0, key)
+            if unary_union([p['g'].buffer(0) for p in ps if p['g'].geom_type != 'Point']).area < a*.7: emit(B, g, h, 0, st, rs, key)
+        else: emit(B, g, h, 0, st, rs, key)
+    fu = collections.defaultdict(list)
+    for c, x, z, h in T_furn[tile]: fu[c].append([x, z, h])
+    data = dict(ground=ground, kerbs=kerbs, crossings=T_cross[tile], trees=deltas([v for t in trees for v in t], 3), lamps=deltas([v for l in lamps for v in (dm(l[0]), dm(l[1]), int(math.degrees(l[2])), l[3])], 4),
+                furniture=fu, fountains=T_fount[tile], fences=[f[2] for f in T_fence[tile]], buildings=B, special=special)
+    return tile, write(f'{i}_{j}', f'{i}_{j}', data), len(B), len(trees), len(lamps), {k: len(v['i'])//3 for k, v in ground.items()}, len(road.bounds)
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True); todo = [t for t in TILES if not ONLY or t in ONLY]; total = collections.Counter(); biggest = (0,)
+    with mp.get_context('fork').Pool(4) as pool:
+        for n, (tile, size, b, t, l, g, _) in enumerate(pool.imap_unordered(bake, todo, chunksize=2), 1):
+            total.update(bytes=size, buildings=b, trees=t, lamps=l, triangles=sum(g.values())); biggest = max(biggest, (size, tile, b, g))
+            if n % 100 == 0 or n == len(todo): say(n, 'of', len(todo), dict(total), 'largest', biggest)
+    C = ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service']
+    # outlines for the map on the screen
+    def outline(shapes, least, fine): return [deltas(flat(list(r.coords)[:-1])) for p in polys(shapely.union_all(shapes, grid_size=.1).simplify(fine)) if p.area > least for r in (p.exterior, *(h for h in p.interiors if Polygon(h).area > least))]
+    wide = [g for g in L_wat.g if g.area > 400]
+    cover = dict(park=outline(shapely.buffer(L_park.g, 0), 2500, 5), water=outline(shapely.buffer(np.array(wide), 0), 400, 2)); say('outlines', {k: len(v) for k, v in cover.items()})
+    size = write('city', 'city', dict(version=2, half=max(abs(v) for v in AREA.bounds), tile=TILE, tiles=[v for t in TILES for v in t], source='© OpenStreetMap contributors (ODbL), Microsoft (ODbL), via Overture Maps 2026-12-16', names=names, cover=cover,
+        nodes=deltas(flat(nodes)), edges=[[e['a'], e['b'], C.index(e['c']), e['ow'], e['n'], dm(e['w']), e['sp'], e['nm'], int(e['lk']), deltas(flat(e['g'].coords))] for e in edges],
+        signals=signals, places=places, lots=lots, drivable=round(sum(e['g'].length for e in edges)/1000)))
+    say('city file', size, 'edges', len(edges), 'nodes', len(nodes), 'names', len(names), 'places', len(places))

@@ -7,7 +7,7 @@ const TURN = 25;
 export function wayTo(map: CityMap, from: Arc, s: number, me: { x: number; z: number; yaw: number }, far = 900): Arc[] | null {
   const n = map.nearest(me.x, me.z, 40, (e) => e.cls !== SERVICE); if (!n) return null;
   const facing = (a: Arc) => Math.abs(wrap(along(a, a.dir ? a.edge.len - n.s : n.s).h - me.yaw));
-  const goal = map.arcs.filter((a) => a.edge.id === n.edge.id).sort((a, b) => facing(a) - facing(b))[0];
+  const goal = [...map.arcsOf[n.edge.id]].sort((a, b) => facing(a) - facing(b))[0];
   const cost = new Map<Arc, number>([[from, from.edge.len - s]]), prev = new Map<Arc, Arc>(), open = new Set([from]);
   if (from !== goal && from.twin) { cost.set(from.twin, s + TURN); open.add(from.twin); }
   while (open.size) {

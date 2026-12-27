@@ -3,10 +3,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Checkpoint } from './career/checkpoints';
 import { city, lit } from './world/light';
 import { box, paint } from './world/painted';
+import { Standing } from './world/standing';
 import { glowTexture } from './world/textures';
 
 const Std = THREE.MeshStandardMaterial;
 const TEAL = 0x128a96, GOLD = 0xffb627, STEEL = 0x59646a, CREAM = 0xf0eadb, DARK = 0x14191c;
+/** Metres from the camera to the farthest post drawn. */
+const REACH = 600;
 /** Seconds of the double flash, and the height of its source on each kind of post. */
 const FLASH = 0.42, LAMP: Record<Checkpoint['kind'], number> = { camera: 4.66, radar: 1.5 };
 
@@ -43,7 +46,7 @@ export class CheckpointView {
   private readonly glow = new Std({ vertexColors: true, roughness: 0.5, emissive: GOLD, emissiveIntensity: 0 });
   private readonly signs: THREE.MeshStandardMaterial[] = [];
   private readonly burst = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xeaf4ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  private left = 0;
+  private left = 0; private readonly posts: Standing[] = []; private readonly seen = new THREE.Vector3(1e9, 0, 0);
   constructor(private readonly all: readonly Checkpoint[]) {
     const body = lit(new Std({ vertexColors: true, roughness: 0.45, metalness: 0.15 }), { reach: 14 });
     for (const kind of ['camera', 'radar'] as const) {
@@ -62,13 +65,14 @@ export class CheckpointView {
   private stand(g: THREE.BufferGeometry, mat: THREE.Material, at: readonly Checkpoint[]) {
     const o = new THREE.InstancedMesh(g, mat, at.length), m = new THREE.Matrix4();
     at.forEach((c, i) => o.setMatrixAt(i, m.makeRotationY(-this.facing(c)).setPosition(c.post.x, 0.1, c.post.z)));
-    o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.group.add(o);
+    o.castShadow = o.receiveShadow = true; this.group.add(o); this.posts.push(new Standing(o));
   }
   flash(id: string) {
     const c = this.all.find((q) => q.id === id); if (!c) return;
     const a = this.facing(c); this.burst.position.set(c.post.x - Math.cos(a) * 0.9, LAMP[c.kind] + 0.1, c.post.z - Math.sin(a) * 0.9); this.left = FLASH;
   }
-  update(dt: number) {
+  update(dt: number, eye: THREE.Vector3) {
+    if (eye.distanceToSquared(this.seen) > 2500) { this.seen.copy(eye); for (const p of this.posts) p.near(eye.x, eye.z, REACH); }
     const n = city.night.value; this.glow.emissiveIntensity = 0.12 + n * 0.9; for (const s of this.signs) s.emissiveIntensity = n * 0.55;
     // Two pulses: a short one and the main one.
     const t = FLASH - this.left, power = this.left <= 0 ? 0 : t < 0.08 ? 0.6 : t < 0.14 ? 0 : 1 - (t - 0.14) / (FLASH - 0.14);
