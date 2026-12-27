@@ -15,9 +15,9 @@ export const isModeCommand = (c: { do: string }): c is ModeCommand => isTaxiComm
 /** Every mode of the game. One is on at a time: a race, a driving exam or the story ends the taxi shift, and nothing else begins during one. */
 export class Modes {
   readonly taxi: Taxi; readonly race: Race; readonly yard: Yard; readonly theory: Theory; readonly story: Story;
-  constructor(shell: Shell) { this.taxi = new Taxi(shell); this.race = new Race(shell); this.yard = new Yard(shell); this.theory = new Theory(shell); this.story = new Story(shell); }
+  constructor(shell: Shell) { this.taxi = new Taxi(shell); this.race = new Race(shell); this.yard = new Yard(shell); this.theory = new Theory(shell); this.story = new Story(shell, this.race); }
   /** The mode that has taken the player away from the city and its business, if any. */
-  get away(): Race | Yard | Story | null { return [this.race, this.yard, this.story].find((m) => m.on) ?? null; }
+  get away(): Race | Yard | Story | null { return [this.story, this.race, this.yard].find((m) => m.on) ?? null; }
   /** Nobody moves now, on foot either. */
   get still(): boolean { return this.story.still; }
   /** Does this command take the player away from the city, to a race, the exam or the story? */
