@@ -138,8 +138,13 @@ for e in big:
 # ---------------------------------------------------------------- buildings
 cols = ['id', 'names', 'class', 'height', 'num_floors', 'roof_shape', 'is_underground']
 blds = [b for b in load('building', cols) if not b['is_underground'] and b['class'] != 'roof' and b['g'].geom_type in ('Polygon', 'MultiPolygon') and AREA.intersects(b['g'])]
+blds = [b for b in blds if b['g'].area > 400 or not any(b['g'].contains(Point(p)) for p in byhand.GONE)]
+NO_TREES = unary_union([Polygon(p).buffer(0) for p in byhand.BARE])                  # streets whose trees are set out by hand
 CLEARED = unary_union([Polygon(p).buffer(0) for p in byhand.PAVE])                  # a house without a known height there is one of those pulled down
 blds = [b for b in blds if b['height'] or b['num_floors'] or not CLEARED.contains(b['g'].centroid)]
+for n, (h, p) in enumerate(byhand.HOUSES):          # drawn by hand, in place of what the map has there
+    p = Polygon(p).buffer(0); blds = [b for b in blds if str(b['id']).startswith('byhand') or not (b['g'].intersects(p) and b['g'].intersection(p).area > .3*b['g'].area)]
+    blds.append(dict(id=f'byhand-{n}', names=None, height=h, num_floors=max(1, round(h/3.3)), roof_shape=None, is_underground=False, g=p) | {'class': 'commercial'})
 bfoot = list(shapely.buffer(np.array([b['g'] for b in blds]), 0))
 BT = STRtree(bfoot); say('buildings', len(blds))
 for b, g in zip(blds, bfoot):                     # a small house of a mahalla, by the same signs as in style()
@@ -291,17 +296,26 @@ class Layer:
 buffers = lambda e, extra: shapely.buffer(G[e], WID[e]/2 + extra, cap_style='round', quad_segs=5)
 every = np.arange(len(edges)); walkw = {'trunk': 6.4, 'primary': 6.4, 'secondary': 5.2, 'tertiary': 3.8}
 L_main, L_serv = Layer(buffers(every[ISMAIN], 0)), Layer(buffers(every[~ISMAIN], 0))
-L_walk = Layer(buffers(every[ISMAIN], np.array([walkw.get(e['c'], 2) for e in edges])[ISMAIN]))
 ISLANE = ISMAIN & np.array([e['c'] in ('residential', 'unclassified', 'living_street') for e in edges])
-L_lane = Layer(buffers(every[ISLANE], 2.05))
+# In the planned mahallas the houses stand back from the asphalt, and before every wall there is a little garden. In the old ones the asphalt goes on to the walls.
+# How far back they stand is told by the houses themselves: a fifth of those along the lane may stand nearer.
+GARDEN = np.zeros(len(edges)); _e, _b = BT.query(G[every[ISLANE]], 'dwithin', 14); _e = every[ISLANE][_e]
+_ok = np.array([b['small'] for b in blds])[_b]; _e, _b = _e[_ok], _b[_ok]; _d = shapely.distance(G[_e], np.array(bfoot)[_b]) - WID[_e]/2
+_ok = _d > .5; _e, _d = _e[_ok], _d[_ok]; _o = np.argsort(_e, kind='stable'); _e, _d = _e[_o], _d[_o]
+for k, s in zip(*np.unique(_e, return_index=True)):
+    own = _d[s:np.searchsorted(_e, k, 'right')]; back = np.percentile(own, 20)
+    if len(own) > 4 and back > 3: GARDEN[k] = min(back - .3, 4.6)
+_w = every[ISMAIN & (GARDEN == 0)]; L_walk = Layer(buffers(_w, np.array([walkw.get(edges[k]['c'], 2) for k in _w])))
+L_lane = Layer(buffers(every[ISLANE & (GARDEN == 0)], 2.05)); L_garth = Layer(buffers(every[GARDEN > 0], GARDEN[GARDEN > 0])); say('lanes', int(ISLANE.sum()), 'with gardens', int((GARDEN > 0).sum()))
 L_wat = Layer([r['g'] for r in water if areal(r) and r['class'] not in ('swimming_pool', 'wastewater')] + [g for g in fount if g.geom_type in ('Polygon', 'MultiPolygon')]
               + [r['g'].buffer(WET.get(r['class'], 2)/2, cap_style='flat') for r in water if r['g'].geom_type.endswith('LineString') and (r['level'] or 0) >= 0])
-L_paved = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pedestrian', 'plaza')])
+L_paved = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pedestrian', 'plaza')] + [Polygon(p).buffer(0) for p in byhand.BANKS])
 L_foot = Layer([s['g'].buffer({'pedestrian': 3.5, 'steps': 1.3}.get(s['class'], 1.25), cap_style='round', quad_segs=3) for s in seg])
+turf = lambda r: r['class'] == 'pitch' and areal(r) and r['g'].area > 700        # football is played on green here, big and small
 GREEN = ('park', 'grass', 'garden', 'flowerbed', 'recreation_ground', 'farmland', 'orchard', 'meadow', 'vineyard', 'allotments', 'cemetery', 'green', 'fairway')
-L_park = Layer([r['g'] for r in lu if areal(r) and r['class'] in GREEN] + [r['g'] for r in land if areal(r) and r['subtype'] in ('forest', 'grass', 'shrub', 'wetland')])
-L_pave, L_bed, L_pool = (Layer([Polygon(p).buffer(0) for p in q]) for q in (byhand.PAVE, byhand.LAWN, byhand.POOL))
-L_pitch = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pitch', 'track', 'playground', 'stadium')])
+L_park = Layer([r['g'] for r in lu if areal(r) and (r['class'] in GREEN or turf(r))] + [r['g'] for r in land if areal(r) and r['subtype'] in ('forest', 'grass', 'shrub', 'wetland')])
+L_pave, L_bed, L_pool = (Layer([Polygon(p).buffer(0) for p in q]) for q in (byhand.PAVE + byhand.GROUND, byhand.LAWN, byhand.POOL))
+L_pitch = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pitch', 'track', 'playground', 'stadium') and not turf(r)])
 # Lawn between the pavement of a main street and the houses behind it.
 wide_ = np.array([e['c'] in ('trunk', 'primary', 'secondary') and not e['lk'] for e in edges])
 L_cars = Layer([r['g'].buffer(0) for r in infra if r['class'] == 'parking' and areal(r) and dict(r['source_tags'] or []).get('parking', 'surface') in ('surface', 'street_side', 'lane') and r['g'].area > 60])
@@ -334,7 +348,8 @@ heading = np.array([math.atan2(e['g'].coords[-1][1]-e['g'].coords[0][1], e['g'].
 X_T = STRtree([Point(c[0]/10, c[1]/10) for c in crossings]); medians = []
 # Streets whose lamps stand on the divider and light both sides: seen in panoramas. Kind 3 is green with a golden cone, 4 white with a blue foot.
 MIDDLE = {'Mustaqillik shoh koʻchasi': lambda p: None if math.hypot(*p) > 1250 else 3 if p[0] < 520 else 4,
-          'Amir Temur shoh koʻchasi': lambda p: None if not -1250 < p[1] < -150 else 3 if p[1] > -640 else 4}
+          'Amir Temur shoh koʻchasi': lambda p: None if not -1250 < p[1] < -150 else 3 if p[1] > -640 else 4,
+          'Sebzor koʻchasi': lambda p: 3}
 middle, in_middle = [], lambda e: e['nm'] >= 0 and names[e['nm']][0] in MIDDLE and bool(MIDDLE[names[e['nm']][0]](e['g'].interpolate(.5, normalized=True).coords[0]))
 for j, e in enumerate(edges):
     if e['c'] not in ('trunk', 'primary', 'secondary') or not e['ow'] or e['lk'] or e['g'].length < 12: continue
@@ -420,7 +435,7 @@ say('fences', len(fences))
 
 # ---------------------------------------------------------------- lamps and plane trees along the streets
 cl, cp = [], []
-for e in edges:
+for e, garden in zip(edges, GARDEN > 0):
     if e['c'] == 'service' or e['g'].length < 14: continue
     big_, lane_ = e['c'] in ('trunk', 'primary', 'secondary'), e['c'] == 'living_street'; step = 30 if big_ else 46 if lane_ else 34; ln = e['g'].length
     sides = (1,) if not big_ or (e['ow'] and e['w'] < 9.5) else (1, -1); todo = []
@@ -431,7 +446,7 @@ for e in edges:
             # Old planes and oaks whose crowns meet over the main streets, a second row behind the pavement, smaller trees elsewhere.
             # Every street has dice of its own: a change in one place must not replant the whole city.
             random.seed(dm(e['g'].coords[0][0])*100003 + dm(e['g'].coords[0][1])*17 + sd); s = 4
-            while s < ln: todo.append((s, sd, e['w']/2 + (2.1 if big_ else 1.7), 3 if big_ else 2)); s += random.uniform(8.5, 12.5) if big_ else random.uniform(8, 12) * (2.4 if lane_ else 1)
+            while s < ln: todo.append((s, sd, e['w']/2 + (2.1 if big_ else 1.7), 3 if big_ else 2 if not garden else 4 if random.random() < .1 else 5)); s += random.uniform(8.5, 12.5) if big_ else random.uniform(5, 9) if garden else random.uniform(8, 12) * (2.4 if lane_ else 1)
             s = 8
             while big_ and s < ln: todo.append((s, sd, e['w']/2 + 8.6 + random.uniform(-.6, .8), 4 if random.random() < .16 else 2)); s += random.uniform(12, 20)
     if not todo: continue
@@ -466,6 +481,9 @@ def by_tile(items, at):
     return d
 xy = lambda q: (q[0], q[1]); xy10 = lambda q: (q[0]/10, q[1]/10)
 T_med = by_tile(medians, xy)
+from railways import Railways
+RAILS = Railways(load('segment', ['subtype', 'class', 'rail_flags']), [r['g'].centroid for r in infra if r['class'] == 'subway_station'], AREA, G, WID)
+lamps = [l for l in lamps if not RAILS.under.contains(Point(l[0], l[1]))]; say('railways', len(RAILS.ground), 'bridges', len(RAILS.high), 'pillars', len(RAILS.piers), 'stations', len(RAILS.halls))
 T_lamps, T_plane, T_wild, T_cross, T_fount, T_fence = by_tile(lamps, xy), by_tile(plane, xy), by_tile(wild, xy), by_tile(crossings, xy10), by_tile(fountains, xy10), by_tile(fences, xy)
 T_furn = by_tile(furniture, lambda f: (f[1]/10, f[2]/10))
 centres = shapely.get_coordinates(shapely.centroid(np.array([b['g'] for b in blds])))
@@ -474,7 +492,17 @@ parts = collections.defaultdict(list)
 for p in load('building_part', ['building_id', 'height', 'num_floors', 'min_height', 'is_underground']): parts[p['building_id']].append(p)
 
 LAND = {'Temuriylar Tarixi Davlat Muzeyi': 'timurid', "O'zbekiston mehmonxonasi": 'hotel', 'Temuriylar tarixi davlat muzeyi': 'timurid', 'Oʻzbekiston xalqaro anjumanlar saroyi': 'forum', 'Ташкентские куранты': 'chimes'}
-def style(cls, a, fl, h):
+WORKS = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('industrial', 'works', 'garages', 'farmyard', 'railway', 'depot')])
+GLASS_LAND = Layer([r['g'] for r in lu if areal(r) and r['class'] == 'greenhouse_horticulture'])
+TAUGHT = Layer([r['g'] for r in lu if areal(r) and r['subtype'] in ('education', 'medical', 'military', 'religious')])
+SCHOOL = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('school', 'college')])
+def inside(layer, p): return len(layer.t.query(p, 'within')) > 0
+def style(cls, a, fl, h, at, named):
+    """What a building looks like by what the map tells of it. The numbers are STYLES of src/world/city.ts."""
+    if cls == 'greenhouse' or cls is None and a > 60 and inside(GLASS_LAND, at): return 13
+    if cls in ('industrial', 'warehouse', 'factory', 'hangar', 'manufacture') and a > 200: return 12
+    if h <= 17.5 and not named and (cls is None and a > 2400 or cls in (None, 'commercial', 'retail', 'service', 'roof') and a > 420 and inside(WORKS, at)) and not inside(TAUGHT, at): return 12
+    if cls in ('school', 'college') and a > 300 or cls is None and a > 420 and h < 18 and inside(SCHOOL, at): return 14
     if cls in ('house', 'detached') or (a < 260 and fl <= 2): return 0          # mahalla house
     if cls in ('apartments', 'residential') and fl >= 7: return 2                # panel tower
     if cls in ('apartments', 'residential') or (cls is None and 3 <= fl <= 5 and a < 1500): return 1     # brick/panel mid-rise
@@ -583,7 +611,12 @@ def bake(tile):
     walk = both(*[p for p in polys(walk) if p.area > 3])
     pitch = less(L_pitch.near(T), road, walk, wat, lot)
     park = less(both(L_park.near(T), within(bed, T), less(L_lawn.near(T), bun)), road, walk, wat, pitch, lot).simplify(.1)
-    held = joined(walk.buffer(.3), L_park.near(T), L_lawn.near(T), wat, pitch, lot, pave, bed, foot.buffer(.4), *[bfoot[k].buffer(5) for k in near if not blds[k]['small']], *[LOTS.geometries[k].buffer(4) for k in LOTS.query(W, 'intersects')])
+    garth = within(less(L_garth.near(W), main, bun), T) if len(low) > 4 else Polygon()
+    held = joined(walk.buffer(.3), garth, L_park.near(T), L_lawn.near(T), wat, pitch, lot, pave, bed, foot.buffer(.4), *[bfoot[k].buffer(5) for k in near if not blds[k]['small']], *[LOTS.geometries[k].buffer(4) for k in LOTS.query(W, 'intersects')])
+    # every ten metres or so a drive crosses the garden to a gate
+    if not garth.is_empty:
+        cuts = [Point(x, z).buffer(1.9, quad_segs=1) for x in np.arange(i*TILE, (i+1)*TILE, 13.) for z in np.arange(j*TILE, (j+1)*TILE, 13.)]
+        cuts = shapely.union_all(cuts); walk = both(walk, less(within(garth, cuts), wat, pitch, lot)); garth = less(garth, walk, wat, pitch, lot).simplify(.15); garth = both(*[p for p in polys(garth) if p.area > 4]); park = both(park, garth)
     court, walls, rooms = quarter(T, W, near, both(road, main, L_serv.near(W)), held, rnd)
     # a rough edge between trodden ground and grass is enough, it lies behind the walls
     trod, zone = court, court.buffer(9, quad_segs=1).buffer(-5, quad_segs=1).simplify(3); yard = less(T, road, walk, wat, park, pitch, lot).simplify(.1)
@@ -597,6 +630,7 @@ def bake(tile):
                 if l.geom_type == 'LineString' and l.length > 1: kerbs.append([int(ring.is_ccw == (ring is p.exterior))] + deltas(flat(l.coords)))   # the raised side lies outside the road
     # trees: those on the map, those along the streets, and woods and parks filled at random
     spots = [(x, z, 0, False) for x, z in T_wild[tile]] + [(x, z, k, True) for x, z, k in T_plane[tile]]
+    spots = [q for q in spots if not NO_TREES.contains(Point(q[0], q[1])) and not RAILS.space.contains(Point(q[0], q[1]))]
     for layer, each in ((L_wood, 95), (L_garden, 190)):
         a = layer.near(T)
         if a.is_empty: continue
@@ -608,8 +642,8 @@ def bake(tile):
         for _ in range(int((x1-x0)*(z1-z0)/45)):
             x, z = rnd.uniform(x0, x1), rnd.uniform(z0, z1)
             if a.contains(Point(x, z)): spots.append((x, z, 3 if rnd.random() < .4 else 1, False))
-    for a, b, step in byhand.ROWS:
-        n = int(math.dist(a, b)//step); spots += [(x, z, 1, False) for x, z in ((a[0] + (b[0]-a[0])*q/n, a[1] + (b[1]-a[1])*q/n) for q in range(n + 1)) if i*TILE <= x < (i+1)*TILE and j*TILE <= z < (j+1)*TILE]
+    for a, b, step, *kind in byhand.ROWS:
+        n = int(math.dist(a, b)//step); spots += [(x, z, *(kind or [1]), False) for x, z in ((a[0] + (b[0]-a[0])*q/max(n, 1), a[1] + (b[1]-a[1])*q/max(n, 1)) for q in range(n + 1)) if i*TILE <= x < (i+1)*TILE and j*TILE <= z < (j+1)*TILE]
     taken = shapely.union_all([r.buffer(1.5, quad_segs=1) for r in rooms]); shapely.prepare(taken)
     for p in polys(trod.buffer(-3)):              # a mulberry or an apricot shows above the wall here and there
         x0, z0, x1, z1 = p.bounds
@@ -646,7 +680,7 @@ def bake(tile):
             fl = 1 if a < 170 else (1 if r < .6 else 2) if a < 340 else (4 if r < .55 else 3) if a < 1300 else (4 if r < .4 else 3 if r < .7 else 2)
             if cls in ('garages', 'garage', 'service', 'shelter', 'greenhouse', 'hangar', 'warehouse', 'industrial'): fl = 1 if a < 1300 else 2
             if a/(g.length+1) < 2.4: fl = min(fl, 2)
-        h = b['height'] or fl*3.25 + (1.0 if fl > 2 else .5); st = style(cls, a, fl, h)
+        h = b['height'] or fl*3.25 + (1.0 if fl > 2 else .5); st = style(cls, a, fl, h, g.representative_point(), bool(nm)); h = 3.6 if st == 13 else h
         rs = 1 if (b['roof_shape'] in ('hipped', 'gabled', 'mansard') or st == 0 and r < .75) else 0; ps = parts.get(b['id'])
         if ps:
             for p in ps:
@@ -657,7 +691,7 @@ def bake(tile):
     fu = collections.defaultdict(list)
     for c, x, z, h in T_furn[tile]: fu[c].append([x, z, h])
     data = dict(ground=ground, kerbs=kerbs, crossings=T_cross[tile], trees=deltas([v for t in trees for v in t], 3), lamps=deltas([v for l in lamps for v in (dm(l[0]), dm(l[1]), int(math.degrees(l[2])), l[3])], 4),
-                furniture=fu, fountains=T_fount[tile], fences=[f[2] for f in T_fence[tile]], walls=deltas([v for w in sorted(walls, key=lambda w: (w[0]//500, w[1])) for v in w[:2] + [w[2] - w[0], w[3] - w[1]]], 4), medians=[m[2] for m in T_med[tile]], bays=bays(lot), buildings=B, special=special)
+                furniture=fu, fountains=T_fount[tile], fences=[f[2] for f in T_fence[tile]], walls=deltas([v for w in sorted(walls, key=lambda w: (w[0]//500, w[1])) for v in w[:2] + [w[2] - w[0], w[3] - w[1]]], 4), medians=[m[2] for m in T_med[tile]], bays=bays(lot), buildings=B, special=special, **RAILS.square(T, road))
     return tile, write(f'{i}_{j}', f'{i}_{j}', data), len(B), len(trees), len(lamps), {k: len(v['i'])//3 for k, v in ground.items()}, len(road.bounds)
 
 if __name__ == '__main__':

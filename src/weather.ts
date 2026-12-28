@@ -22,10 +22,10 @@ export function weatherOf(code: number, cloudCover: number): Weather {
   return cloudCover >= 60 ? 'cloudy' : 'clear';
 }
 export const FORECAST = 'https://api.open-meteo.com/v1/forecast?latitude=41.31&longitude=69.28&current=weather_code,cloud_cover';
-/** The weather in Tashkent now; null when it cannot be had. */
+/** The weather in Tashkent now; null when it cannot be had. The wait is long because it also counts the seconds in which a slow computer is busy building the city. */
 export async function tashkentWeather(get: typeof fetch = (...a) => fetch(...a)): Promise<Weather | null> {
   try {
-    const r = await get(FORECAST, { signal: AbortSignal.timeout(8000), referrerPolicy: 'no-referrer' }); if (!r.ok) return null;
+    const r = await get(FORECAST, { signal: AbortSignal.timeout(30000), referrerPolicy: 'no-referrer' }); if (!r.ok) return null;
     const { weather_code: code, cloud_cover: cover } = (await r.json()).current; return Number.isFinite(code) && Number.isFinite(cover) ? weatherOf(code, cover) : null;
   } catch { return null; }
 }

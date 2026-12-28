@@ -20,6 +20,7 @@ const KINDS = [
   { H: 12.5, cr: 3.8, ch: 4.8, r: 0.27, n: 116, far: 20, size: 2.2, hue: 86, bark: 0x6b6050 }, // an ash or elm
   { H: 18, cr: 6, ch: 6.6, r: 0.42, n: 135, far: 20, size: 3.3, hue: 90, bark: 0x695f50 },      // an old plane or oak whose crown reaches over the street
   { H: 13, cr: 2.7, ch: 6, r: 0.22, n: 90, far: 20, size: 2, hue: 122, bark: 0x4e4236 },      // a pine or juniper
+  { H: 4.8, cr: 2.2, ch: 1.6, r: 0.12, n: 70, far: 14, size: 1.5, hue: 88, bark: 0x5a4b3e },   // an apricot or cherry in the garden before a wall
 ];
 const CONE = 3;
 function treeGeometry(kind: number, fine: boolean) {

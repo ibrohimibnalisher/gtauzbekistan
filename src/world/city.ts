@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { along, SERVICE, Surf, type CityMap, type Detail, type Mesh2, type Square } from './data';
 import { landmarks, SITES, type Known } from './landmarks';
 import { city, lit } from './light';
+import { railway } from './railway';
 import { SURVEY, type Seen } from './survey';
 import { FACADES, facadeTexture, groundTextures, rng, type Facade } from './textures';
 
@@ -29,8 +30,9 @@ const TINT: Record<Facade, number[]> = {
   house: CLAY, brick: [0xffffff, 0xf7dfb8, 0xecd2b0, 0xf4e9d8, 0xe9c6a4], panel: [0xffffff, 0xf0ead8, 0xe2ecec, 0xf6e6cf],
   shop: [0xffffff, 0xf3e6d2, 0xd9dde0, 0xe9d2bb], glass: [0xffffff, 0xcfe0e6, 0xe6eef0], stone: [0xffffff, 0xf8ecd2, 0xf0dcc0, 0xeef0ea, 0xf3e1d0], hotel: [0xffffff],
   plaster: [0xf6e4b8, 0xf3d9b0, 0xf7ecd4, 0xeccfae, 0xf4f0e4, 0xe6dcc6], arcade: [0xf4e2b8, 0xf1d9a6, 0xf6ead0], white: [0xffffff, 0xf1e9da], ribs: [0xffffff, 0xeeeade, 0xd9dcda], blue: [0xffffff, 0xeee6d6, 0xd5dde0],
+  hall: [0xffffff, 0xf1ead8, 0xc9d6e0, 0xe9ddc2, 0xd8d8d4, 0xb9cbdc], film: [0xffffff], school: [0xffffff, 0xf7f0e2, 0xf3dfc4, 0xf6f6f2],
 };
-export const STYLES: Facade[] = ['house', 'brick', 'panel', 'shop', 'glass', 'stone', 'hotel', 'plaster', 'arcade', 'white', 'ribs', 'blue'];
+export const STYLES: Facade[] = ['house', 'brick', 'panel', 'shop', 'glass', 'stone', 'hotel', 'plaster', 'arcade', 'white', 'ribs', 'blue', 'hall', 'film', 'school'];
 /** The front of a building nobody has looked at yet: the map only tells public buildings and towers apart, and Tashkent has several sorts of each. */
 export function frontOf(style: number, height: number, key: number): Facade {
   const k = STYLES[style], n = (key * 7919) % 100;
@@ -73,7 +75,7 @@ export function* buildSquare(map: CityMap, q: Square, group: THREE.Group): Gener
     const E = [bx + ox * w, 0.165, bz + oz * w], F = [ax + ox * w, 0.165, az + oz * w]; if (s > 0) kerb.quad(D, C, E, F, [0, 1, 0], kc); else kerb.quad(C, D, F, E, [0, 1, 0], kc);
   }
   if (kerb.p.length) { const km = new THREE.Mesh(kerb.geo(q.x, q.z), M.kerb); km.receiveShadow = true; group.add(km); }
-  yield; markings(map, q, group); yield; dividers(q, group); yield; yield* verges(map, q, group); yield* buildings(q, group);
+  yield; for (const m of railway(raw, q.x, q.z, M.roof ?? materials().roof)) group.add(m); markings(map, q, group); yield; dividers(q, group); yield; yield* verges(map, q, group); yield* buildings(q, group);
   // The rider of Amir Temur stands where the city is measured from.
   const statue = q.holds(0, 0), known: Known = Object.fromEntries(Object.entries(raw.special).map(([k, v]) => [k, v.foot])); for (const [k, foot] of sites(q)) known[k] = foot;
   if (Object.keys(known).length || statue) { const own = new THREE.Group(); own.position.set(-q.x, 0, -q.z); landmarks(known, own, statue); group.add(own); }
@@ -170,10 +172,11 @@ const found = new WeakMap<Square, [string, number[], number[][]][]>();
 /** Houses of a square that are known by sight, with their outlines. */
 function sites(q: Square) {
   let out = found.get(q); if (out) return out; found.set(q, (out = []));
-  for (const [k, { x, z, open, h, stack }] of Object.entries(SITES)) if (q.holds(x, z)) {
+  for (const [k, { x, z, open, h, stack, round = 0 }] of Object.entries(SITES)) if (x > q.x - 150 && z > q.z - 150 && x < q.x + q.size + 150 && z < q.z + q.size + 150) { // parts of one great building all lie in the square of its middle
+    if (open && !q.holds(x, z)) continue;
     if (open) { out.push([k, [], []]); continue; }
     // The foot of a mast comes last, because the last outline is the one that is drawn on.
-    if (stack) { for (const b of q.raw.buildings.filter((o) => inside(o[6][0], x * 10, z * 10)).sort((a, b) => b[0] - a[0])) out.push([k, b[6][0], b[6]]); continue; }
+    if (stack) { for (const b of q.raw.buildings.filter((o) => inside(o[6][0], x * 10, z * 10) || (o[1] > 0 && Math.hypot(o[6][0][0] / 10 - x, o[6][0][1] / 10 - z) < round)).sort((a, b) => b[0] - a[0])) out.push([k, b[6][0], b[6]]); continue; }
     const b = q.raw.buildings.find((o) => !o[1] && (!h || Math.abs(o[0] - h * 10) < 1) && inside(o[6][0], x * 10, z * 10)); if (b) out.push([k, b[6][0], b[6]]);
   }
   return out;
@@ -206,11 +209,12 @@ function* buildings(q: Square, group: THREE.Group): Generator<void> {
     if (++n % 120 === 0) yield; if (own.has(rings)) continue;
     const as = known.get(rings), pitched = slope && !as, r0 = rings[0], h = as?.[4] ?? h10 / 10, mh = m10 / 10, r = rng(key + 3), kind = as?.[2] ?? frontOf(style, h, key), st = STYLES.indexOf(kind), cx = r0[0] / 10, cz = r0[1] / 10, ck = `${Math.floor(cx / CHUNK)},${Math.floor(cz / CHUNK)}`;
     const any = r(), tint = lin(as?.[3] ?? TINT[kind][(any * TINT[kind].length) | 0]), W = get(walls, `${ck},${st}`), R = get(roofs, ck), seed = Math.floor(r() * 400) + 0.5;
-    const flat = !pitched, top = h + (flat && h > 5 ? 0.7 : 0);
+    const flat = !pitched, top = h + (flat && h > 5 && kind !== 'hall' ? 0.7 : 0);
     // A beam or canopy held up by posts has no windows.
     if (mh > 4 && h - mh < 5) { for (const ring of rings) for (let i = 0, n = ring.length; i < n; i += 2) { const j = (i + 2) % n, ax = ring[i] / 10, az = ring[i + 1] / 10, bx = ring[j] / 10, bz = ring[j + 1] / 10, l = Math.hypot(bx - ax, bz - az); if (l > 0.05) R.quad([ax, mh, az], [ax, top, az], [bx, top, bz], [bx, mh, bz], [(bz - az) / l, 0, -(bx - ax) / l], BEAM); } } else
     for (const ring of rings) wallRing(W, ring, mh, top, FACADES[kind], tint, seed, 0.1, kind === 'house' && top < 5.2 ? key : -1);
-    if (flat) { capRing(R, rings, h, FLAT[key % 3]); if (mh > 1) capRing(R, rings, mh, FLAT[1]);
+    if (kind === 'hall' || kind === 'film') spans(R, rings, h, kind === 'film' ? FILM : SHEET[key % SHEET.length], kind === 'film' ? 9 : 24);
+    else if (flat) { capRing(R, rings, h, FLAT[key % 3]); if (mh > 1) capRing(R, rings, mh, FLAT[1]);
       if (h > 5) for (const ring of rings) coping(R, ring, top, tint.map((v) => v * 0.8));
       if (h > 9 && !mh && r() > 0.3) { const [ox, oz, ang, hl, hw] = obb(r0); if (hl > 8 && hw > 5) boxOn(R, ox, h, oz, 3 + r() * 3, 2.4, 2.6, ang, tint.map((v) => v * 0.75)); }
     } else hip(R, r0, h, ROOFS[key % ROOFS.length]);
@@ -232,5 +236,18 @@ function hip(s: Soup, ring: number[], y: number, col: number[]) {
   const A = P(-L, -W, y - 0.12), B = P(L, -W, y - 0.12), C = P(L, W, y - 0.12), D = P(-L, W, y - 0.12), E = P(-rl, 0, y + rise), F = P(rl, 0, y + rise);
   s.tri(A, E, F, col); s.tri(A, F, B, col); s.tri(C, F, E, col); s.tri(C, E, D, col); s.tri(B, F, C, col); s.tri(D, E, A, col); s.tri(A, B, C, col.map((v) => v * 0.5)); s.tri(A, C, D, col.map((v) => v * 0.5));
 }
+/** Long skylights in rows on a great flat roof, wherever there is roof under them. */
+function lanterns(s: Soup, rings: number[][], y: number, [cx, cz, a, hl, hw]: number[], col: number[]) {
+  const c = Math.cos(a), q = Math.sin(a), at = (u: number, v: number) => [cx + u * c - v * q, cz + u * q + v * c], roof = (u: number, v: number) => { const [x, z] = at(u, v); return inside(rings[0], x * 10, z * 10) && !rings.slice(1).some((h) => inside(h, x * 10, z * 10)); }, pane = lin(0x6f8796), side = [-q, 0, c];
+  for (let v = -hw + 11; v < hw - 8; v += 24) for (let u = -hl + 6; u + 36 < hl; u += 42) { if (![0, 18, 36].every((d) => roof(u + d, v - 3) && roof(u + d, v + 3))) continue; const P = (d: number, w: number, h: number) => { const [x, z] = at(u + d, v + w); return [x, y + h, z]; }; for (const k of [-1, 1]) { const N = side.map((e) => e * k); s.quad(P(k > 0 ? 0 : 36, 2 * k, 0), P(k > 0 ? 0 : 36, 1.7 * k, 1.7), P(k > 0 ? 36 : 0, 1.7 * k, 1.7), P(k > 0 ? 36 : 0, 2 * k, 0), N, pane); s.tri(P(k > 0 ? 36 : 0, 2, 0), P(k > 0 ? 36 : 0, 0, 2.2), P(k > 0 ? 36 : 0, -2, 0), col, [c * k, 0, q * k]); } s.quad(P(0, -1.9, 1.7), P(0, 1.9, 1.7), P(36, 1.9, 1.7), P(36, -1.9, 1.7), [0, 1, 0], col.map((e) => e * 0.9)); }
+}
+/** The roof of a workshop or a market hall: low gables side by side along the longer walls, or one flat sheet over an outline with corners. */
+function spans(s: Soup, rings: number[][], y: number, col: number[], wide: number) {
+  const r = rings[0], [cx, cz, a, hl, hw] = obb(r), n = r.length; let area = 0; for (let i = 0; i < n; i += 2) { const j = (i + 2) % n; area += (r[i] * r[j + 1] - r[j] * r[i + 1]) / 200; }
+  if (rings.length > 1 || Math.abs(area) < hl * hw * 4 * 0.94) { capRing(s, rings, y + 0.15, col); for (const g of rings) coping(s, g, y + 0.3, col.map((v) => v * 0.8)); if (Math.abs(area) > 2500) lanterns(s, rings, y + 0.15, [cx, cz, a, hl, hw], col); return; }
+  const c = Math.cos(a), q = Math.sin(a), P = (u: number, v: number, h: number) => [cx + u * c - v * q, h, cz + u * q + v * c], k = Math.max(1, Math.round((2 * hw) / wide)), w = (2 * hw + 0.8) / k, up = Math.min(w * 0.13, 2.6), L = hl + 0.5, m = Math.hypot(up, w / 2), N = (t: number) => [(-q * t * up) / m, w / 2 / m, (c * t * up) / m];
+  for (let i = 0; i < k; i++) { const v0 = -hw - 0.4 + i * w, v1 = v0 + w / 2, v2 = v0 + w, lit = col.map((v) => v * (i % 3 === 1 ? 0.93 : 1)); s.quad(P(-L, v0, y), P(-L, v1, y + up), P(L, v1, y + up), P(L, v0, y), N(-1), lit); s.quad(P(L, v2, y), P(L, v1, y + up), P(-L, v1, y + up), P(-L, v2, y), N(1), lit); for (const e of [1, -1]) { const A = P(e * L, v0, y), B = P(e * L, v2, y), T = P(e * L, v1, y + up); if (e > 0) s.tri(A, T, B, lit); else s.tri(B, T, A, lit); } }
+}
+const SHEET = [0xc3c8ca, 0xaeb7bc, 0xd3d4d0, 0x8fa6b8, 0xb9b3a6, 0x5f86ad, 0xc3c8ca, 0x9b5a50].map(lin), FILM = lin(0xdde4e0);
 function boxOn(s: Soup, x: number, y: number, z: number, l: number, w: number, h: number, a: number, col: number[]) { const c = Math.cos(a), q = Math.sin(a), P = (u: number, v: number, yy: number) => [x + u * c - v * q, yy, z + u * q + v * c]; const R = [P(-l / 2, -w / 2, y), P(l / 2, -w / 2, y), P(l / 2, w / 2, y), P(-l / 2, w / 2, y)]; for (let i = 0; i < 4; i++) { const A = R[i], B = R[(i + 1) % 4], n = [B[2] - A[2], 0, A[0] - B[0]], k = Math.hypot(n[0], n[2]); s.quad(A, [A[0], y + h, A[2]], [B[0], y + h, B[2]], B, n.map((v) => v / k), col); } s.quad([R[0][0], y + h, R[0][2]], [R[3][0], y + h, R[3][2]], [R[2][0], y + h, R[2][2]], [R[1][0], y + h, R[1][2]], [0, 1, 0], col); }
 
