@@ -36,5 +36,14 @@ export class Audio {
     g.gain.setValueAtTime(0.0001, t); for (const [at, v] of [[0, 0.3], [0.14, 0.42]] as const) { g.gain.setValueAtTime(v, t + at); g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.07); }
     s.connect(b).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + 0.3); this.click(1900, 0.14); this.click(980, 0.16, 0.14);
   }
-  crash(v: number) { const c = this.c; if (!c) return; const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime, a = Math.min(0.9, 0.12 + v * 0.05); s.buffer = this.noise; b.type = 'lowpass'; b.frequency.setValueAtTime(700 + v * 260, t); b.frequency.exponentialRampToValueAtTime(110, t + 0.35); g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2 + Math.min(0.5, v * 0.03)); s.connect(b).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + 0.8); if (v > 5) { this.click(240, 0.25); this.click(330, 0.16, 0.03); } }
+  /** Two cars, or a car and a wall: a thud, the crunch of metal, and glass after a hard one. `near` is 1 beside the player and falls with the distance. */
+  crash(v: number, near = 1) {
+    const c = this.c; if (!c || near < 0.02) return; const t = c.currentTime;
+    const hiss = (type: BiquadFilterType, from: number, to: number, q: number, loud: number, at: number, long: number) => { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(from, t + at); b.frequency.exponentialRampToValueAtTime(to, t + at + long); g.gain.setValueAtTime(0.0001, t); g.gain.setValueAtTime(loud * near, t + at); g.gain.exponentialRampToValueAtTime(0.0001, t + at + long); s.connect(b).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + at + long + 0.05); };
+    hiss('lowpass', 700 + v * 200, 90, 0.7, Math.min(0.9, 0.12 + v * 0.05), 0, 0.2 + Math.min(0.5, v * 0.03));
+    if (v > 2) { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.16); g.gain.setValueAtTime(Math.min(0.7, v * 0.05) * near, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24); o.connect(g).connect(this.out); o.start(t); o.stop(t + 0.26); }
+    // The metal folds in several short bursts.
+    if (v > 3) for (let i = 0, at = 0; i < Math.min(6, v * 0.6); i++, at += 0.02 + Math.random() * 0.055) hiss('bandpass', 900 + Math.random() * 1900, 500, 3.5, Math.min(0.5, v * 0.035) / (1 + i * 0.35), at, 0.07 + Math.random() * 0.06);
+    if (v > 5) { const n = Math.min(12, v); for (let i = 0; i < n; i++) { const o = c.createOscillator(), g = c.createGain(), at = t + 0.05 + Math.random() ** 1.6 * 0.75; o.frequency.value = 2600 + Math.random() * 5200; g.gain.setValueAtTime(0.0001, t); g.gain.setValueAtTime(0.035 * near, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05 + Math.random() * 0.1); o.connect(g).connect(this.out); o.start(at); o.stop(at + 0.2); } hiss('highpass', 5200, 3800, 0.6, 0.12, 0.03, 0.4); }
+  }
 }

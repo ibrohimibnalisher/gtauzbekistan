@@ -7,7 +7,7 @@ export interface Stop { name: LocalName; x: number; z: number; heading: number; 
 
 /** Metres: from a junction, from a roadside place, from the edge of the city, and between two stops. */
 const CLEAR = { junction: 16, place: 30, edge: 150, stops: 110, sameStreet: 330 };
-const quiet = (e: Edge) => e.cls <= 5 && !e.link && e.len > 2 * CLEAR.junction + 6;
+const quiet = (e: Edge) => e.cls <= 5 && !e.link && !e.h && e.len > 2 * CLEAR.junction + 6;
 
 /** The spot on this side of the street nearest to `near` metres along it where the pavement is free. */
 function spotOn(map: CityMap, arc: Arc, near: number, name: LocalName): Stop | null {

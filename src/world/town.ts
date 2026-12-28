@@ -11,6 +11,8 @@ import { loadSquare } from './squares';
 const SPARE = 250;
 /** Milliseconds of a frame that building may take while the player drives. */
 const BUDGET = 4;
+/** The plain under everything makes way for the underpasses close by. Metres. */
+const LEVEL = -0.3, DEEP = -7, PIT = 450;
 interface Piece { i: number; j: number; square: Square | null; group: THREE.Group; pools: Pool[]; work: Iterator<void> | null; gone: boolean }
 
 /** The city around the player: brings its squares in on the way and lets those behind go. */
@@ -53,7 +55,7 @@ export class Town {
   /** The plain and the lamps go along with a player outside the city; its squares wait. */
   outside(x: number, z: number, eye: THREE.Vector3) { this.ground.position.x = eye.x; this.ground.position.z = eye.z; this.lamps.update(x, z); }
   update(dt: number, x: number, z: number, eye: THREE.Vector3) {
-    this.clock += dt; this.ground.position.x = eye.x; this.ground.position.z = eye.z; this.sweep(x, z);
+    this.clock += dt; this.ground.position.x = eye.x; this.ground.position.z = eye.z; this.ground.position.y = this.map.decks.pit(x, z, PIT) ? DEEP : LEVEL; this.sweep(x, z);
     if (this.coming < 2) { const [next] = this.wanted(x, z, this.reach); if (next) void this.bring(next.i, next.j); }
     this.shops.update(); this.construct(BUDGET); this.lamps.update(x, z);
   }

@@ -125,6 +125,10 @@ _Avoid_: kun (yolg'iz o'zi)
 Tirbandlikda yuradigan, ko'rgan qoidabuzarini to'xtatib jarima yozadigan mashina. Rangi va belgisi o'zimizniki.
 _Avoid_: politsiya, YPX, GAI
 
+**Inspektor**:
+To'xtatgan patruldan tushib, haydovchi oynasiga keladigan va jarimani yozadigan odam.
+_Avoid_: politsiyachi, militsioner
+
 **Shoxobcha**:
 Yoqilg'i quyiladigan joy. Mashina shu yerda to'xtagandagina benzin, propan yoki metan quyiladi. "Alanga" nomi o'zimizniki.
 _Avoid_: zapravka, AYOQSH

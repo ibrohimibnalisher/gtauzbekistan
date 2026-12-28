@@ -18,7 +18,7 @@ export class StoryScene {
     this.time += dt; const p = playing ? story.present : null; for (const [id, o] of this.people) if (id !== p?.who) o.group.visible = false; if (this.hero) this.hero.person.group.visible = false; if (!p) return;
     let who = this.people.get(p.who); if (!who) { who = new Person(CAST[p.who].look, this.mat); this.people.set(p.who, who); this.group.add(who.group); }
     const me = this.standing(p.at, car, walker), look = p.talking ? me : walker ?? car; who.put(p.at, PAVEMENT, dt, Math.atan2(look.z - p.at.z, look.x - p.at.x), false, p.talking ? 0 : this.time);
-    if (!p.talking || walker) return; if (this.hero?.coat !== coat) { this.hero?.person.group.removeFromParent(); this.hero = { person: new Person({ ...CAST.jahongir.look, coat }, this.mat), coat }; this.group.add(this.hero.person.group); }
+    if (!p.talking || walker) return; if (this.hero?.coat !== coat) { this.hero?.person.dispose(); this.hero = { person: new Person({ ...CAST.jahongir.look, coat }, this.mat), coat }; this.group.add(this.hero.person.group); }
     this.hero!.person.put(me, PAVEMENT, dt, Math.atan2(p.at.z - me.z, p.at.x - me.x), false, 0);
   }
   /** Where the hero stands in a talk: where they are on foot, or along the kerb from the other one. */

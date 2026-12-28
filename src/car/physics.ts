@@ -1,3 +1,4 @@
+import { sideHit, type Side } from '../bump';
 import type { CarSpec } from './specs';
 
 /**
@@ -11,7 +12,7 @@ const RHO = 1.2;
 const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
 
 export class CarBody {
-  x = 0; z = 0; yaw = 0; u = 0; v = 0; r = 0;
+  x = 0; z = 0; /** The height of the roadway under it: 0 on the ground, more on a bridge. */ y = 0; /** How steeply that roadway goes up ahead. */ tilt = 0; yaw = 0; u = 0; v = 0; r = 0;
   steer = 0; rpm = 900; gear = 1; shiftTimer = 0;
   nitro = 1; nitroOn = false;
   /** 0..1, how much the tyres slide; drives screech and marks. */
@@ -33,7 +34,7 @@ export class CarBody {
   get reversing() { return this.gear < 0; }
   /** How far the front wheels turn at this speed with the wheel fully over, in radians. */
   get lock() { return Math.min(0.6, 0.05 + (this.spec.wheelbase * this.spec.grip * 9.6) / Math.max(9, this.u * this.u)); }
-  place(x: number, z: number, yaw: number) { Object.assign(this, { x, z, yaw, u: 0, v: 0, r: 0, steer: 0, gear: 1, rpm: 900, ax: 0, ay: 0, slip: 0, slope: 0 }); }
+  place(x: number, z: number, yaw: number) { Object.assign(this, { x, z, y: 0, tilt: 0, yaw, u: 0, v: 0, r: 0, steer: 0, gear: 1, rpm: 900, ax: 0, ay: 0, slip: 0, slope: 0 }); }
 
   /** Engine torque in N·m at full throttle: a curve through peak torque and peak power. */
   torque(rpm: number) {
@@ -145,10 +146,12 @@ export class CarBody {
   }
 
   /** The side of the car that something pushing along (nx,nz) touches. */
-  sideHit(nx: number, nz: number): 'front' | 'rear' | 'left' | 'right' {
-    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), ahead = -(nx * c + nz * s), right = nx * s - nz * c;
-    return Math.abs(ahead) > Math.abs(right) ? (ahead > 0 ? 'front' : 'rear') : right > 0 ? 'right' : 'left';
+  sideHit(nx: number, nz: number): Side { return sideHit(this.yaw, nx, nz); }
+  /** Another car has pushed this one there and changed its speed; the body dips as it does under hard braking. */
+  shove(x: number, z: number, vx: number, vz: number, spin: number) {
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), u = vx * c + vz * s, v = -vx * s + vz * c; this.jerk(u - this.u, v - this.v); Object.assign(this, { x, z, u, v, r: spin });
   }
+  private jerk(du: number, dv: number) { this.ax = clamp(this.ax + du * 7, -26, 26); this.ay = clamp(this.ay + dv * 5, -20, 20); }
   worldVelocity(): [number, number] {
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
     return [this.u * c - this.v * s, this.u * s + this.v * c];
@@ -174,7 +177,7 @@ export class CarBody {
     vx += jx * im; vz += jz * im;
     this.r = clamp(this.r + (rx * jz - rz * jx) / this.inertia, -4, 4);
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
-    this.u = vx * c + vz * s; this.v = -vx * s + vz * c;
+    const u = vx * c + vz * s, v = -vx * s + vz * c; this.jerk(u - this.u, v - this.v); this.u = u; this.v = v;
     return -vn;
   }
 }

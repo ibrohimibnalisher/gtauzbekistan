@@ -11,7 +11,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm test         # fizika, xarita, tirbandlik va o'yin yadrosi
 npm run build    # tayyor o'yin dist/ papkasida
-npm run single   # internet va serversiz ochiladigan fayl va yonidagi cars va map papkalari: release/
+npm run single   # internet va serversiz ochiladigan fayl va yonidagi cars, map va people papkalari: release/
 npm run exe      # Windows dasturi: release/exe/ (pastda)
 npm run smoke    # tayyor o'yinni brauzerda sinaydi (Playwright kerak)
 npm run smoke:phone  # xuddi shuni telefon ekranida, barmoqlar bilan
@@ -38,7 +38,7 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/car/`: mashina ma'lumotlari, fizikasi, modeli va shikast ko'rinishi (`damage.ts`)
 - `src/career/`: pul, jarima, daraja, garaj va ijara qoidalari, narxlar (`rules.ts`), saqlash
 - `src/checkpoint-view.ts`: kamera va radar ustunlari, chaqnashi
-- `src/patrol.ts`, `src/pursuit.ts`, `src/patrol-view.ts`: patrul nimani ko'radi, qanday to'xtatadi va quvadi, chizilishi
+- `src/patrol.ts`, `src/pursuit.ts`, `src/patrol-view.ts`: patrul nimani ko'radi, qanday to'xtatadi, inspektorning oynaga kelishi, qochganni ikki mashina bilan quvish, chizilishi
 - `src/modes/`: haydash ustiga qo'shiladigan rejimlar uchun umumiy ulanish joyi
 - `src/taxi/`, `src/taxi-scene.ts`, `src/ui/taxi-*.ts`: taksi va yetkazib berish qoidalari (`rules.ts`), bekatlar, reyting, yo'lovchi ko'rinishi, buyurtma kartasi va xizmatlar oynasi
 - `src/race/`, `src/race-view.ts`, `src/ui/race-*.ts`: poyga: trassalar (`tracks.json`, ularni `tools/bake-tracks.mjs` xaritadan yasaydi), raqiblar (`racer.ts`), aylana hisobi va natijalar (`race.ts`), mukofot (`rules.ts`), darvoza va burilish taxtalari, oynalar
@@ -50,7 +50,8 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/texts/`: har bo'limning uch tildagi matni
 - `src/weather.ts`, `src/world/rainfall.ts`: ob-havo turlari, haqiqiy Toshkent ob-havosini olish ([Open-Meteo](https://open-meteo.com/), CC BY 4.0), yomg'ir va qor
 - `src/world/`: xarita, yo'l topish, shahar, yorug'lik, svetoforlar
-- `src/traffic.ts`, `src/traffic-view.ts`: tirbandlik qoidalari va chizilishi
+- `src/traffic.ts`, `src/world/lanes.ts`, `src/traffic-view.ts`: tirbandlik qoidalari (chorrahada navbat, to'siqni aylanib o'tish, to'qnashuvdan keyingi sirpanish), har ko'chaning o'z tomonidagi qatorlari va chizilishi
+- `src/bump.ts`, `src/car/crushed.ts`, `src/crash-view.ts`: to'qnashuv zarbasi, tirbandlik mashinalarining ezilishi, oyna va plastik parchalari, uchqun
 - `src/game.ts`, `src/ui/`, `src/audio.ts`, `src/input.ts`: ekran, menyu, ovoz, boshqaruv
 - `src/touch.ts`, `src/ui/touch-pads.ts`, `src/ui/touch.css`: telefon uchun rul va pedallar, ekran joylashuvi; telefonda yengil grafika `src/game.ts` dagi `PHONE` va `SIGHT` da
 - `src/car/catalog.ts`: hamma mashinalar ro'yxati, nomi, narxi va kuchi; o'lchamlari `measured.json` da
@@ -78,6 +79,10 @@ node tools/pack-city.mjs <natija>         # public/map/ ga joylaydi
 Xaritada yo'q, panoramalarga qarab qo'shilgan narsalar `tools/bake-city.py` ichida: `WIDER` (qatorlar soni), `PAINTED` (ikki yo'nalish faqat chiziq bilan ajratilgan ko'chalar, qolganida beton ajratgich turadi), `FENCED` va `FENCES_LATER` (panjarali ko'chalar), `OPEN` (daraxt to'smaydigan joylar).
 
 Mahallalar: zich qurilgan hovlili uylarni `quarter()` topadi. U tor ko'chaning asfaltini devorgacha yetkazadi, hovlilarni ko'cha tomondan devor va darvoza bilan yopadi, ichkaridagi past xonalarni qo'shadi (`walls` va `court` maydonlari). Devorni o'yinda `src/world/city.ts` ichidagi `yardWall` chizadi. Hastimom atrofidagi yangi g'ishtin uylar `src/world/quarter.ts` ichida.
+
+Qatorlar: `tools/fetch-lanes.py` OpenStreetMap'dan har bir ko'chaning haqiqiy qatorlar sonini olib `tools/lanes.json` ga yozadi; `tools/bake-city.py` bir-biriga juda yaqin chizilgan qarama-qarshi yo'llarni qatorlari sig'adigan qilib suradi.
+
+Ko'priklar: `tools/heights.py` har bir ko'chaning yerdan balandligini hisoblaydi (ko'prik +6,2 m, yer osti yo'li −5,6 m), `src/world/decks.ts` qoidalar uchun, `src/world/viaduct.ts` ko'rinishi uchun. Yandexda buzilgan mahallalar `tools/byhand.py` dagi `EMPTY` da.
 
 Temir yo'l: `tools/railways.py` yerdagi relslarni va metroning ko'prigini (yo'l qismi, ustunlar, bekatlar) hisoblaydi, `src/world/railway.ts` chizadi.
 
