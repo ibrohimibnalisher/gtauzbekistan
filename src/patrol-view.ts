@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Inspector } from './patrol';
+import { loadPerson } from './people/ready';
+import { OFFICER, Person } from './person';
 import type { TrafficCar } from './traffic';
 import { lit } from './world/light';
 import { box } from './world/painted';
@@ -9,7 +12,7 @@ const TEAL = 0x128a96, GOLD = 0xffb627, DARK = 0x14191c, MAX = 8;
 
 /** What turns a white Naqsh of the traffic into a patrol: a livery of our own, and a light bar that flashes during a stop. */
 export class PatrolView {
-  readonly group = new THREE.Group(); private body: THREE.InstancedMesh; private lamps: THREE.InstancedMesh[]; private glow: THREE.InstancedMesh[];
+  readonly group = new THREE.Group(); private body: THREE.InstancedMesh; private lamps: THREE.InstancedMesh[]; private glow: THREE.InstancedMesh[]; private officer: Person | null = null; private hello = 0; private stuff = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), { reach: 11 });
   constructor() {
     const parts: THREE.BufferGeometry[] = [box(0.34, 0.05, 1.06, -0.42, 1.425, 0, DARK), box(0.24, 0.1, 0.16, -0.42, 1.48, 0, 0xf4f4f1)];
     // A teal band along the doors with gold checks above it.
@@ -20,6 +23,11 @@ export class PatrolView {
     this.lamps = [lamp(-0.3), lamp(0.3)];
     const glow = (color: number, z: number) => mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2).translate(-0.42, 0.06, z), new THREE.MeshBasicMaterial({ map: glowTexture(), color, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
     this.glow = [glow(0x2a62ff, -2), glow(0xff2a1c, 2)];
+  }
+  /** The inspector who has got out of a patrol, if one has. They raise a hand to the cap when they greet. */
+  walk(i: Inspector | null, coming: boolean, dt: number) {
+    if (coming) loadPerson('officer').catch(() => {}); if (!i) { this.officer?.dispose(); this.officer = null; this.hello = 0; return; }
+    if (!this.officer) this.group.add((this.officer = new Person(OFFICER, this.stuff)).group); if (i.doing === 'greet') this.hello += dt; this.officer.put(i, i.y, dt, i.yaw, false, i.doing === 'greet' && this.hello < 1.4 ? 1.745 : 0);
   }
   update(cars: readonly TrafficCar[], time: number) {
     const m = new THREE.Matrix4(), e = new THREE.Euler(), none = new THREE.Matrix4().makeScale(0, 0, 0), col = new THREE.Color(); let n = 0;

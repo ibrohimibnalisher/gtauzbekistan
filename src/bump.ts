@@ -1,6 +1,8 @@
 /** How two cars, or a car and a wall, push each other. Knows nothing of drivers or streets. */
+
 /** Is one of the two on a bridge over the other? */
 export const apart = (a: { y?: number }, b: { y?: number }) => Math.abs((a.y ?? 0) - (b.y ?? 0)) > 2.5;
+
 export interface Body { x: number; z: number; /** How high its roadway lies, and how steeply it goes up. */ y?: number; tilt?: number; yaw: number; vx: number; vz: number; spin: number; mass: number; len: number; wid: number }
 /** Where two boxes touch. The normal points from the first to the second. */
 export interface Touch { nx: number; nz: number; depth: number; x: number; z: number }

@@ -19,7 +19,7 @@ function heights(r: Route): number[] {
 /** Route ribbon on the road, tyre marks and smoke. */
 export class Effects {
   readonly group = new THREE.Group(); private ribbon: THREE.Mesh | null = null; private route: Route | null = null; private at = { value: 0 }; private mark: THREE.BufferAttribute; private shade: THREE.BufferAttribute; private next = 0; private prev: (number[] | null)[] = [null, null];
-  private puffs = Array.from({ length: PUFFS }, () => ({ x: 0, y: 0, z: 0, vx: 0, vz: 0, age: 9, life: 1, size: 1 })); private pp: THREE.BufferAttribute; private pa: THREE.BufferAttribute; private pn = 0; private wait = 0; private steam = 0; private view = { value: 700 };
+  private puffs = Array.from({ length: PUFFS }, () => ({ x: 0, y: 0, z: 0, vx: 0, vz: 0, age: 9, life: 1, size: 1 })); private pp: THREE.BufferAttribute; private pa: THREE.BufferAttribute; private pn = 0; private wait = 0; private steam = 0; private fume = 0; private view = { value: 700 };
   constructor() {
     const g = new THREE.BufferGeometry(); this.mark = new THREE.BufferAttribute(new Float32Array(MARKS * 12), 3); this.shade = new THREE.BufferAttribute(new Float32Array(MARKS * 16), 4); g.setAttribute('position', this.mark); g.setAttribute('color', this.shade); const ix: number[] = []; for (let i = 0; i < MARKS; i++) ix.push(4 * i, 4 * i + 1, 4 * i + 2, 4 * i, 4 * i + 2, 4 * i + 3); g.setIndex(ix);
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.frustumCulled = false; this.group.add(m);
@@ -43,6 +43,8 @@ export class Effects {
     if (slide && c.slip > 0.45 && (this.wait -= dt) < 0) { this.wait = 0.035; const w = Math.random() < 0.5 ? -1 : 1, bx = -s.wheelbase / 2, bz = (w * s.track) / 2; this.puff(c.x + cs * bx - sn * bz, c.y + 0.2, c.z + sn * bx + cs * bz, 1); }
     // A badly damaged car smokes from under the bonnet, thicker the worse it is.
     const bad = sim.loan ? 0 : sim.career.car.damage; if (live && bad >= BAD_DAMAGE && (this.steam -= dt) < 0) { this.steam = 0.14 - 0.09 * ((bad - BAD_DAMAGE) / (1 - BAD_DAMAGE)); const f = s.wheelbase / 2 + s.frontOverhang * 0.45; this.puff(c.x + cs * f, c.y + s.height * 0.62, c.z + sn * f, 1); }
+    // So do wrecks among the others.
+    if (live && (this.fume -= dt) < 0) { this.fume = 0.16; for (const o of sim.traffic.cars) if (o.stun === Infinity && o.marks.front > 0.3 && Math.abs(o.x - c.x) + Math.abs(o.z - c.z) < 110 && Math.random() < 0.6) this.puff(o.x + Math.cos(o.yaw) * o.len * 0.36, (o.y ?? 0) + 0.85, o.z + Math.sin(o.yaw) * o.len * 0.36, 1); }
     this.puffs.forEach((p, i) => { if (p.age < p.life) { p.age += dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * 0.7; } const k = Math.min(1, p.age / p.life); this.pp.setXYZ(i, p.x, p.y, p.z); this.pa.setXY(i, p.size * (0.6 + k * 2.6), k < 1 ? 0.34 * (1 - k) ** 1.5 : 0); }); this.pp.needsUpdate = this.pa.needsUpdate = true;
   }
 }

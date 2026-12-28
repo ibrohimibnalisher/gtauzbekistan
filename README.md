@@ -28,7 +28,7 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/car/`: mashina ma'lumotlari, fizikasi, modeli va shikast ko'rinishi (`damage.ts`)
 - `src/career/`: pul, jarima, daraja, garaj va ijara qoidalari, narxlar (`rules.ts`), saqlash
 - `src/checkpoint-view.ts`: kamera va radar ustunlari, chaqnashi
-- `src/patrol.ts`, `src/pursuit.ts`, `src/patrol-view.ts`: patrul nimani ko'radi, qanday to'xtatadi va quvadi, chizilishi
+- `src/patrol.ts`, `src/pursuit.ts`, `src/patrol-view.ts`: patrul nimani ko'radi, qanday to'xtatadi, inspektorning oynaga kelishi, qochganni ikki mashina bilan quvish, chizilishi
 - `src/modes/`: haydash ustiga qo'shiladigan rejimlar uchun umumiy ulanish joyi
 - `src/taxi/`, `src/taxi-scene.ts`, `src/ui/taxi-*.ts`: taksi va yetkazib berish qoidalari (`rules.ts`), bekatlar, reyting, yo'lovchi ko'rinishi, buyurtma kartasi va xizmatlar oynasi
 - `src/race/`, `src/race-view.ts`, `src/ui/race-*.ts`: poyga: trassalar (`tracks.json`, ularni `tools/bake-tracks.mjs` xaritadan yasaydi), raqiblar (`racer.ts`), aylana hisobi va natijalar (`race.ts`), mukofot (`rules.ts`), darvoza va burilish taxtalari, oynalar
@@ -40,7 +40,8 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/texts/`: har bo'limning uch tildagi matni
 - `src/weather.ts`, `src/world/rainfall.ts`: ob-havo turlari, haqiqiy Toshkent ob-havosini olish ([Open-Meteo](https://open-meteo.com/), CC BY 4.0), yomg'ir va qor
 - `src/world/`: xarita, yo'l topish, shahar, yorug'lik, svetoforlar
-- `src/traffic.ts`, `src/traffic-view.ts`: tirbandlik qoidalari va chizilishi
+- `src/traffic.ts`, `src/world/lanes.ts`, `src/traffic-view.ts`: tirbandlik qoidalari (chorrahada navbat, to'siqni aylanib o'tish, to'qnashuvdan keyingi sirpanish), har ko'chaning o'z tomonidagi qatorlari va chizilishi
+- `src/bump.ts`, `src/car/crushed.ts`, `src/crash-view.ts`: to'qnashuv zarbasi, tirbandlik mashinalarining ezilishi, oyna va plastik parchalari, uchqun
 - `src/game.ts`, `src/ui/`, `src/audio.ts`, `src/input.ts`: ekran, menyu, ovoz, boshqaruv
 - `src/touch.ts`, `src/ui/touch-pads.ts`, `src/ui/touch.css`: telefon uchun rul va pedallar, ekran joylashuvi; telefonda yengil grafika `src/game.ts` dagi `PHONE` va `SIGHT` da
 - `src/car/catalog.ts`: hamma mashinalar ro'yxati, nomi, narxi va kuchi; o'lchamlari `measured.json` da
