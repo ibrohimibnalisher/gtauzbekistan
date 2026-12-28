@@ -12,6 +12,7 @@ npm run dev      # http://localhost:5173
 npm test         # fizika, xarita, tirbandlik va o'yin yadrosi
 npm run build    # tayyor o'yin dist/ papkasida
 npm run single   # internet va serversiz ochiladigan fayl va yonidagi cars, map va people papkalari: release/
+npm run exe      # Windows dasturi: release/exe/ (pastda)
 npm run smoke    # tayyor o'yinni brauzerda sinaydi (Playwright kerak)
 npm run smoke:phone  # xuddi shuni telefon ekranida, barmoqlar bilan
 npm run smoke:race   # bitta poygani boshidan natijalarigacha o'ynaydi, kompyuterda va telefonda
@@ -22,8 +23,17 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 
 `dist/` ni istalgan oddiy veb-server beradi. Ikki marta bosib ochiladigan nusxa kerak bo'lsa, `npm run single` ni ishlating.
 
+## Windows dasturi
+
+`npm run exe` `dist/` ni yig'ib, Electron oynasiga joylaydi: `release/exe/Toshkent Kochalari-win32-x64/`. Buyruq Linuxda ham ishlaydi. O'sha papka to'liq ko'chiriladi, chunki `.exe` yonidagi fayllarsiz ochilmaydi. O'yin yangilanganda ikkita fayl o'zgaradi va birga almashtiriladi: `.exe` (ichida `app.asar` nazorat summasi bor) va `resources/app.asar` (Electron versiyasi o'sha bo'lsa).
+
+- Dastur kuchli videokartani so'raydi. F11 butun ekran, Alt+F4 yopish.
+- Saqlangan o'yin `%APPDATA%/Toshkent Kochalari` da turadi, brauzerdagisidan alohida.
+- `"Toshkent Kochalari.exe" --check=<papka>` o'yinni o'zi ochib, ko'chada, markazning keng ko'chalarida, Sergelida va eng ko'p raqibli poygada haydab ko'radi, videokarta nomi, kadr tezligi, xatolar va rasmlarni papkaga yozadi va yopiladi. Saqlangan o'yinga tegmaydi.
+
 ## Tuzilishi
 
+- `desktop/`: Windows dasturi: oynasi (`main.mjs`), yig'ish (`pack.mjs`), belgisi
 - `src/sim.ts`: o'yin yadrosi, ekransiz ishlaydi
 - `src/car/`: mashina ma'lumotlari, fizikasi, modeli va shikast ko'rinishi (`damage.ts`)
 - `src/career/`: pul, jarima, daraja, garaj va ijara qoidalari, narxlar (`rules.ts`), saqlash

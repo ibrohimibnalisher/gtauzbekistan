@@ -1,0 +1,15 @@
+{
+  "name": "toshkent-kochalari-desktop",
+  "productName": "Toshkent Kochalari",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  }
+}
