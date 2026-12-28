@@ -11,7 +11,7 @@ export const distance = (km: number) => `${km < 10 ? Math.floor(km * 10) / 10 : 
 
 /** What each kind of fuel costs, holds and does to the car, with one button to buy it. */
 export function fuelPanel({ career, ask }: Business): HTMLElement {
-  const { car, state } = career, hp = carById(state.current).powerHp, said = h('p', { class: 'said', role: 'status' });
+  const { car, state } = career, hp = carById(career.carId).powerHp, said = h('p', { class: 'said', role: 'status' });
   const offer = (kind: FuelKind) => {
     const { price, power } = FUELS[kind], cost = career.refuelCost(kind), denied = career.refuelRefusal(kind), full = denied === 'full', after = career.fuelAfter(kind), part = !denied && after < career.tank(kind);
     const act = full ? t('tankFull') : cost <= 0 ? t('swapBack') : part ? fill('fillFor', { sum: sum(state.money) }) : t('fillUp'), bill = full ? '' : part ? fill('partly', { left: amount(after, kind), km: distance((career.range(kind) * after) / career.tank(kind)) }) : cost < 0 ? fill('getBack', { sum: sum(-cost) }) : sum(cost);

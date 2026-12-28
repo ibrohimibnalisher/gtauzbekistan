@@ -215,6 +215,18 @@ for e in edges:                                   # narrow lanes squeezed betwee
         if d < e['w']/2 - .2:
             e['w'] = max(3.2 if e['c'] in ('service', 'living_street') else 5.5, 2*d)
             while e['n'] > 1 and e['n']*2.7 > e['w']: e['n'] -= 1
+lanes = [e for e in edges if e['c'] != 'service' and not e['lv']]; LANES = shapely.buffer(np.array([e['g'] for e in lanes]), np.array([e['w']/2 + .2 for e in lanes]), cap_style='flat', quad_segs=2)
+cut = {}                                          # what still stands out into the roadway of a street loses that corner: the wall of a small house runs along the kerb
+for j, i in zip(*BT.query(LANES, 'intersects')[::-1]):
+    if blds[j]['small'] and not str(blds[j]['id']).startswith('byhand'): cut.setdefault(j, []).append(LANES[i])
+out = set(); corners = 0; biggest = lambda g: max(polys(g), key=lambda p: p.area, default=None)
+for j, l in cut.items():
+    g = bfoot[j]; r = biggest(shapely.difference(g, unary_union(l)))
+    if r is not None and .3 < g.area - r.area: r = biggest(r.buffer(-.6, join_style='mitre').buffer(.6, join_style='mitre').simplify(.15))
+    elif r is not None: continue
+    if r is None or r.area < max(12, .35*g.area): out.add(j)
+    else: bfoot[j] = blds[j]['g'] = r; corners += 1
+blds = [b for j, b in enumerate(blds) if j not in out]; bfoot = [b for j, b in enumerate(bfoot) if j not in out]; BT = STRtree(bfoot); say('house corners cut off by streets', corners, 'houses gone', len(out))
 G = np.array([e['g'] for e in edges]); WID = np.array([e['w'] for e in edges]); ISMAIN = np.array([e['c'] in MAIN for e in edges])
 E_T = STRtree(G); say('streets narrowed')
 # ---------------------------------------------------------------- bridges and underpasses

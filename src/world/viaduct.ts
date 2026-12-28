@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Soup } from './city';
 import { along, SERVICE, type CityMap, type Square } from './data';
-import { BANK, heightOn, RIM } from './decks';
+import { BANK, heightOn, JOIN, RIM } from './decks';
 
 /** Flyovers and underpasses: the roadway at its height, parapets, girders and pillars, the banks of the ramps, and the walls of the cuttings. decks.ts holds the same shapes for the rules. */
 const lin = (hex: number) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
@@ -27,6 +27,7 @@ export function viaducts(map: CityMap, q: Square, mats: { road: THREE.Material; 
       const m = { ...a, x: mx, z: mz };
       for (const k of [-1, 1]) {
         const N = [a.nx * k, 0, a.nz * k], I = [-N[0], 0, -N[2]], v = rim * k, o = (rim + WIDE) * k, out = P(m, (rim + 0.7) * k, 0), free = !map.decks.open(edge, out[0], out[2], my);
+        if (!free && Math.abs(my) > 0.3) road.quad(P(a, v, a.y + lift / 2), P(a, v + JOIN * k, a.y + lift / 2), P(b, v + JOIN * k, b.y + lift / 2), P(b, v, b.y + lift / 2), [0, 1, 0]);
         if (my > 0) {
           const foot = my < BANK ? 0 : -GIRDER, F = (r: Row) => (foot ? r.y - GIRDER : -0.1);
           if (free) { s.quad(P(a, o, F(a)), P(a, o, a.y + 0.1), P(b, o, b.y + 0.1), P(b, o, F(b)), N, foot ? LIGHT : WALL);
@@ -46,6 +47,10 @@ export function viaducts(map: CityMap, q: Square, mats: { road: THREE.Material; 
       // where the bridge comes down to its bank there is a wall across
       if ((a.y < BANK) !== (b.y < BANK) && my > 0) { const r = a.y < b.y ? a : b, w = r === a ? b : a; s.quad(P(w, -rim, -0.1), P(w, -rim, w.y), P(w, rim, w.y), P(w, rim, -0.1), [Math.sign(1), 0, 0], WALL); }
     }
+    // A wall across the end of a roadway that breaks off.
+    const cut = map.decks.near(row[0].x, row[0].z).concat(map.decks.near(row[n].x, row[n].z)).find((d) => d.edge === edge)?.cut;
+    if (cut) for (const i of [0, 1]) { const r = row[i ? n : 0], k = i ? 1 : -1, N = [r.nz * k, 0, -r.nx * k], T = 0.3 * k; if (!cut[i] || !mine(r.x, r.z)) continue; const y0 = r.y > 0 ? (r.y < BANK ? -0.1 : r.y - GIRDER) : r.y, y1 = r.y > 0 ? r.y + 0.75 : map.decks.over(edge, r.t) ? 0 : 0.8, Q = (v: number, y: number, o: number) => [r.x + r.nx * v + r.nz * o, y, r.z + r.nz * v - r.nx * o];
+      s.quad(Q(-rim, y0, 0), Q(-rim, y1, 0), Q(rim, y1, 0), Q(rim, y0, 0), [-N[0], 0, -N[2]], LIGHT); s.quad(Q(-rim, y0, T), Q(-rim, y1, T), Q(rim, y1, T), Q(rim, y0, T), N, LIGHT); s.quad(Q(-rim, y1, 0), Q(-rim, y1, T), Q(rim, y1, T), Q(rim, y1, 0), [0, 1, 0], LIGHT); }
     // Pillars, never in the middle of a street below.
     if (edge.cls !== SERVICE || edge.width > 3) for (let t = 13; t < L - 6; t += 26) {
       for (const d of [0, 5, -5, 9, -9]) { const y = heightOn(edge, t + d); if (y < BANK + 0.3) continue; const p = along(arc, t + d), c = Math.cos(p.h), k = Math.sin(p.h); if (!mine(p.x, p.z)) break;

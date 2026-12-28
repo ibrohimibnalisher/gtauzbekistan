@@ -51,13 +51,14 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 - `src/weather.ts`, `src/world/rainfall.ts`: ob-havo turlari, haqiqiy Toshkent ob-havosini olish ([Open-Meteo](https://open-meteo.com/), CC BY 4.0), yomg'ir va qor
 - `src/world/`: xarita, yo'l topish, shahar, yorug'lik, svetoforlar
 - `src/traffic.ts`, `src/world/lanes.ts`, `src/traffic-view.ts`: tirbandlik qoidalari (chorrahada navbat, to'siqni aylanib o'tish, to'qnashuvdan keyingi sirpanish), har ko'chaning o'z tomonidagi qatorlari va chizilishi
+- `src/parked.ts`: avtoturargohlardagi chizilgan joylarda turgan bo'sh mashinalar
 - `src/bump.ts`, `src/car/crushed.ts`, `src/crash-view.ts`: to'qnashuv zarbasi, tirbandlik mashinalarining ezilishi, oyna va plastik parchalari, uchqun
 - `src/game.ts`, `src/ui/`, `src/audio.ts`, `src/input.ts`: ekran, menyu, ovoz, boshqaruv
 - `src/touch.ts`, `src/ui/touch-pads.ts`, `src/ui/touch.css`: telefon uchun rul va pedallar, ekran joylashuvi; telefonda yengil grafika `src/game.ts` dagi `PHONE` va `SIGHT` da
 - `src/car/catalog.ts`: hamma mashinalar ro'yxati, nomi, narxi va kuchi; o'lchamlari `measured.json` da
 - `src/car/ready.ts`, `public/cars/`: tayyor modellar, har biri kerak bo'lganda yuklanadi; `src/car/cockpit.ts` salonsiz modelga oddiy haydovchi joyini qo'yadi
 - `tools/cars/`: yuklab olingan modellarni qismlarga ajratib, `public/cars/` ga joylaydi
-- `src/walk/`: mashinadan tushish, piyoda yurish (`walker.ts`), bino ichi (`room.ts`), sotiladigan narsalar (`goods.ts`) va chizilishi
+- `src/walk/`: mashinadan tushish, piyoda yurish (`walker.ts`), boshqa mashinani ochib o'tirish va haydovchisining tushishi (`boarding.ts`), bino ichi (`room.ts`), sotiladigan narsalar (`goods.ts`) va chizilishi
 - `src/world/town.ts`, `src/world/squares.ts`: shahar bo'laklarini o'yinchi atrofida yuklash
 - `src/world/venues.ts`, `src/world/shopfronts.ts`: haqiqiy do'kon va kafelar, ularning peshtaxtasi
 - `src/world/landmarks.ts`: mashhur binolar

@@ -69,6 +69,10 @@ _Avoid_: bot, dushman
 O'yinchi mashinadan tushib yuradigan rejim.
 _Avoid_: on-foot, yurish
 
+**Birovning mashinasi**:
+O'yinchi ko'chada yoki avtoturargohda ochib o'tirgan, o'ziniki bo'lmagan mashina. O'yinchining o'z mashinalariga qo'shilmaydi, menyuga chiqqanda qaytib ketadi; o'z mashinasi qolgan joyida kutadi.
+_Avoid_: o'g'irlangan mashina, ijara
+
 **18+ rejimi**:
 Qurol, mushtlashish va mashina o'g'irlashni yoqadigan sozlama. Alohida rejim emas, odatda o'chiq; usiz o'yin 12+ hisoblanadi.
 

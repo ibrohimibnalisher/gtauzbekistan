@@ -8,7 +8,7 @@ import { roomOf, type Room } from './room';
 /** Where the player wants to go: a direction on the ground, no longer than 1. */
 export interface Steps { x: number; z: number; run: boolean }
 /** What the key at the door would do now. */
-export type Chance = { do: 'leaveCar' | 'getIn' | 'goOut' | 'buy' | 'goUp' | 'goDown' } | { do: 'goIn'; venue: Venue };
+export type Chance = { do: 'leaveCar' | 'getIn' | 'goOut' | 'buy' | 'goUp' | 'goDown' } | { do: 'goIn'; venue: Venue } | /** Into another car than the one they came in; `own` is the player's. */ { do: 'takeCar'; car: TrafficCar };
 const WALK = 2.1, RUN = 5.4, GIRTH = 0.3, /** Seconds one can run from full strength, and rests until it is back. */ BREATH = 22, REST = 14;
 
 /** The player on foot, in the street or inside a place. Knows nothing about graphics. */
@@ -38,6 +38,8 @@ export class Walker {
     const dx = this.x - car.x, dz = this.z - car.z, on = Math.abs(dx * Math.cos(car.yaw) + dz * Math.sin(car.yaw)), off = Math.abs(dz * Math.cos(car.yaw) - dx * Math.sin(car.yaw));
     return Math.abs(car.y - this.y) < 1.5 && on < car.spec.length / 2 + 0.8 && off < car.spec.width / 2 + 1.5 ? { do: 'getIn' } : null;
   }
+  /** Metres from here to the sides of a car. */
+  gap(car: CarBody) { const dx = this.x - car.x, dz = this.z - car.z, c = Math.cos(car.yaw), s = Math.sin(car.yaw); return Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - car.spec.length / 2), Math.max(0, Math.abs(dz * c - dx * s) - car.spec.width / 2)); }
   step(dt: number, to: Steps, cars: readonly TrafficCar[], own: CarBody) {
     const l = Math.min(1, Math.hypot(to.x, to.z)), run = to.run && l > 0.3 && this.breath > 0.02, want = l * (run ? RUN * (this.inside ? 0.6 : 1) : WALK);
     this.breath = run ? Math.max(0, this.breath - dt / BREATH) : Math.min(1, this.breath + dt / REST); this.v += (want - this.v) * Math.min(1, dt * 9); if (l > 0.05) this.yaw = wrap(this.yaw + wrap(Math.atan2(to.z, to.x) - this.yaw) * Math.min(1, dt * 11));
