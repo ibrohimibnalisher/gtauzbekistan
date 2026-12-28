@@ -1,3 +1,4 @@
+import { sideHit, type Side } from '../bump';
 import type { CarSpec } from './specs';
 
 /**
@@ -145,10 +146,12 @@ export class CarBody {
   }
 
   /** The side of the car that something pushing along (nx,nz) touches. */
-  sideHit(nx: number, nz: number): 'front' | 'rear' | 'left' | 'right' {
-    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), ahead = -(nx * c + nz * s), right = nx * s - nz * c;
-    return Math.abs(ahead) > Math.abs(right) ? (ahead > 0 ? 'front' : 'rear') : right > 0 ? 'right' : 'left';
+  sideHit(nx: number, nz: number): Side { return sideHit(this.yaw, nx, nz); }
+  /** Another car has pushed this one there and changed its speed; the body dips as it does under hard braking. */
+  shove(x: number, z: number, vx: number, vz: number, spin: number) {
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), u = vx * c + vz * s, v = -vx * s + vz * c; this.jerk(u - this.u, v - this.v); Object.assign(this, { x, z, u, v, r: spin });
   }
+  private jerk(du: number, dv: number) { this.ax = clamp(this.ax + du * 7, -26, 26); this.ay = clamp(this.ay + dv * 5, -20, 20); }
   worldVelocity(): [number, number] {
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
     return [this.u * c - this.v * s, this.u * s + this.v * c];
@@ -174,7 +177,7 @@ export class CarBody {
     vx += jx * im; vz += jz * im;
     this.r = clamp(this.r + (rx * jz - rz * jx) / this.inertia, -4, 4);
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
-    this.u = vx * c + vz * s; this.v = -vx * s + vz * c;
+    const u = vx * c + vz * s, v = -vx * s + vz * c; this.jerk(u - this.u, v - this.v); this.u = u; this.v = v;
     return -vn;
   }
 }

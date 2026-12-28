@@ -50,8 +50,8 @@ function meet(mine: number, theirs: number, bus = false) {
   const sim = start(), t = sim.traffic; sim.command({ do: 'traffic', count: 1 }); while (!t.cars.length) run(sim, 0.1);
   const [c] = t.cars, p = along(avenue, 100, laneOffset(avenue, 0)); if (bus) Object.assign(c, { kind: CARS.findIndex((c) => c.id === 'townbus'), len: 11.4, wid: 2.5, mass: 9000 });
   t.seat(c, avenue, theirs ? 90 : 115); sim.car.place(p.x, p.z, p.h); sim.car.u = mine / 3.6;
-  // A shoved car no longer brakes for anybody. It loses about 13 m/s on the six metres to the player.
-  const slide = theirs / 3.6 + 13;
+  // A shoved car no longer brakes for anybody. Its locked wheels take 5 m/s² off it on the six metres to the player.
+  const slide = Math.sqrt((theirs / 3.6) ** 2 + 2 * 5 * 6);
   if (theirs) Object.assign(c, { stun: 9, vx: Math.cos(p.h) * slide, vz: Math.sin(p.h) * slide });
   const ev = run(sim, 4); expect(types(ev)).toContain('crash');
   return { ...sim.career.car, cost: sim.career.repairCost() };

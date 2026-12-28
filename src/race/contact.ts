@@ -16,5 +16,5 @@ export function touch(a: CarBody, b: CarBody): Hit | null {
   if (!deep) return null;
   const [ax, az] = a.worldVelocity(), [bx, bz] = b.worldVelocity(), side = a.sideHit(nx, nz), ma = a.spec.mass, mb = b.spec.mass;
   const speed = tame(a, () => a.collide(x, z, nx, nz, deep, bx, bz, mb)); tame(b, () => b.collide(x, z, -nx, -nz, deep, ax, az, ma));
-  return speed > 0 ? { speed, jolt: (speed * mb) / (ma + mb), side } : null;
+  return speed > 0 ? { speed, jolt: (speed * mb) / (ma + mb), side, x, z } : null;
 }
