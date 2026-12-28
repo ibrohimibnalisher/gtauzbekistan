@@ -1,6 +1,31 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { capRing, coping, lin, obb, Soup, wallRing } from './city';
+import { alleyView, avenueView } from './alley-view';
+import { Carving } from './carved';
+import { carveTemur, TEMUR, type OnTemur } from './temur';
+import { carveTemurSouth, TEMUR_SOUTH, type OnTemurSouth } from './temur-south';
+import { carveNavoi, NAVOI, type OnNavoi } from './navoi-street';
+import { carveRashidov, RASHIDOV, type OnRashidov } from './rashidov';
+import { carveHastimom, HASTIMOM, type OnHastimom } from './hastimom';
+import { carveQuarter, QUARTER, type OnQuarter } from './quarter';
+import { carveKokcha, KOKCHA } from './kokcha';
+import { carveStation, STATION } from './station';
+import { carveChilonzor, CHILONZOR } from './chilonzor';
+import { carveTeleminora, TOWER } from './teleminora';
+import { carveOlimpiya, OLIMPIYA } from './olimpiya';
+import { carveMega, MEGA, megaView } from './mega';
+import { carveYunusobod, YUNUSOBOD } from './yunusobod';
+import { carveMinor, MINOR } from './minor';
+import { carveMilliy, MILLIY } from './milliy';
+import { carveHouse, HOUSES } from './houses';
+import { carveChorsu, CHORSU } from './chorsu';
+import { carveSebzor, SEBZOR } from './sebzor';
+import { carveSeoul, SEOUL } from './seoul';
+import { carveDruzhba, DRUZHBA, type OnDruzhba } from './druzhba';
+import { cityPark, PARK } from './citypark';
+import { AVENUE, carveAvenue, type OnAvenue } from './avenue';
+import { carve, CARVED, type Carved } from './centre';
 import { lit } from './light';
 import { FACADES, facadeTexture } from './textures';
 
@@ -8,8 +33,8 @@ const Std = THREE.MeshStandardMaterial;
 /** Outlines of the known buildings of a square, in decimetres. */
 export type Known = Record<string, number[]>;
 /** Known buildings that the map does not mark by itself: a point inside each. `whole` ones take the place of the plain house. */
-export const SITES: Record<string, { x: number; z: number; whole: boolean; /** Stands where the map has no house. */ open?: true }> = {
-  newChimes: { x: 84, z: 166, whole: true }, navoi: { x: -690, z: 207, whole: false }, chorsu: { x: -3729, z: -1742, whole: true }, ezgulik: { x: -884, z: -522, whole: false, open: true }, newTower: { x: 91.5, z: 159.5, whole: true },
+export const SITES: Record<string, { x: number; z: number; whole: boolean; /** Stands where the map has no house. */ open?: true; /** Its height on the map, where one outline lies over another. */ h?: number; /** The map draws it as a pile of slices: all of them give way. */ stack?: true; /** And the slices that hang in the air within so many metres of it. */ round?: number }> = {
+  newChimes: { x: 84, z: 166, whole: true }, navoi: { x: -690, z: 207, whole: false }, ezgulik: { x: -884, z: -522, whole: false, open: true }, sayilgoh: { x: -240, z: -98, whole: false, open: true }, newTower: { x: 91.5, z: 159.5, whole: true }, avenue: { x: 480, z: -290, whole: false, open: true }, ...CARVED, ...AVENUE, ...PARK, ...TEMUR, ...TEMUR_SOUTH, ...NAVOI, ...RASHIDOV, ...HASTIMOM, ...QUARTER, ...DRUZHBA, ...SEOUL, ...KOKCHA, ...SEBZOR, ...CHORSU, ...HOUSES, ...MILLIY, ...MINOR, ...STATION, ...CHILONZOR, ...TOWER, ...YUNUSOBOD, ...MEGA, ...OLIMPIYA,
 };
 
 /** The buildings everybody knows, made by hand on their true footprints. */
@@ -49,7 +74,7 @@ export function landmarks(S: Known, group: THREE.Group, statue: boolean) {
     for (const u of [-1, 1]) for (const v of [-1, 1]) { const [X, Z] = at(u * (L - corner / 2), v * (W - corner / 2)); put('marble', box(corner, H, corner), X, y0, Z, -a); for (const [du, dv, l, w] of [[0, v, 3, 0.2], [u, 0, 0.2, 3]]) { const [EX, EZ] = at(u * (L - corner / 2) + du * corner / 2, v * (W - corner / 2) + dv * corner / 2); put('gold', box(l, 3, w), EX, y0 + H - 4.6, EZ, -a); } }
     const pillar = (u: number, v: number) => { const [X, Z] = at(u, v); put('marble', box(1.9, H, 1.9), X, y0, Z, -a); put('marble', box(2.5, 0.9, 2.5), X, y0 + H - 0.9, Z, -a); put('marble', box(2.4, 0.7, 2.4), X, y0, Z, -a); }, span = (len: number) => len - corner - 2.2;
     const nu = 9, nv = 7; for (let i = 0; i <= nu; i++) for (const v of [-1, 1]) pillar(-span(L) + (2 * span(L) * i) / nu, v * (W - 1.2)); for (let i = 0; i <= nv; i++) for (const u of [-1, 1]) pillar(u * (L - 1.2), -span(W) + (2 * span(W) * i) / nv);
-    [[0.4, 3], [1.6, 0.8], [2.8, 0.8], [3.8, 1]].reduce((y, [o, h]) => { put('marble', box(L * 2 + o * 2, h, W * 2 + o * 2), x, y, z, -a); return y + h; }, y0 + H); put('marble', box(L * 1.5, 3, W * 1.5), x, y0 + H + 5.6, z, -a);
+    [[0.4, 3], [1.6, 0.8], [2.8, 0.8], [3.8, 1]].reduce((y, [o, h]) => { put('marble', box(L * 2 + o * 2, h, W * 2 + o * 2), x, y, z, -a); return y + h; }, y0 + H); put('marble', cyl(33, 33, 2, 64), x, y0 + H + 5.6, z); put('marble', cyl(33, 1.5, 4.5, 64), x, y0 + H + 7.6, z);
     for (let i = 0; i < 7; i++) for (const v of [-1, 1]) { const [X, Z] = at(0, v * (W + 2.5 + i * 0.45)); put('stone', box(L * 1.1, 2.4 - i * 0.34, 0.5), X, 0, Z, -a); }
   }
   /** A clock tower of yellow brick with a white lattice under its roof. */
@@ -63,20 +88,12 @@ export function landmarks(S: Known, group: THREE.Group, statue: boolean) {
     put('dark', box(4.4, 5.2, 4.4), x, 24.6, z, -a); put('marble', box(6.6, 0.5, 6.6), x, 29.8, z, -a); put('marble', box(7.6, 0.45, 7.6), x, 30.3, z, -a); put('marble', box(8.6, 0.4, 8.6), x, 30.75, z, -a); put('deep', new THREE.ConeGeometry(5.8, 1.9, 4).rotateY(Math.PI / 4), x, 32.1, z, -a);
     if (flag) { put('marble', cyl(0.09, 0.06, 6, 6), x, 32.6, z); put('blue', box(2.2, 0.45, 0.04).translate(1.1, 0, 0), x, 38, z, -a); put('marble', box(2.2, 0.4, 0.04).translate(1.1, 0, 0), x, 37.6, z, -a); put('green', box(2.2, 0.45, 0.04).translate(1.1, 0, 0), x, 37.15, z, -a); }
   };
-  /** A long low hall of brick with white arches. */
-  const arcade = (f: number[], h: number) => { const { x, z, a, L, W, at } = frame(f); put('brick', box(L * 2, h, W * 2), x, 0, z, -a); put('marble', box(L * 2 + 0.7, 0.5, W * 2 + 0.7), x, h - 0.4, z, -a); for (const v of [-1, 1]) { const n = Math.max(2, Math.floor((L * 2) / 5)); for (let i = 0; i < n; i++) { const [X, Z] = at(-L + (2 * L * (i + 0.5)) / n, v * (W - 0.05)), b = -a + (v > 0 ? 0 : Math.PI); put('marble', arch(3.9, h * 0.82, 0.14), X, 0, Z, b); const [GX, GZ] = at(-L + (2 * L * (i + 0.5)) / n, v * (W + 0.05)); put('glass', arch(3.1, h * 0.74, 0.12), GX, 0.3, GZ, b); } } };
   if (S.chimes) { const { x, z, a } = frame(S.chimes); clock(x, z, a, true); }
-  if (S.newChimes) { arcade(S.newChimes, 6); clock(91.5, 159.5, frame(S.newChimes).a, false); }
+  if (S.newChimes) { clock(91.5, 159.5, frame(S.newChimes).a, false); }
   if (S.navoi) { // the portal of the opera house: three pointed arches between square towers, looking at the fountain
     const X = -734, Z = 193.4, n = [-0.958, -0.285], b = Math.atan2(n[0], n[1]), P = (d: number, side: number): [number, number] => [X + n[0] * d + n[1] * side, Z + n[1] * d - n[0] * side], on = (m: string, g: THREE.BufferGeometry, d: number, side: number, y: number) => { const [x, z] = P(d, side); put(m, g, x, y, z, b); };
     on('brick', box(34, 15.5, 5), 0, 0, 0); on('marble', box(35, 0.9, 6), 0, 0, 15.5); on('brick', box(35.4, 1.1, 6.2), 0, 0, 16.4); for (let i = 0; i < 18; i++) on('marble', new THREE.ConeGeometry(0.45, 1.2, 4), 2.6, -16.6 + i * 1.95, 18); for (const s of [-1, 1]) { on('brick', box(5, 18.5, 6.4), 0.4, s * 17.4, 0); on('marble', box(5.8, 0.7, 7.2), 0.4, s * 17.4, 18.5); on('marble', arch(2.3, 9, 0.12), 3.55, s * 17.4, 3); }
     for (const s of [-1, 0, 1]) { on('marble', arch(8.2, 13.2, 0.16), 2.5, s * 9.6, 0.6); on('glass', arch(6.8, 12, 0.14), 2.62, s * 9.6, 0.6); for (const e of [-1, 1]) on('marble', cyl(0.42, 0.34, 8, 10), 3.4, s * 9.6 + e * 3.7, 0.6); } for (let i = 0; i < 5; i++) on('stone', box(38 + i, 0.8 - i * 0.15, 0.6), 4 + i * 0.6, 0, 0);
-  }
-  if (S.chorsu) { // the bazaar under one wide ribbed dome of blue tiles
-    const [x, z] = centre(S.chorsu), R = 44; put('stone', cyl(R, R, 7, 64), x, 0, z); put('marble', cyl(R + 0.8, R + 0.8, 0.9, 64), x, 6.6, z); for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.2832; put('glass', arch(4.4, 5.8, 0.2), x + Math.sin(a) * (R - 0.02), 0.2, z + Math.cos(a) * (R - 0.02), a); }
-    const cap = (r: number, k: number) => { const pts: THREE.Vector2[] = []; for (let i = 0; i <= 14; i++) { const t = i / 14; pts.push(new THREE.Vector2(r * (1 - t) + 6 * t, 7.4 + k + Math.sin(t * 1.35) * 21)); } return pts; };
-    put('blue', new THREE.LatheGeometry(cap(R - 1, 0), 64), x, 0, z); for (let i = 0; i < 32; i++) put(i % 2 ? 'deep' : 'marble', new THREE.LatheGeometry(cap(R - 0.9, 0.35), 2, (i / 32) * 6.2832, 0.045), x, 0, z); for (const [t, m] of [[0.18, 'marble'], [0.42, 'deep'], [0.68, 'marble']] as const) put(m, new THREE.TorusGeometry((R - 1) * (1 - t) + 6 * t, 0.45, 5, 64).rotateX(Math.PI / 2), x, 7.7 + Math.sin(t * 1.35) * 21, z);
-    put('marble', cyl(6.2, 6.2, 3.4, 32), x, 27.4, z); put('blue', dome(6.4, 4.6, 24, 0.04), x, 31.2, z); put('gold', cyl(0.2, 0.05, 3, 6), x, 35, z);
   }
   if (S.ezgulik) { // sixteen white columns in a gentle bend, a higher gate in the middle with storks over it
     const way = [[-919.5, -456], [-917, -465], [-889, -514], [-882, -530], [-872.5, -585], [-869, -595]], leg = way.slice(1).map((p, i) => Math.hypot(p[0] - way[i][0], p[1] - way[i][1])), all = leg.reduce((q, l) => q + l), on = (s: number): [number, number, number] => { let i = 0; while (i < leg.length - 1 && s > leg[i]) s -= leg[i++]; const [a, b] = [way[i], way[i + 1]], t = s / leg[i]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(b[1] - a[1], b[0] - a[0])]; };
@@ -91,6 +108,16 @@ export function landmarks(S: Known, group: THREE.Group, statue: boolean) {
     cap(0.4, 0.75, -0.05, Y + 3.15, 0, 0.03); put('bronze', new THREE.SphereGeometry(0.27, 16, 12), 0, Y + 4.08, 0); put('bronze', new THREE.ConeGeometry(0.31, 0.5, 14), 0, Y + 4.45, 0); cap(0.14, 0.9, 0.5, Y + 3.5, 0.4, -1.2); cap(0.13, 0.7, 0.35, Y + 3.1, -0.42, -0.9); cap(0.17, 0.9, 0.12, Y + 2.3, 0.62, 0.35); cap(0.17, 0.9, 0.12, Y + 2.3, -0.62, 0.35); put('bronze', new THREE.ConeGeometry(0.95, 2.2, 16, 1, true), -0.45, Y + 2.65, 0);
   }
   for (const [m, g] of bag) { const o = new THREE.Mesh(mergeGeometries(g)!, M[m]); o.castShadow = o.receiveShadow = true; group.add(o); }
+  if (S.megaPlanet) group.add(...megaView(S.megaPlanet));
+  if (S.hilton || S.hiltonBase || S.congress || S.nest) group.add(...cityPark(S));
+  if (S.sayilgoh) group.add(...alleyView()); if (S.avenue) group.add(...avenueView());
+  // Neighbours share their meshes: fewer draw calls, and those behind the camera are still left out.
+  const near = new Map<string, Carving>();
+  const cell = ({ x, z }: { x: number; z: number }) => { const at = `${Math.floor(x / 350)},${Math.floor(z / 350)}`; let c = near.get(at); if (!c) near.set(at, (c = new Carving())); return c; };
+  for (const k of Object.keys(CARVED) as Carved[]) if (S[k]) carve(k, S[k], cell(CARVED[k])); for (const k of Object.keys(AVENUE) as OnAvenue[]) if (S[k]) carveAvenue(k, S[k], cell(AVENUE[k])); for (const k of Object.keys(TEMUR) as OnTemur[]) if (S[k]) carveTemur(k, S[k], cell(TEMUR[k])); for (const k of Object.keys(TEMUR_SOUTH) as OnTemurSouth[]) if (S[k]) carveTemurSouth(k, S[k], cell(TEMUR_SOUTH[k]));
+  for (const k of Object.keys(NAVOI) as OnNavoi[]) if (S[k]) carveNavoi(k, S[k], cell(NAVOI[k])); for (const k of Object.keys(RASHIDOV) as OnRashidov[]) if (S[k]) carveRashidov(k, S[k], cell(RASHIDOV[k])); for (const k of Object.keys(HASTIMOM) as OnHastimom[]) if (S[k]) carveHastimom(k, S[k], cell(HASTIMOM[k])); for (const k of Object.keys(QUARTER) as OnQuarter[]) if (S[k]) carveQuarter(k, S[k], cell(QUARTER[k])); for (const k of Object.keys(DRUZHBA) as OnDruzhba[]) if (S[k]) carveDruzhba(k, S[k], cell(DRUZHBA[k])); for (const k of Object.keys(SEOUL)) if (S[k]) carveSeoul(k, S[k], cell(SEOUL[k])); for (const k of Object.keys(KOKCHA)) if (S[k]) carveKokcha(k, S[k], cell(KOKCHA[k])); for (const k of Object.keys(SEBZOR)) if (S[k]) carveSebzor(k, S[k], cell(SEBZOR[k])); for (const k of Object.keys(CHORSU)) if (S[k]) carveChorsu(k, S[k], cell(CHORSU[k])); for (const k of Object.keys(HOUSES)) if (S[k]) carveHouse(k, S[k], cell(HOUSES[k])); for (const k of Object.keys(MILLIY) as (keyof typeof MILLIY)[]) if (S[k]) carveMilliy(k, S[k], cell(MILLIY[k])); for (const k of Object.keys(MINOR) as (keyof typeof MINOR)[]) if (S[k]) carveMinor(k, S[k], cell(MINOR[k])); for (const k of Object.keys(STATION) as (keyof typeof STATION)[]) if (S[k]) carveStation(k, S[k], cell(STATION[k])); for (const k of Object.keys(CHILONZOR) as (keyof typeof CHILONZOR)[]) if (S[k]) carveChilonzor(k, S[k], cell(CHILONZOR[k])); if (S.teleminora) carveTeleminora('teleminora', S.teleminora, cell(TOWER.teleminora)); for (const k of Object.keys(YUNUSOBOD) as (keyof typeof YUNUSOBOD)[]) if (S[k]) carveYunusobod(k, S[k], cell(YUNUSOBOD[k])); for (const k of Object.keys(OLIMPIYA) as (keyof typeof OLIMPIYA)[]) if (S[k]) carveOlimpiya(k, S[k], cell(OLIMPIYA[k]));
+  if (S.megaPlanet) carveMega(S.megaPlanet, cell(MEGA.megaPlanet));
+  for (const c of near.values()) for (const m of c.meshes()) group.add(m);
   if (S.hotel) { // Hotel Uzbekistan: an open book behind a concrete lattice
     const w = new Soup(), r = new Soup(), f = S.hotel, H = 66; let area = 0; for (let i = 0; i < f.length; i += 2) { const j = (i + 2) % f.length; area += f[i] * f[j + 1] - f[j] * f[i + 1]; } const ring = area > 0 ? f : (() => { const o: number[] = []; for (let i = f.length - 2; i >= 0; i -= 2) o.push(f[i], f[i + 1]); return o; })();
     wallRing(w, ring, 0, H, FACADES.hotel, [1, 1, 1], 7.5); capRing(r, [ring], H, lin(0x8f8a80)); wallRing(r, ring, H, H + 3.2, { bay: 1e9, floor: 10 }, lin(0xe4ddcf), 0); coping(r, ring, H + 3.2, lin(0xd9d2c4)); r.uv = []; r.s = [];

@@ -42,7 +42,7 @@ export class Shopfronts {
   private readonly body = lit(new Std({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide }), { reach: 9 }); private readonly glass; private readonly signs = new Set<THREE.MeshStandardMaterial>();
   constructor(map: CityMap, venues: readonly Venue[], private readonly px = 1) {
     const T = map.city?.tile ?? 1, t = windows(); this.glass = new Std({ map: t, emissiveMap: t, emissive: 0xffe2b4, emissiveIntensity: 0, roughness: 0.12, metalness: 0.1 });
-    for (const v of venues) { const k = `${Math.floor(v.x / T) * T},${Math.floor(v.z / T) * T}`; let a = this.bySquare.get(k); if (!a) this.bySquare.set(k, (a = [])); a.push(v); }
+    for (const v of venues) { if (v.own) continue; const k = `${Math.floor(v.x / T) * T},${Math.floor(v.z / T) * T}`; let a = this.bySquare.get(k); if (!a) this.bySquare.set(k, (a = [])); a.push(v); }
   }
   add(q: Square) {
     const here = this.bySquare.get(`${q.x},${q.z}`); if (!here) return; const group = new THREE.Group(), body = new Soup(), glass = new Soup(), sign = new Soup(); group.position.set(q.x, 0, q.z);

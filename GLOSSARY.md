@@ -69,6 +69,10 @@ _Avoid_: bot, dushman
 O'yinchi mashinadan tushib yuradigan rejim.
 _Avoid_: on-foot, yurish
 
+**Birovning mashinasi**:
+O'yinchi ko'chada yoki avtoturargohda ochib o'tirgan, o'ziniki bo'lmagan mashina. O'yinchining o'z mashinalariga qo'shilmaydi, menyuga chiqqanda qaytib ketadi; o'z mashinasi qolgan joyida kutadi.
+_Avoid_: o'g'irlangan mashina, ijara
+
 **18+ rejimi**:
 Qurol, mushtlashish va mashina o'g'irlashni yoqadigan sozlama. Alohida rejim emas, odatda o'chiq; usiz o'yin 12+ hisoblanadi.
 
@@ -124,6 +128,10 @@ _Avoid_: kun (yolg'iz o'zi)
 **Patrul**:
 Tirbandlikda yuradigan, ko'rgan qoidabuzarini to'xtatib jarima yozadigan mashina. Rangi va belgisi o'zimizniki.
 _Avoid_: politsiya, YPX, GAI
+
+**Inspektor**:
+To'xtatgan patruldan tushib, haydovchi oynasiga keladigan va jarimani yozadigan odam.
+_Avoid_: politsiyachi, militsioner
 
 **Shoxobcha**:
 Yoqilg'i quyiladigan joy. Mashina shu yerda to'xtagandagina benzin, propan yoki metan quyiladi. "Alanga" nomi o'zimizniki.

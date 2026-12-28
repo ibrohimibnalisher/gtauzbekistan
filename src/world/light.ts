@@ -8,7 +8,7 @@ export const city = { night: { value: 0 }, lampMap: { value: null as THREE.Textu
 export interface Pool { x: number; z: number; r: number; power: number }
 /** The pools under the lamps of one piece of the city. */
 export function lampPools({ lamps }: Detail): Pool[] {
-  const out: Pool[] = []; for (let i = 0; i < lamps.length; i += 4) { const a = (lamps[i + 2] * Math.PI) / 180, big = lamps[i + 3], o = big ? 2.4 : 1.2; out.push({ x: lamps[i] / 10 + Math.cos(a) * o, z: lamps[i + 1] / 10 + Math.sin(a) * o, r: big ? 24 : 17, power: 1 }); } return out;
+  const out: Pool[] = []; for (let i = 0; i < lamps.length; i += 4) { const a = (lamps[i + 2] * Math.PI) / 180, big = lamps[i + 3], o = big ? 2.4 : 1.2; for (const k of big > 2 ? [o, -o] : [o]) out.push({ x: lamps[i] / 10 + Math.cos(a) * k, z: lamps[i + 1] / 10 + Math.sin(a) * k, r: big ? 24 : 17, power: 1 }); } return out;
 }
 /**
  * Thousands of street lamps would be far too many real lights, so the pools near the player are painted into a map of
@@ -49,7 +49,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(m: T, o: Opts = {}): T
       vec2 gp = vCity.xz / ${o.ground.toFixed(2)};
       vec4 gt = texture2D(map, gp);
       float m1 = texture2D(uMacro, vCity.xz/97.).r, m2 = texture2D(uMacro, vCity.zx/13.7).r;
-      diffuseColor.rgb *= gt.rgb * (.68 + .4*m1 + .24*m2);${o.lawn ? '\n float lawn = smoothstep(.44, .56, m1 * .8 + m2 * .2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .15, .035) * (.55 + gt.g + .4 * m2), lawn);' : ''}`);
+      diffuseColor.rgb *= gt.rgb * (.68 + .4*m1 + .24*m2);${o.lawn ? '\n float lawn = smoothstep(.36, .5, m1 * .8 + m2 * .2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .205, .05) * (.55 + gt.g + .4 * m2), lawn);' : ''}`);
     if (o.ground) f = f.replace('#include <color_fragment>', `#include <color_fragment>
       float pud = smoothstep(.5, .72, m2) * uWet;
       diffuseColor.rgb *= 1. - .38*uWet;

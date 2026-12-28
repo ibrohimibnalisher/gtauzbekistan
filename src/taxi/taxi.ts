@@ -99,7 +99,7 @@ export class Taxi implements Mode<TaxiCommand> {
   private start(service: ServiceId | null): (TaxiEvent | CareerEvent)[] {
     const { career } = this.shell;
     if (service !== null && !career.state.licence) return [{ type: 'taxiRefused', reason: 'licence' }];
-    if (service !== null && !serves(service, career.state.current)) return [{ type: 'taxiRefused', reason: 'car' }];
+    if (service !== null && !serves(service, career.carId)) return [{ type: 'taxiRefused', reason: 'car' }];
     const before = this.shift ? this.end() : [];
     this.shift = { service, phase: 'waiting', order: null, wait: 1, mood: 100, clock: null, progress: 0, earned: 0, done: 0 };
     career.training = service === null; return before;
@@ -110,7 +110,7 @@ export class Taxi implements Mode<TaxiCommand> {
   }
   moved(): (TaxiEvent | CareerEvent)[] {
     const s = this.shift!, events = s.phase === 'offer' ? (this.rest(s), []) : s.order ? this.giveUp(s) : [];
-    if (s.service !== null && !serves(s.service, this.shell.career.state.current)) { events.push(...this.end(), { type: 'taxiCarRefused', service: s.service }); }
+    if (s.service !== null && !serves(s.service, this.shell.career.carId)) { events.push(...this.end(), { type: 'taxiCarRefused', service: s.service }); }
     return events;
   }
 

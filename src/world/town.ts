@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildSquare, plain } from './city';
+import { sample } from './railway';
 import type { CityMap, Square } from './data';
 import { LampMap, lampPools, type Pool } from './light';
 import type { Props, Trees } from './props';
@@ -10,6 +11,8 @@ import { loadSquare } from './squares';
 const SPARE = 250;
 /** Milliseconds of a frame that building may take while the player drives. */
 const BUDGET = 4;
+/** The plain under everything makes way for the underpasses close by. Metres. */
+const LEVEL = -0.3, DEEP = -7, PIT = 450;
 interface Piece { i: number; j: number; square: Square | null; group: THREE.Group; pools: Pool[]; work: Iterator<void> | null; gone: boolean }
 
 /** The city around the player: brings its squares in on the way and lets those behind go. */
@@ -17,7 +20,7 @@ export class Town {
   readonly group = new THREE.Group(); private readonly pieces = new Map<string, Piece>(); private readonly ground = plain(); private readonly lamps: LampMap; private readonly shops: Shopfronts; private coming = 0; private missed = new Map<string, number>(); private clock = 0;
   /** `reach` is how far the player sees, `lights` are pools of light that belong to no square. */
   constructor(private readonly map: CityMap, private readonly props: Props, private readonly trees: Trees, public reach: number, lights: readonly Pool[], small: boolean) {
-    this.lamps = new LampMap(() => this.pools(lights), small ? 900 : 1500, small ? 512 : 1024); this.shops = new Shopfronts(map, map.venues, small ? 0.5 : 1); this.group.add(this.shops.group, this.ground, props.group, trees.group);
+    this.lamps = new LampMap(() => this.pools(lights), small ? 900 : 1500, small ? 512 : 1024); this.shops = new Shopfronts(map, map.venues, small ? 0.5 : 1); this.group.add(this.shops.group, this.ground, props.group, trees.group, sample());
   }
   private *pools(more: readonly Pool[]) { yield* more; for (const p of this.pieces.values()) yield* p.pools; }
   private away(i: number, j: number, x: number, z: number) { const T = this.map.city!.tile; return Math.hypot(Math.max(i * T - x, 0, x - (i + 1) * T), Math.max(j * T - z, 0, z - (j + 1) * T)); }
@@ -52,7 +55,7 @@ export class Town {
   /** The plain and the lamps go along with a player outside the city; its squares wait. */
   outside(x: number, z: number, eye: THREE.Vector3) { this.ground.position.x = eye.x; this.ground.position.z = eye.z; this.lamps.update(x, z); }
   update(dt: number, x: number, z: number, eye: THREE.Vector3) {
-    this.clock += dt; this.ground.position.x = eye.x; this.ground.position.z = eye.z; this.sweep(x, z);
+    this.clock += dt; this.ground.position.x = eye.x; this.ground.position.z = eye.z; this.ground.position.y = this.map.decks.pit(x, z, PIT) ? DEEP : LEVEL; this.sweep(x, z);
     if (this.coming < 2) { const [next] = this.wanted(x, z, this.reach); if (next) void this.bring(next.i, next.j); }
     this.shops.update(); this.construct(BUDGET); this.lamps.update(x, z);
   }

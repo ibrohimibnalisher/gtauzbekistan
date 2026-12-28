@@ -2,8 +2,8 @@ import { along, SERVICE, type Arc, type CityMap } from './data';
 
 /** Shortest drivable way: A* over arcs, respecting one-way streets and disliking back yards. */
 export interface Route { pts: Float32Array; cum: Float32Array; len: number; arcs: Arc[]; tx: number; tz: number }
-export function findRoute(map: CityMap, x: number, z: number, yaw: number, tx: number, tz: number): Route | null {
-  const near = map.nearest(x, z, 40, main) ?? map.nearest(x, z, 150), way = search(map, near, yaw, tx, tz); if (way || near?.edge.cls !== SERVICE) return way;
+export function findRoute(map: CityMap, x: number, z: number, yaw: number, tx: number, tz: number, y?: number): Route | null {
+  const near = map.nearest(x, z, 40, main, y) ?? map.nearest(x, z, 150), way = search(map, near, yaw, tx, tz); if (way || near?.edge.cls !== SERVICE) return way;
   // Some yards are not joined to the streets on the map: start from the street beside them.
   return search(map, map.nearest(x, z, 200, main), yaw, tx, tz);
 }

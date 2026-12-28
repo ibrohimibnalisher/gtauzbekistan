@@ -7,12 +7,12 @@ export interface Place { id: string; kind: PlaceKind; x: number; z: number; head
 export type PlaceEvent = { type: 'placeEntered' | 'placeLeft'; place: Place };
 
 /**
- * The places in the centre. The map names no fuel stations or workshops, so these spots are ours: straight kerbs with
- * room for a lot between the street and the next building. tools/bake-city.py keeps these and finds those of the other districts.
+ * The places in the centre. The map names no fuel stations or workshops, so these spots are ours. They keep off the streets
+ * built house by house, where the real city has no station: straight kerbs with room for a lot between the street and the next building. tools/bake-city.py keeps these and finds those of the other districts.
  */
 export const PLACES: Place[] = [
-  { id: 'station-square', kind: 'station', x: -47.7, z: 260.4, heading: 1.733 },
-  { id: 'station-mustaqillik', kind: 'station', x: 598.5, z: -361.1, heading: 2.609 },
+  { id: 'station-movarounnahr', kind: 'station', x: 1260.8, z: -578.5, heading: 1.225 },
+  { id: 'station-shahrisabz', kind: 'station', x: 577.1, z: 234.6, heading: 0.377 },
   { id: 'station-north', kind: 'station', x: 98.8, z: -685.8, heading: 1.732 },
   { id: 'station-rashidov', kind: 'station', x: -787.9, z: -436.8, heading: -1.238 },
   { id: 'station-karimov', kind: 'station', x: -874.7, z: 240.7, heading: 0.3 },
