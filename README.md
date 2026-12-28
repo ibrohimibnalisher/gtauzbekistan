@@ -70,6 +70,7 @@ node dev/economy.mjs  # narx va mukofotlar bilan keyingi mashinagacha qancha hay
 
 ```
 python tools/fetch-map.py <xom>
+python tools/fetch-canopy.py <xom> <121322232.tif>
 python tools/bake-city.py <xom> <natija>
 python tools/bake-venues.py <xom> <natija>
 node tools/bake-roadside.mjs <natija>
@@ -77,6 +78,10 @@ node tools/pack-city.mjs <natija>         # public/map/ ga joylaydi
 ```
 
 Xaritada yo'q, panoramalarga qarab qo'shilgan narsalar `tools/bake-city.py` ichida: `WIDER` (qatorlar soni), `PAINTED` (ikki yo'nalish faqat chiziq bilan ajratilgan ko'chalar, qolganida beton ajratgich turadi), `FENCED` va `FENCES_LATER` (panjarali ko'chalar), `OPEN` (daraxt to'smaydigan joylar).
+
+Daraxtlar: joyi va bo'yi Meta va World Resources Institute'ning daraxt balandligi xaritasidan (© Meta, World Resources Institute, CC BY 4.0; rasmlari taxminan 2016-2019-yillarniki). `tools/fetch-canopy.py` undan har bir daraxt uchini topadi, `tools/bake-city.py` dagi `Canopy` ularni yo'l, uy va ko'prikdan chetga suradi. Shu xaritadan keyin ekilgan yosh ko'chatlar (`young`) ko'cha bo'ylab bo'sh joylarga qo'yiladi. Xaritada daraxt `tur + 5 * bo'yi (m)` deb yoziladi.
+
+Chiroqlar: `MIDDLE` panoramada chirog'i o'rtadagi ajratgichda turgan ko'chalar. Tor ko'chalarda beton ustundan ustunga simlar tortilgan (`src/world/props.ts`).
 
 Mahallalar: zich qurilgan hovlili uylarni `quarter()` topadi. U tor ko'chaning asfaltini devorgacha yetkazadi, hovlilarni ko'cha tomondan devor va darvoza bilan yopadi, ichkaridagi past xonalarni qo'shadi (`walls` va `court` maydonlari). Devorni o'yinda `src/world/city.ts` ichidagi `yardWall` chizadi. Hastimom atrofidagi yangi g'ishtin uylar `src/world/quarter.ts` ichida.
 

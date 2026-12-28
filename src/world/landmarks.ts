@@ -14,6 +14,7 @@ import { carveStation, STATION } from './station';
 import { carveChilonzor, CHILONZOR } from './chilonzor';
 import { carveTeleminora, TOWER } from './teleminora';
 import { carveOlimpiya, OLIMPIYA } from './olimpiya';
+import { carveMega, MEGA, megaSigns } from './mega';
 import { carveYunusobod, YUNUSOBOD } from './yunusobod';
 import { carveMinor, MINOR } from './minor';
 import { carveMilliy, MILLIY } from './milliy';
@@ -33,7 +34,7 @@ const Std = THREE.MeshStandardMaterial;
 export type Known = Record<string, number[]>;
 /** Known buildings that the map does not mark by itself: a point inside each. `whole` ones take the place of the plain house. */
 export const SITES: Record<string, { x: number; z: number; whole: boolean; /** Stands where the map has no house. */ open?: true; /** Its height on the map, where one outline lies over another. */ h?: number; /** The map draws it as a pile of slices: all of them give way. */ stack?: true; /** And the slices that hang in the air within so many metres of it. */ round?: number }> = {
-  newChimes: { x: 84, z: 166, whole: true }, navoi: { x: -690, z: 207, whole: false }, ezgulik: { x: -884, z: -522, whole: false, open: true }, sayilgoh: { x: -240, z: -98, whole: false, open: true }, newTower: { x: 91.5, z: 159.5, whole: true }, avenue: { x: 480, z: -290, whole: false, open: true }, ...CARVED, ...AVENUE, ...PARK, ...TEMUR, ...TEMUR_SOUTH, ...NAVOI, ...RASHIDOV, ...HASTIMOM, ...QUARTER, ...DRUZHBA, ...SEOUL, ...KOKCHA, ...SEBZOR, ...CHORSU, ...HOUSES, ...MILLIY, ...MINOR, ...STATION, ...CHILONZOR, ...TOWER, ...YUNUSOBOD, ...OLIMPIYA,
+  newChimes: { x: 84, z: 166, whole: true }, navoi: { x: -690, z: 207, whole: false }, ezgulik: { x: -884, z: -522, whole: false, open: true }, sayilgoh: { x: -240, z: -98, whole: false, open: true }, newTower: { x: 91.5, z: 159.5, whole: true }, avenue: { x: 480, z: -290, whole: false, open: true }, ...CARVED, ...AVENUE, ...PARK, ...TEMUR, ...TEMUR_SOUTH, ...NAVOI, ...RASHIDOV, ...HASTIMOM, ...QUARTER, ...DRUZHBA, ...SEOUL, ...KOKCHA, ...SEBZOR, ...CHORSU, ...HOUSES, ...MILLIY, ...MINOR, ...STATION, ...CHILONZOR, ...TOWER, ...YUNUSOBOD, ...MEGA, ...OLIMPIYA,
 };
 
 /** The buildings everybody knows, made by hand on their true footprints. */
@@ -107,6 +108,7 @@ export function landmarks(S: Known, group: THREE.Group, statue: boolean) {
     cap(0.4, 0.75, -0.05, Y + 3.15, 0, 0.03); put('bronze', new THREE.SphereGeometry(0.27, 16, 12), 0, Y + 4.08, 0); put('bronze', new THREE.ConeGeometry(0.31, 0.5, 14), 0, Y + 4.45, 0); cap(0.14, 0.9, 0.5, Y + 3.5, 0.4, -1.2); cap(0.13, 0.7, 0.35, Y + 3.1, -0.42, -0.9); cap(0.17, 0.9, 0.12, Y + 2.3, 0.62, 0.35); cap(0.17, 0.9, 0.12, Y + 2.3, -0.62, 0.35); put('bronze', new THREE.ConeGeometry(0.95, 2.2, 16, 1, true), -0.45, Y + 2.65, 0);
   }
   for (const [m, g] of bag) { const o = new THREE.Mesh(mergeGeometries(g)!, M[m]); o.castShadow = o.receiveShadow = true; group.add(o); }
+  if (S.megaPlanet) group.add(...megaSigns());
   if (S.hilton || S.hiltonBase || S.congress || S.nest) group.add(...cityPark(S));
   if (S.sayilgoh) group.add(...alleyView()); if (S.avenue) group.add(...avenueView());
   // Neighbours share their meshes: fewer draw calls, and those behind the camera are still left out.
@@ -114,6 +116,7 @@ export function landmarks(S: Known, group: THREE.Group, statue: boolean) {
   const cell = ({ x, z }: { x: number; z: number }) => { const at = `${Math.floor(x / 350)},${Math.floor(z / 350)}`; let c = near.get(at); if (!c) near.set(at, (c = new Carving())); return c; };
   for (const k of Object.keys(CARVED) as Carved[]) if (S[k]) carve(k, S[k], cell(CARVED[k])); for (const k of Object.keys(AVENUE) as OnAvenue[]) if (S[k]) carveAvenue(k, S[k], cell(AVENUE[k])); for (const k of Object.keys(TEMUR) as OnTemur[]) if (S[k]) carveTemur(k, S[k], cell(TEMUR[k])); for (const k of Object.keys(TEMUR_SOUTH) as OnTemurSouth[]) if (S[k]) carveTemurSouth(k, S[k], cell(TEMUR_SOUTH[k]));
   for (const k of Object.keys(NAVOI) as OnNavoi[]) if (S[k]) carveNavoi(k, S[k], cell(NAVOI[k])); for (const k of Object.keys(RASHIDOV) as OnRashidov[]) if (S[k]) carveRashidov(k, S[k], cell(RASHIDOV[k])); for (const k of Object.keys(HASTIMOM) as OnHastimom[]) if (S[k]) carveHastimom(k, S[k], cell(HASTIMOM[k])); for (const k of Object.keys(QUARTER) as OnQuarter[]) if (S[k]) carveQuarter(k, S[k], cell(QUARTER[k])); for (const k of Object.keys(DRUZHBA) as OnDruzhba[]) if (S[k]) carveDruzhba(k, S[k], cell(DRUZHBA[k])); for (const k of Object.keys(SEOUL)) if (S[k]) carveSeoul(k, S[k], cell(SEOUL[k])); for (const k of Object.keys(KOKCHA)) if (S[k]) carveKokcha(k, S[k], cell(KOKCHA[k])); for (const k of Object.keys(SEBZOR)) if (S[k]) carveSebzor(k, S[k], cell(SEBZOR[k])); for (const k of Object.keys(CHORSU)) if (S[k]) carveChorsu(k, S[k], cell(CHORSU[k])); for (const k of Object.keys(HOUSES)) if (S[k]) carveHouse(k, S[k], cell(HOUSES[k])); for (const k of Object.keys(MILLIY) as (keyof typeof MILLIY)[]) if (S[k]) carveMilliy(k, S[k], cell(MILLIY[k])); for (const k of Object.keys(MINOR) as (keyof typeof MINOR)[]) if (S[k]) carveMinor(k, S[k], cell(MINOR[k])); for (const k of Object.keys(STATION) as (keyof typeof STATION)[]) if (S[k]) carveStation(k, S[k], cell(STATION[k])); for (const k of Object.keys(CHILONZOR) as (keyof typeof CHILONZOR)[]) if (S[k]) carveChilonzor(k, S[k], cell(CHILONZOR[k])); if (S.teleminora) carveTeleminora('teleminora', S.teleminora, cell(TOWER.teleminora)); for (const k of Object.keys(YUNUSOBOD) as (keyof typeof YUNUSOBOD)[]) if (S[k]) carveYunusobod(k, S[k], cell(YUNUSOBOD[k])); for (const k of Object.keys(OLIMPIYA) as (keyof typeof OLIMPIYA)[]) if (S[k]) carveOlimpiya(k, S[k], cell(OLIMPIYA[k]));
+  if (S.megaPlanet) carveMega(S.megaPlanet, cell(MEGA.megaPlanet));
   for (const c of near.values()) for (const m of c.meshes()) group.add(m);
   if (S.hotel) { // Hotel Uzbekistan: an open book behind a concrete lattice
     const w = new Soup(), r = new Soup(), f = S.hotel, H = 66; let area = 0; for (let i = 0; i < f.length; i += 2) { const j = (i + 2) % f.length; area += f[i] * f[j + 1] - f[j] * f[i + 1]; } const ring = area > 0 ? f : (() => { const o: number[] = []; for (let i = f.length - 2; i >= 0; i -= 2) o.push(f[i], f[i + 1]); return o; })();

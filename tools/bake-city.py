@@ -84,7 +84,7 @@ WIDER = {'Srkver': 5}
 COUNTED = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lanes.json')))
 def counted(s): return next((COUNTED[k] for r in s['sources'] or [] if r['record_id'] and (k := r['record_id'][1:].split('@')[0]) in COUNTED), None)
 # Streets whose two directions are parted by paint alone: name, and which part of it.
-PAINTED = {'Islom Karimov koʻchasi': lambda p: True, 'Taras Shevchenko koʻchasi': lambda p: True, 'Istiqbol koʻchasi': lambda p: True, 'Glinka koʻchasi': lambda p: True, 'Qipchoq koʻchasi': lambda p: True, 'Katta Xirmontepa koʻchasi': lambda p: True, 'Amir Temur shoh koʻchasi': lambda p: p.y > 150}
+PAINTED = {'Islom Karimov koʻchasi': lambda p: True, 'Taras Shevchenko koʻchasi': lambda p: True, 'Istiqbol koʻchasi': lambda p: True, 'Glinka koʻchasi': lambda p: True, 'Qipchoq koʻchasi': lambda p: True, 'Katta Xirmontepa koʻchasi': lambda p: True, 'Amir Temur shoh koʻchasi': lambda p: p.y > 150, 'Sharof Rashidov koʻchasi': lambda p: True, 'Osiyo koʻchasi': lambda p: True}
 def has_flag(s, f):
     return any(f in (x['values'] or []) and (x['between'] is None or x['between'][1]-x['between'][0] > .6) for x in (s['road_flags'] or []))
 def oneway(s):
@@ -418,8 +418,6 @@ L_pitch = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pitch', 'tra
 wide_ = np.array([e['c'] in ('trunk', 'primary', 'secondary') and not e['lk'] for e in edges])
 L_cars = Layer([r['g'].buffer(0) for r in infra if r['class'] == 'parking' and areal(r) and dict(r['source_tags'] or []).get('parking', 'surface') in ('surface', 'street_side', 'lane') and r['g'].area > 60])
 L_lawn = Layer(buffers(every[wide_], 11))
-L_wood = Layer([r['g'] for r in land if areal(r) and r['subtype'] == 'forest'])
-L_garden = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('park', 'orchard')])
 # Around the square every fence is the low one with red-brown posts.
 fences = [[*r['g'].coords[0], flat(r['g'].simplify(.2).coords) + [4 if r['class'] == 'fence' and r['g'].distance(Point(0, 0)) < 260 else 0 if r['class'] == 'fence' else 1 if r['class'] == 'wall' else 2]]
           for r in infra if r['class'] in ('fence', 'wall', 'hedge') and r['g'].geom_type == 'LineString' and AREA.contains(r['g']) and not len(L_main.t.query(r['g'], 'intersects'))]
@@ -444,10 +442,15 @@ def runs(e, points, good, least):
     return out + [cur] if len(cur) >= least else out
 heading = np.array([math.atan2(e['g'].coords[-1][1]-e['g'].coords[0][1], e['g'].coords[-1][0]-e['g'].coords[0][0]) for e in edges])
 X_T = STRtree([Point(c[0]/10, c[1]/10) for c in crossings]); medians = []
-# Streets whose lamps stand on the divider and light both sides: seen in panoramas. Kind 3 is green with a golden cone, 4 white with a blue foot.
-MIDDLE = {'Mustaqillik shoh koʻchasi': lambda p: None if math.hypot(*p) > 1250 else 3 if p[0] < 520 else 4,
-          'Amir Temur shoh koʻchasi': lambda p: None if not -1250 < p[1] < -150 else 3 if p[1] > -640 else 4,
-          'Sebzor koʻchasi': lambda p: 3}
+# Streets whose lamps stand on the divider and light both sides: seen in panoramas. Kind 3 is green with a golden cone, 4 white with a blue foot and flowers, 5 the same without them.
+MIDDLE = {'Mustaqillik shoh koʻchasi': lambda p: 3 if p[0] < 520 else 4,
+          'Amir Temur shoh koʻchasi': lambda p: None if p[1] > -150 else 3 if p[1] > -640 else 4 if p[1] > -1250 else 5,
+          'Sebzor koʻchasi': lambda p: 3,
+          'Nurafshon aylanma koʻchasi': lambda p: 3 if -4300 < p[0] < -2100 and p[1] < -3000 else 4,
+          'Shota Rustaveli koʻchasi': lambda p: 3 if p[0] > -4200 else None,
+          'Kukcha Darvoza koʻchasi': lambda p: 5 if p[0] > -6500 else None,
+          'Yangishahar koʻchasi': lambda p: 5 if p[0] > 2000 else None,
+          **{n: lambda p: 5 for n in ('Mirzo Ulugʻbek shoh koʻchasi', 'Muqimiy koʻchasi', 'Lutfiy koʻchasi', 'Samarqand Darvoza koʻchasi', 'Sergeli yoʻli shoh koʻchasi')}}
 middle, in_middle = [], lambda e: e['nm'] >= 0 and names[e['nm']][0] in MIDDLE and bool(MIDDLE[names[e['nm']][0]](e['g'].interpolate(.5, normalized=True).coords[0]))
 for j, e in enumerate(edges):
     if e['c'] not in ('trunk', 'primary', 'secondary') or not e['ow'] or e['lk'] or e['g'].length < 12: continue
@@ -479,9 +482,9 @@ for j, e in enumerate(edges):
                 if kind: middle.append([q.x, q.y, math.atan2(b.x-a.x, a.y-b.y), kind])
         if AREA.contains(Point(run[0])): medians.append([*run[0], [0 if paint and paint(Point(run[0])) else dm(max(.5, min(wide) - .6 if min(wide) > 1.6 else .5))] + flat(LineString(run).simplify(.08).coords)])
 say('dividers', len(medians), round(sum(LineString(np.array(m[2][1:]).reshape(-1, 2)/10).length for m in medians)/1000, 1), 'km')
-FENCED = {'Amir Temur shoh koʻchasi', 'Amir Temur xiyoboni', 'Mustaqillik shoh koʻchasi', 'Alisher Navoiy koʻchasi'}      # where the panoramas show it, inside the centre
+FENCED = {'Amir Temur shoh koʻchasi': 1500, 'Amir Temur xiyoboni': 1500, 'Mustaqillik shoh koʻchasi': 3500, 'Alisher Navoiy koʻchasi': 1500, 'Nurafshon aylanma koʻchasi': 99999}      # where the panoramas show it, and how far from the centre
 STOPS = STRtree([Point(f[1]/10, f[2]/10) for f in furniture if f[0] == 'bus_stop'])
-FENCES_LATER = [(j, e) for j, e in enumerate(edges) if e['nm'] >= 0 and names[e['nm']][0] in FENCED and e['c'] in ('trunk', 'primary', 'secondary') and not e['lk'] and e['g'].length > 15 and e['g'].distance(Point(0, 0)) < 1500]
+FENCES_LATER = [(j, e) for j, e in enumerate(edges) if e['nm'] >= 0 and names[e['nm']][0] in FENCED and e['c'] in ('trunk', 'primary', 'secondary') and not e['lk'] and e['g'].length > 15 and e['g'].distance(Point(0, 0)) < FENCED[names[e['nm']][0]]]
 
 # ---------------------------------------------------------------- lots for stations, workshops and showrooms: straight kerbs with room behind them
 LOT = dict(length=15, depth=9)
@@ -539,22 +542,22 @@ for e, garden in zip(edges, GARDEN > 0):
     if e['c'] == 'service' or e['g'].length < 14: continue
     big_, lane_ = e['c'] in ('trunk', 'primary', 'secondary'), e['c'] == 'living_street'; step = 30 if big_ else 46 if lane_ else 34; ln = e['g'].length
     sides = (1,) if not big_ or (e['ow'] and e['w'] < 9.5) else (1, -1); todo = []
-    if not in_middle(e):
-      for sd in sides: todo += [(s, sd, e['w']/2 + .8, None) for s in (np.arange(step/2, ln, step) if ln > step else [ln/2])]
+    mid_ = 10*in_middle(e)
+    for sd in sides: todo += [(s, sd, e['w']/2 + .8, None) for s in (np.arange(step/2, ln, step) if ln > step else [ln/2])]
     if not e['lk']:
         for sd in (1, -1) if not e['ow'] else (1,):
             # Old planes and oaks whose crowns meet over the main streets, a second row behind the pavement, smaller trees elsewhere.
             # Every street has dice of its own: a change in one place must not replant the whole city.
             random.seed(dm(e['g'].coords[0][0])*100003 + dm(e['g'].coords[0][1])*17 + sd); s = 4
             while s < ln: todo.append((s, sd, e['w']/2 + (2.1 if big_ else 1.7), 3 if big_ else 2 if not garden else 4 if random.random() < .1 else 5)); s += random.uniform(8.5, 12.5) if big_ else random.uniform(5, 9) if garden else random.uniform(8, 12) * (2.4 if lane_ else 1)
-            s = 8
-            while big_ and s < ln: todo.append((s, sd, e['w']/2 + 8.6 + random.uniform(-.6, .8), 4 if random.random() < .16 else 2)); s += random.uniform(12, 20)
     if not todo: continue
     at = np.array([t[0] for t in todo]); A, B, M = (shapely.get_coordinates(shapely.line_interpolate_point(e['g'], np.clip(at + d, 0, ln))) for d in (-1, 1, 0))
     D = B - A; D /= np.hypot(D[:, 0], D[:, 1])[:, None] + 1e-9
     for (s, sd, off, tree), (dx, dz), (mx, mz) in zip(todo, D.tolist(), M.tolist()):
-        nx, nz = -dz*sd, dx*sd; (cp if tree else cl).append((mx+nx*off, mz+nz*off, math.atan2(-nz, -nx), tree - 1 if tree else int(big_)))
+        nx, nz = -dz*sd, dx*sd; (cp if tree else cl).append((mx+nx*off, mz+nz*off, math.atan2(-nz, -nx), tree - 1 if tree else int(big_) + mid_))
 cl, cp = np.array(cl), np.array(cp)
+# Where the lamps on the divider light the street there are none at its sides.
+lit = STRtree([Point(m[0], m[1]) for m in middle]); dark = np.ones(len(cl), bool); dark[np.unique(lit.query(shapely.points(cl[:, 0], cl[:, 1]), 'dwithin', 38)[0])] = False; cl = cl[(cl[:, 3] < 10) | dark]; cl[:, 3] %= 10
 # Places the panoramas show open to the street: the chimes and the lawn of the palace of forums.
 OPEN = [(62, 146, 48), (235, 95, 42)]
 BARE = np.array(OPEN, float)
@@ -568,8 +571,46 @@ class Spread:
         if any(math.hypot(a-x, b-z) < self.r for u in (-1, 0, 1) for v in (-1, 0, 1) for a, b in self.c.get((i+u, j+v), ())): return False
         self.c[i, j].append((x, z)); return True
 sp = Spread(17); lamps = [l for l in middle if sp.add(l[0], l[1])] + [l for l in standing(cl, .35).tolist() if sp.add(l[0], l[1])]
-plane = [(p[0], p[1], int(p[3])) for p in standing(cp[~open_to_street(cp[:, 0], cp[:, 1])], 1).tolist() if (dm(p[0])*73856093 ^ dm(p[1])*19349663) % 97 < 89]
-say('lamps', len(lamps), 'street trees', len(plane))
+# The trees that really stand there, from the canopy height map: tools/fetch-canopy.py. A tree is written as its kind and five times its height in metres.
+class Canopy:
+    def __init__(self, f):
+        c = np.load(f); x, z, h = (c[k].astype(float) for k in 'xzh'); ok = shapely.contains_xy(AREA, x, z); x, z, h = x[ok], z[ok], h[ok]
+        for _ in range(2):                       # the crown reaches over the road, the trunk stands beside it
+            P = shapely.points(x, z); q, j = E_T.query(P, 'dwithin', float(WID.max())/2 + 1); d = shapely.distance(P[q], G[j]) - WID[j]/2; bad = d < .9; q, j, d = q[bad], j[bad], d[bad]
+            o = np.argsort(d); q, first = np.unique(q[o], return_index=True); j = j[o][first]; m = shapely.get_coordinates(shapely.line_interpolate_point(G[j], shapely.line_locate_point(G[j], P[q])))
+            v = np.stack([x[q], z[q]], 1) - m; l = np.hypot(v[:, 0], v[:, 1]); l[l < .05] = 1; x[q], z[q] = (m + v/l[:, None]*(WID[j]/2 + 1.4)[:, None]).T
+        P = shapely.points(x, z); q, j = BT.query(P, 'dwithin', 1.3); q, first = np.unique(q, return_index=True); j = j[first]; g = shapely.get_exterior_ring(shapely.convex_hull(np.array([bfoot[k] for k in range(len(bfoot))])[j]))    # and over the roof of the house it shades
+        m = shapely.get_coordinates(shapely.line_interpolate_point(g, shapely.line_locate_point(g, P[q]))); v = m - shapely.get_coordinates(shapely.centroid(g)); l = np.hypot(v[:, 0], v[:, 1]); l[l < .05] = 1; x[q], z[q] = (m + v/l[:, None]*2).T
+        ok = clear_of_roads(x, z, .8) & ~on_deck(x, z, 1.2) & ~in_lot(x, z); x, z, h = x[ok], z[ok], h[ok]; self.t = STRtree(shapely.points(x, z)); self.x, self.z, self.h = x, z, h
+        H = np.maximum(3, np.rint(h*TALLER + GROWN)).astype(int); dice = (np.rint(x*10).astype(np.int64)*73856093 ^ np.rint(z*10).astype(np.int64)*19349663) % 97/97
+        kind = np.where(H < 6, 4, np.where((dice < .07) & (H < 18), 3, np.where(H >= 14, 2, np.where((H >= 9) & (dice < .6), 1, 0)))); self.all = list(zip(x.tolist(), z.tolist(), (kind + 5*H).tolist()))
+    def bare(self, x, z, r): q, _ = self.t.query(shapely.points(x, z), 'dwithin', r); ok = np.ones(len(x), bool); ok[q] = False; return ok
+TALLER = 1.3                                      # the map takes tall trees for lower than they are
+GROWN = 2                                         # and it was photographed about eight years ago
+CAN = Canopy(RAW + 'canopy.npz')
+# The map melts a row of trees into a few blobs. Where it shows enough of a row beside a main street, the whole row stands there, as tall as what it shows;
+# elsewhere young trees have been set since then, more on the main streets, fewer before the houses of the lanes.
+cp = cp[CAN.bare(cp[:, 0], cp[:, 1], 6)]; cp = standing(cp[~open_to_street(cp[:, 0], cp[:, 1])], 1)
+wide_ = STRtree([e['g'].buffer(e['w']/2 + 9, cap_style='flat') for e in edges if e['c'] in ('trunk', 'primary', 'secondary') and not e['lk']]); row = np.unique(wide_.query(shapely.points(CAN.x, CAN.z), 'intersects')[0])
+q, j = STRtree(shapely.points(CAN.x[row], CAN.z[row])).query(shapely.points(cp[:, 0], cp[:, 1]), 'dwithin', 90); seen = np.bincount(q, minlength=len(cp)); by = np.split(CAN.h[row][j][np.argsort(q, kind='stable')], np.cumsum(seen)[:-1])
+away = CAN.bare(cp[:, 0], cp[:, 1], 9); young = []
+for i, (x, z, _, k) in enumerate(cp.tolist()):
+    d = (dm(x)*73856093 ^ dm(z)*19349663) % 97
+    if k == 2 and seen[i] >= 5 and d < 97*min(1, seen[i]/10):
+        H = int(max(5, min(22, np.percentile(by[i], 60 + d % 5*8)*TALLER + GROWN))); young.append((x, z, (4 if H < 6 else 2 if H >= 14 else 1 if d % 3 == 0 and H > 8 else 0) + 5*H))
+    elif away[i] and d < (45 if k == 2 else 22): young.append((x, z, (4 if d % 3 else 0) + 5*(3 + d % 3)))
+full = [i for i in range(len(cp)) if cp[i, 3] == 2]; say('rows', len(full), 'of them whole', int((seen[full] >= 10).sum()), 'none', int((seen[full] < 5).sum()))
+# In a wood the crowns close, and the map shows only the highest of them: the trees between those are filled in. By a pond some of them are willows.
+woods = [r_['g'] for r_ in lu if areal(r_) and r_['class'] in ('park', 'garden', 'recreation_ground', 'cemetery')] + [r_['g'] for r_ in land if areal(r_) and r_['subtype'] == 'forest']
+u = np.concatenate([np.stack(np.meshgrid(np.arange(b_[0], b_[2], 6.4), np.arange(b_[1], b_[3], 6.4)), -1).reshape(-1, 2) for b_ in (g.bounds for g in woods)]); u = np.unique(np.rint(u/6.4), axis=0)
+w_ = ((u[:, 0].astype(np.int64)*73856093 ^ u[:, 1].astype(np.int64)*19349663) % 1009)/1009; u = u*6.4 + np.stack([np.sin(w_*77), np.cos(w_*51)], 1)*2.1
+inside = np.zeros(len(u), bool); inside[np.unique(STRtree(woods).query(shapely.points(u), 'intersects')[0])] = True; u = u[inside]; u = standing(np.column_stack([u, w_[inside], w_[inside]]), 2)
+u = u[CAN.bare(u[:, 0], u[:, 1], 4.6)]; q, j = CAN.t.query(shapely.points(u[:, :2]), 'dwithin', 22); seen = np.bincount(q, minlength=len(u)); mean = np.bincount(q, CAN.h[j], len(u))/np.maximum(1, seen); u, mean = u[seen >= 2], mean[seen >= 2]
+inner = [(x, z, (1 if a > .6 else 0) + 5*int(max(6, min(14, m*TALLER + GROWN - 1)))) for (x, z, a, _), m in zip(u.tolist(), mean.tolist()) if a < .85]
+plane = CAN.all + young + inner
+lakes = [g for g in L_wat.g if 150 < g.area < 60000 and g.area > .25*g.minimum_rotated_rectangle.area]; ponds = STRtree([lakes[i] for i in np.unique(STRtree(lakes).query(np.array(woods), 'intersects')[1])]); near_ = np.zeros(len(plane), bool); near_[np.unique(ponds.query(shapely.points([(p[0], p[1]) for p in plane]), 'dwithin', 13)[0])] = True
+plane = [(x, z, 5*(200 + max(6, min(12, k // 5)))) if n and (dm(x) ^ dm(z)) % 5 < 3 else (x, z, k) for (x, z, k), n in zip(plane, near_.tolist())]; say('filled in', len(inner), 'by ponds', int(near_.sum()))
+say('lamps', len(lamps), 'trees', len(CAN.all), 'young ones', len(young))
 wild = [(r['g'].x, r['g'].y) for r in land if r['class'] == 'tree' and r['g'].geom_type == 'Point']
 for r in land:
     if r['class'] == 'tree_row' and r['g'].geom_type == 'LineString': wild += [tuple(q.coords[0]) for q in shapely.line_interpolate_point(r['g'], np.arange(0, r['g'].length, 8))]
@@ -731,14 +772,9 @@ def bake(tile):
             ls = LineString(ring.coords).intersection(inner)
             for l in getattr(ls, 'geoms', [ls]):
                 if l.geom_type == 'LineString' and l.length > 1: kerbs.append([int(ring.is_ccw == (ring is p.exterior))] + deltas(flat(l.coords)))   # the raised side lies outside the road
-    # trees: those on the map, those along the streets, and woods and parks filled at random
-    spots = [(x, z, 0, False) for x, z in T_wild[tile]] + [(x, z, k, True) for x, z, k in T_plane[tile]]
+    # trees: those on the map, those of the canopy map, and those set by hand
+    spots = [(x, z, 0, False) for x, z in T_wild[tile]] + [(x, z, k, 2) for x, z, k in T_plane[tile]]
     spots = [q for q in spots if not NO_TREES.contains(Point(q[0], q[1])) and not RAILS.space.contains(Point(q[0], q[1])) and not on_deck([q[0]], [q[1]], 1)[0]]
-    for layer, each in ((L_wood, 95), (L_garden, 190)):
-        a = layer.near(T)
-        if a.is_empty: continue
-        x0, z0, x1, z1 = a.bounds; n = int((x1-x0)*(z1-z0)/each); x, z = np.array([[rnd.uniform(x0, x1), rnd.uniform(z0, z1)] for _ in range(n)]).reshape(-1, 2).T
-        ok = shapely.contains_xy(a, x, z); spots += [(p, q, 3 if rnd.random() < .14 else 1 if rnd.random() < .4 else 0, True) for p, q in zip(x[ok].tolist(), z[ok].tolist())]
     for a in (within(Polygon(p).buffer(-1.5), T) for p in byhand.GROVE):
         if a.is_empty: continue
         x0, z0, x1, z1 = a.bounds
@@ -747,11 +783,6 @@ def bake(tile):
             if a.contains(Point(x, z)): spots.append((x, z, 3 if rnd.random() < .4 else 1, False))
     for a, b, step, *kind in byhand.ROWS:
         n = int(math.dist(a, b)//step); spots += [(x, z, *(kind or [1]), False) for x, z in ((a[0] + (b[0]-a[0])*q/max(n, 1), a[1] + (b[1]-a[1])*q/max(n, 1)) for q in range(n + 1)) if i*TILE <= x < (i+1)*TILE and j*TILE <= z < (j+1)*TILE]
-    taken = shapely.union_all([r.buffer(1.5, quad_segs=1) for r in rooms]); shapely.prepare(taken)
-    for p in polys(trod.buffer(-3)):              # a mulberry or an apricot shows above the wall here and there
-        x0, z0, x1, z1 = p.bounds
-        n = int((x1-x0)*(z1-z0)/420); x, z = np.array([[rnd.uniform(x0, x1), rnd.uniform(z0, z1)] for _ in range(n)]).reshape(-1, 2).T; ok = shapely.contains_xy(p, x, z) & ~shapely.contains_xy(taken, x, z)
-        spots += [(a, b, 0, True) for a, b in zip(x[ok].tolist(), z[ok].tolist())]
     trees, lamps = [], [l[:] for l in T_lamps[tile]]
     pl = Spread(27); [pl.add(l[0], l[1]) for l in lamps]
     for pg in polys(park):                          # lamps along the park paths
@@ -763,10 +794,10 @@ def bake(tile):
             for (x, z), q in zip(c[ok].tolist(), P[ok]):
                 if pl.add(x, z): t = foot.boundary.interpolate(foot.boundary.project(q)); lamps.append([x, z, math.atan2(t.y-z, t.x-x), 0])
     if spots:
-        X, Z = np.array([s[0] for s in spots]), np.array([s[1] for s in spots]); chk = np.array([s[3] for s in spots]); P = shapely.points(X, Z)
+        X, Z = np.array([s[0] for s in spots]), np.array([s[1] for s in spots]); chk = np.array([s[3] for s in spots], int); P = shapely.points(X, Z)
         nogo = unary_union([road.buffer(.5), wat, foot, lot, pave]); shapely.prepare(nogo); shapely.prepare(road)
-        ok = ~shapely.contains(road, P) & ~(chk & shapely.contains(nogo, P)) & ~in_lot(X, Z)
-        q, _ = BT.query(P, 'dwithin', 1.2); hit = np.zeros(len(P), bool); hit[q] = True; ok &= ~(hit & chk)
+        soak = unary_union([wat, lot, pave]); shapely.prepare(soak); ok = ~shapely.contains(road, P) & ~((chk == 1) & shapely.contains(nogo, P)) & ~((chk == 2) & shapely.contains(soak, P)) & ~in_lot(X, Z)
+        q, _ = BT.query(P, 'dwithin', 1.2); hit = np.zeros(len(P), bool); hit[q] = True; ok &= ~(hit & (chk > 0))
         gap, post = Spread(3.4), STRtree(shapely.points([l[0] for l in lamps], [l[1] for l in lamps])) if lamps else None
         if post is not None: q, _ = post.query(P, 'dwithin', 2.2); ok[q] = False
         for (x, z, k, _), good in zip(spots, ok):
