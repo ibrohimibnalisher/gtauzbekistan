@@ -11,7 +11,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm test         # fizika, xarita, tirbandlik va o'yin yadrosi
 npm run build    # tayyor o'yin dist/ papkasida
-npm run single   # internet va serversiz ochiladigan fayl va yonidagi cars va map papkalari: release/
+npm run single   # internet va serversiz ochiladigan fayl va yonidagi cars, map va people papkalari: release/
 npm run smoke    # tayyor o'yinni brauzerda sinaydi (Playwright kerak)
 npm run smoke:phone  # xuddi shuni telefon ekranida, barmoqlar bilan
 npm run smoke:race   # bitta poygani boshidan natijalarigacha o'ynaydi, kompyuterda va telefonda

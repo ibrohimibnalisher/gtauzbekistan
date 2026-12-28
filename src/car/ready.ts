@@ -27,10 +27,10 @@ let fetchFile = (name: string) => new Promise<void>((done, fail) => {
 });
 export const fetchCarsWith = (f: typeof fetchFile) => { fetchFile = f; };
 
-const bytesOf = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-const inflate = async (b: Uint8Array<ArrayBuffer>) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+export const bytesOf = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+export const inflate = async (b: Uint8Array<ArrayBuffer>) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
 /** Undoes `planes` in pack-ready.mjs. */
-function unplane(b: Uint8Array, at: number, count: number, step: number, wide: 1 | 2 | 4): Uint8Array | Uint16Array | Uint32Array {
+export function unplane(b: Uint8Array, at: number, count: number, step: number, wide: 1 | 2 | 4): Uint8Array | Uint16Array | Uint32Array {
   const U = wide === 1 ? Uint8Array : wide === 2 ? Uint16Array : Uint32Array, total = count * step, d = new U(total), out = new U(total);
   for (let p = 0; p < wide; p++) for (let i = 0; i < total; i++) d[i] += b[at + p * total + i] * 2 ** (8 * p);
   for (let k = 0; k < step; k++) for (let i = 0, was = 0; i < count; i++) { out[i * step + k] = d[k * count + i] + was; was = out[i * step + k]; }
