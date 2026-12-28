@@ -23,8 +23,11 @@ const KINDS = [
   { H: 13, cr: 2.7, ch: 6, r: 0.22, n: 90, far: 20, size: 2, hue: 122, bark: 0x4e4236 },      // a pine or juniper
   { H: 4.8, cr: 2.2, ch: 1.6, r: 0.12, n: 70, far: 14, size: 1.5, hue: 88, bark: 0x5a4b3e },   // an apricot or cherry in the garden before a wall
   { H: 9, cr: 4.2, ch: 3.6, r: 0.3, n: 120, far: 22, size: 1.7, hue: 78, bark: 0x5e5242 },     // a weeping willow by a pond
+  { H: 1.2, cr: 1.05, ch: 0.78, r: 0.05, n: 40, far: 8, size: 0.95, hue: 100, bark: 0x4e4236 }, // a bush before a block of flats
 ];
-const CONE = 3, WILLOW = 5;
+const CONE = 3, WILLOW = 5, BUSH = 6;
+/** Bushes are too low to be missed further away than this. */
+const LOW = 130;
 /** The kinds the map writes down; a willow is a tree 200 metres higher than it is. */
 const WRITTEN = 5;
 function treeGeometry(kind: number, fine: boolean) {
@@ -38,16 +41,33 @@ function treeGeometry(kind: number, fine: boolean) {
     for (const t of [0, 1, 2, 0, 2, 3]) { const p = P[t]; pos.push(p[0], p[1] + cy, p[2]); const nx = o.x + (p[0] - c.x) * 0.12, ny = o.y + sh, nz = o.z + (p[2] - c.z) * 0.12, l = Math.hypot(nx, ny, nz); nor.push(nx / l, ny / l, nz / l); uv.push(t === 0 || t === 3 ? 0 : 1, t < 2 ? 0 : 1); }
   }
   const leaves = new THREE.BufferGeometry(); leaves.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); leaves.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); leaves.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  const parts = [paint(new THREE.CylinderGeometry(K.r * 0.55, K.r, cy + 0.4, fine ? 9 : 5, 1, true).translate(0, (cy + 0.4) / 2, 0), K.bark), paint(new THREE.CylinderGeometry(K.r + 0.002, K.r + 0.02, 0.95, fine ? 9 : 5, 1, true).translate(0, 0.47, 0), LIME)];
-  if (fine) for (let i = 0; i < 6; i++) { const a = i * 1.05 + r(), l = cr * (0.5 + r() * 0.24), g = new THREE.CylinderGeometry(K.r * 0.15, K.r * 0.4, l, 5, 1, true); g.translate(0, l / 2, 0); g.rotateZ(0.55 + r() * 0.4); g.rotateY(a); g.translate(0, cy - ch * (0.62 - r() * 0.5), 0); parts.push(paint(g, K.bark)); }
+  const parts = [paint(new THREE.CylinderGeometry(K.r * 0.55, K.r, cy + 0.4, fine ? 9 : 5, 1, true).translate(0, (cy + 0.4) / 2, 0), K.bark), paint(new THREE.CylinderGeometry(K.r + 0.002, K.r + 0.02, 0.95, fine ? 9 : 5, 1, true).translate(0, 0.47, 0), LIME)].slice(0, kind === BUSH ? 1 : 2);
+  if (fine && kind !== BUSH) for (let i = 0; i < 6; i++) { const a = i * 1.05 + r(), l = cr * (0.5 + r() * 0.24), g = new THREE.CylinderGeometry(K.r * 0.15, K.r * 0.4, l, 5, 1, true); g.translate(0, l / 2, 0); g.rotateZ(0.55 + r() * 0.4); g.rotateY(a); g.translate(0, cy - ch * (0.62 - r() * 0.5), 0); parts.push(paint(g, K.bark)); }
   return { leaves, trunk: mergeGeometries(parts)! };
 }
 
 interface Tree { x: number; z: number; k: number; s: number; a: number; t: number }
 /** The most trees of one kind drawn at a time, in full and in simple shape. */
 const FINE = 1400, PLAIN = 9000;
+/** Bushes along the walls of the blocks of flats, wherever there is earth or grass. */
+function bushes(q: Square) {
+  const out: Tree[] = [], r = rng(71 + q.x * 5 + q.z * 3), all = q.raw.buildings ?? [] /* the driving school has trees and no houses */, B = all.map((b) => b[6][0]), box = B.map((p) => { const b = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < p.length; i += 2) { b[0] = Math.min(b[0], p[i]); b[1] = Math.min(b[1], p[i + 1]); b[2] = Math.max(b[2], p[i]); b[3] = Math.max(b[3], p[i + 1]); } return b; });
+  const inside = (p: number[], x: number, z: number) => { let o = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) o = !o; return o; };
+  all.forEach((b, own) => {
+    const p = B[own]; if (b[0] < 110 || b[0] > 350 || b[1] || p.length < 6) return;
+    for (let i = 0; i < p.length; i += 2) {
+      const j = (i + 2) % p.length, dx = p[j] - p[i], dz = p[j + 1] - p[i + 1], l = Math.hypot(dx, dz); if (l < 80) continue;
+      for (let s = 20 + r() * 20; s < l - 15; s += 18 + r() * 34) {
+        if (r() < 0.3) continue; const f = 22 + r() * 26, t = r(), a = r() * 6.28, k = 0.55 + r() * 0.75; let x = p[i] + (dx * s - dz * f) / l, z = p[i + 1] + (dz * s + dx * f) / l; if (inside(p, x, z)) { x += (2 * dz * f) / l; z -= (2 * dx * f) / l; }
+        const on = q.at(x / 10, z / 10); if ((on !== Surf.Yard && on !== Surf.Park) || box.some((o, n) => n !== own && x > o[0] - 8 && x < o[2] + 8 && z > o[1] - 8 && z < o[3] + 8 && inside(B[n], x, z))) continue;
+        out.push({ x: x / 10, z: z / 10, k: BUSH, s: k, a, t });
+      }
+    }
+  });
+  return out;
+}
 export class Trees {
-  readonly group = new THREE.Group(); private readonly data = new Map<Square, Tree[]>();
+  readonly group = new THREE.Group(); private readonly data = new Map<Square, Tree[]>(); private readonly low = new Map<Square, Tree[]>();
   private near: THREE.InstancedMesh[][] = []; private far: THREE.InstancedMesh[][] = []; private at = new THREE.Vector3(1e9, 0, 0); private look = new THREE.Vector3();
   constructor(public reach: number, public nearR: number) {
     const bark = lit(new Std({ vertexColors: true, roughness: 0.95 }), { reach: 12 }), leaf = KINDS.map(({ hue: h }) => { const m = lit(new Std({ map: leafTexture(h), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1, color: 0xe4ead2 }), { reach: 13, sway: true }); m.shadowSide = THREE.DoubleSide; return m; });
@@ -56,16 +76,16 @@ export class Trees {
   add(q: Square) {
     const t = q.raw.trees, r = rng(3 + q.x * 7 + q.z), at: Tree[] = [];
     for (let i = 0; i < t.length; i += 3) { const x = t[i] / 10, z = t[i + 1] / 10, high = Math.floor(t[i + 2] / WRITTEN), weeps = high >= 200, k = weeps ? WILLOW : t[i + 2] % WRITTEN, tall = weeps ? high - 200 : high, s = tall ? tall / KINDS[k].H : (k === 2 ? 0.74 : 0.78) + r() * (k === 2 ? 0.36 : 0.5); if (q.at(x, z) !== Surf.Road) at.push({ x, z, k, s, a: r() * 6.28, t: r() }); }
-    this.data.set(q, at); this.refresh();
+    this.data.set(q, at); this.low.set(q, bushes(q)); this.refresh();
   }
-  remove(q: Square) { this.data.delete(q); this.refresh(); }
+  remove(q: Square) { this.data.delete(q); this.low.delete(q); this.refresh(); }
   refresh() { this.at.setX(1e9); }
   update(cam: THREE.Vector3, dir: THREE.Vector3) {
     if (cam.distanceToSquared(this.at) < 100 && dir.dot(this.look) > 0.985) return; this.at.copy(cam); this.look.copy(dir);
     const n = KINDS.map(() => 0), f = KINDS.map(() => 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(), l = Math.hypot(dir.x, dir.z) || 1, dx = dir.x / l, dz = dir.z / l;
-    for (const [{ x, z, size }, trees] of this.data) if (Math.hypot(Math.max(x - cam.x, 0, cam.x - x - size), Math.max(z - cam.z, 0, cam.z - z - size)) < this.reach) for (const t of trees) {
-      const ex = t.x - cam.x, ez = t.z - cam.z, d = Math.hypot(ex, ez); if (d > this.reach) continue; const front = ex * dx + ez * dz; if (d > 45 && front < d * 0.25) continue;
-      const near = d < this.nearR && n[t.k] < FINE, set = near ? this.near[t.k] : this.far[t.k], i = near ? n[t.k]++ : f[t.k]++; if (i >= PLAIN) { f[t.k] = PLAIN; continue; }
+    for (const [all, reach, fine] of [[this.data, this.reach, this.nearR], [this.low, Math.min(LOW, this.reach), this.nearR * 0.6]] as const) for (const [{ x, z, size }, trees] of all) if (Math.hypot(Math.max(x - cam.x, 0, cam.x - x - size), Math.max(z - cam.z, 0, cam.z - z - size)) < reach) for (const t of trees) {
+      const ex = t.x - cam.x, ez = t.z - cam.z, d = Math.hypot(ex, ez); if (d > reach) continue; const front = ex * dx + ez * dz; if (d > 45 && front < d * 0.25) continue;
+      const near = d < fine && n[t.k] < FINE, set = near ? this.near[t.k] : this.far[t.k], i = near ? n[t.k]++ : f[t.k]++; if (i >= PLAIN) { f[t.k] = PLAIN; continue; }
       m.compose(p.set(t.x, 0.08, t.z), q.setFromAxisAngle(up, t.a), s.set(t.s, t.s * (0.92 + t.t * 0.2), t.s)); set[0].setMatrixAt(i, m); set[1].setMatrixAt(i, m); set[0].setColorAt(i, c.setRGB(0.82 + t.t * 0.3, 0.9 + t.t * 0.14, 0.78 + t.t * 0.12));
     }
     for (let k = 0; k < KINDS.length; k++) { this.near[k].forEach((o) => { o.count = n[k]; o.visible = n[k] > 0; o.instanceMatrix.needsUpdate = true; }); this.far[k].forEach((o) => { o.count = f[k]; o.visible = f[k] > 0; o.instanceMatrix.needsUpdate = true; }); this.near[k][0].instanceColor!.needsUpdate = this.far[k][0].instanceColor!.needsUpdate = true; }
