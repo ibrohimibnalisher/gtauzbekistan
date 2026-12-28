@@ -11,7 +11,7 @@ const RHO = 1.2;
 const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
 
 export class CarBody {
-  x = 0; z = 0; yaw = 0; u = 0; v = 0; r = 0;
+  x = 0; z = 0; /** The height of the roadway under it: 0 on the ground, more on a bridge. */ y = 0; /** How steeply that roadway goes up ahead. */ tilt = 0; yaw = 0; u = 0; v = 0; r = 0;
   steer = 0; rpm = 900; gear = 1; shiftTimer = 0;
   nitro = 1; nitroOn = false;
   /** 0..1, how much the tyres slide; drives screech and marks. */
@@ -33,7 +33,7 @@ export class CarBody {
   get reversing() { return this.gear < 0; }
   /** How far the front wheels turn at this speed with the wheel fully over, in radians. */
   get lock() { return Math.min(0.6, 0.05 + (this.spec.wheelbase * this.spec.grip * 9.6) / Math.max(9, this.u * this.u)); }
-  place(x: number, z: number, yaw: number) { Object.assign(this, { x, z, yaw, u: 0, v: 0, r: 0, steer: 0, gear: 1, rpm: 900, ax: 0, ay: 0, slip: 0, slope: 0 }); }
+  place(x: number, z: number, yaw: number) { Object.assign(this, { x, z, y: 0, tilt: 0, yaw, u: 0, v: 0, r: 0, steer: 0, gear: 1, rpm: 900, ax: 0, ay: 0, slip: 0, slope: 0 }); }
 
   /** Engine torque in N·m at full throttle: a curve through peak torque and peak power. */
   torque(rpm: number) {

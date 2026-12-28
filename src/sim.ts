@@ -11,6 +11,7 @@ import type { Ground } from './modes/mode';
 import { isModeCommand, Modes, type ModeCommand, type ModeEvent } from './modes/modes';
 import { Patrol, type PatrolEvent } from './patrol';
 import { Traffic, type Hit } from './traffic';
+import { heightOn } from './world/decks';
 import { along, laneOffset, SERVICE, shownLimit, Surf, type CityMap, type Edge } from './world/data';
 import { GOODS, type Good } from './walk/goods';
 import { Walker, type Chance, type Steps } from './walk/walker';
@@ -66,7 +67,7 @@ export class Sim {
     this.record = career ?? new Career(placeCheckpoints(map)); this.places = places; buildPlaces(map, places); if (map.city) buildAlley(map);
     this.car = new CarBody(carById(this.record.state.current)); this.traffic = new Traffic(map, rnd, cast); this.patrol = new Patrol(map, this.traffic, this.record); this.place(0, 120);
     this.modes = new Modes({ map, career: this.record, rnd, way: (from, to) => findRoute(map, from.x, from.z, from.yaw, to.x, to.z), lead: (to) => this.lead(to), route: () => this.route && { to: { x: this.route.tx, z: this.route.tz }, left: this.route.len - this.at },
-      car: () => this.car, home: () => ({ x: this.car.x, z: this.car.z, yaw: this.car.yaw }), put: (p) => { this.sitDown(); this.car.place(p.x, p.z, p.yaw); this.cruise = null; }, sit: (car) => { this.loan = car; this.changeCar(); }, walker: () => this.walker, alight: (p) => { const w = new Walker(map); w.breath = this.breath; w.x = p.x; w.z = p.z; w.yaw = p.yaw; this.walker = w; }, tail: (p, pace) => this.traffic.tail(p, pace), close: (closed) => { this.traffic.closed = closed; }, stand: (ground) => { this.field = ground; } });
+      car: () => this.car, home: () => ({ x: this.car.x, z: this.car.z, yaw: this.car.yaw }), put: (p) => { this.sitDown(); this.car.place(p.x, p.z, p.yaw); this.car.y = this.field ? 0 : this.map.deckAt(p.x, p.z); this.cruise = null; }, sit: (car) => { this.loan = car; this.changeCar(); }, walker: () => this.walker, alight: (p) => { const w = new Walker(map); w.breath = this.breath; w.x = p.x; w.z = p.z; w.yaw = p.yaw; this.walker = w; }, tail: (p, pace) => this.traffic.tail(p, pace), close: (closed) => { this.traffic.closed = closed; }, stand: (ground) => { this.field = ground; } });
     // Closing the game during a stop ended it, but not the fines.
     this.events.push(...this.record.settleStop());
     if (at && map.holds(at.x, at.z, EDGE)) this.place(at.x, at.z);
@@ -109,7 +110,7 @@ export class Sim {
   /** Where the player is in the city: in the car, on foot, or at the door of the place they are inside of. */
   get standing(): { x: number; z: number } { const w = this.walker; return w ? w.inside ? before(w.inside.venue, 1) : w : this.car; }
   /** How high the ground is under the player's feet. */
-  get footing() { const p = this.standing; return HEIGHT[this.map.surface(p.x, p.z)]; }
+  get footing() { const p = this.standing, y = this.walker ? this.walker.inside ? 0 : this.walker.y : this.car.y; return y + HEIGHT[this.map.surface(p.x, p.z, y)]; }
   /** What `door` would do now, if anything. */
   get chance(): Chance | null { return this.walker ? this.walker.chance(this.car) : this.car.kmh < 4 && !this.patrol.stop && (!this.modes.away || this.modes.story.on && !this.modes.race.on && !this.modes.story.still) ? { do: 'leaveCar' } : null; }
   private door() {
@@ -137,7 +138,7 @@ export class Sim {
   /** Puts the car the career says the player is in where the old one stood. */
   private changeCar() {
     const o = this.car, id = this.loan ?? this.record.state.current; if (id === o.spec.id) return;
-    this.car = new CarBody(carById(id)); this.car.place(o.x, o.z, o.yaw); this.cruise = null; this.events.push(...this.modes.moved());
+    this.car = new CarBody(carById(id)); this.car.place(o.x, o.z, o.yaw); this.car.y = o.y; this.cruise = null; this.events.push(...this.modes.moved());
   }
   /** Everything that happened since the last call. */
   drain(): SimEvent[] { const e = this.events; this.events = []; return e; }
@@ -150,7 +151,7 @@ export class Sim {
     const n = this.map.nearest(x, z, 20, (e) => e.cls < 6 && e.len > 14 && lane(e)) ?? this.map.nearest(x, z, 250, (e) => e.cls < 6 && e.len > 14) ?? this.map.nearest(x, z, 900, (e) => e.cls !== SERVICE); if (!n) return;
     const arc = [...this.map.arcsOf[n.edge.id]].sort((a, b) => Math.abs(wrap(along(a, 1).h - this.car.yaw)) - Math.abs(wrap(along(b, 1).h - this.car.yaw)))[0];
     const s = arc.dir ? n.edge.len - n.s : n.s, m = Math.min(6, n.edge.len / 2), p = along(arc, Math.max(m, Math.min(n.edge.len - m, s)), laneOffset(arc, 0));
-    this.car.place(p.x, p.z, p.h); this.cruise = null;
+    this.car.place(p.x, p.z, p.h); this.car.y = heightOn(n.edge, n.s); this.ground.fill(this.car.y); this.cruise = null;
     for (let i = this.traffic.cars.length - 1; i >= 0; i--) {
       const o = this.traffic.cars[i]; if (Math.hypot(o.x - p.x, o.z - p.z) >= 14) continue;
       // The patrol that stops the player stays, and moves back to make room.
@@ -168,12 +169,17 @@ export class Sim {
     const k = (this.controls = this.modes.drive(asked));
     // Short steps, so that a fast car cannot pass through a wall between two checks.
     const n = Math.max(1, Math.ceil(dt * 90)), h = dt / n, { power, grip } = this.loan ? { power: 1, grip: 1 } : this.record, wet = WEATHER[this.weather].grip; this.hit = null;
-    for (let i = 0; i < n; i++) { c.slope = this.slope(); c.update(h, k, (this.field?.grip(c.x, c.z) ?? GRIP[this.map.surface(c.x, c.z)]) * grip * wet, power); this.walls(); }
-    this.traffic.update(dt, this.time, c); this.crash(this.traffic.collide(c)); this.crash(this.modes.move(dt, c, wet)); this.crashWait -= dt;
+    for (let i = 0; i < n; i++) { c.slope = this.slope(); if (!this.field) c.y = this.map.level(c.x, c.z, c.y); c.update(h, k, (this.field?.grip(c.x, c.z) ?? GRIP[this.map.surface(c.x, c.z, c.y)]) * grip * wet, power); this.walls(); }
+    this.traffic.update(dt, this.time, c); this.crash(this.traffic.collide(c)); this.crash(this.modes.move(dt, c, wet)); this.lift(); this.crashWait -= dt;
     this.live(dt); this.wheels(dt);
     // Indicators cancel themselves once the turn is over.
     const l = this.lamps; if (l.left || l.right) { const w = l.right ? c.r : -c.r; if (w > 0.12) this.turned += w * dt; else if (this.turned > 0.5 && Math.abs(c.steer) < 0.05) { l.left = l.right = false; this.turned = 0; } }
-    if ((this.slow -= dt) <= 0) { this.slow = 0.2; const e = this.map.nearest(c.x, c.z, 30, (q) => q.cls !== SERVICE); this.street = e && e.edge.name >= 0 ? e.edge.name : this.street; this.limit = shownLimit(e); this.navigate(); }
+    if ((this.slow -= dt) <= 0) { this.slow = 0.2; const e = this.map.nearest(c.x, c.z, 30, (q) => q.cls !== SERVICE, c.y); this.street = e && e.edge.name >= 0 ? e.edge.name : this.street; this.limit = shownLimit(e); this.navigate(); }
+  }
+  /** Keeps the rivals of a race on the bridges and in the underpasses they drive through. */
+  private lift() {
+    if (this.field) return;
+    for (const { body: b } of this.modes.race.racers) if (this.map.decks.near(b.x, b.z).length) { const x = Math.cos(b.yaw) * 1.4, z = Math.sin(b.yaw) * 1.4; b.y = this.map.level(b.x, b.z, b.y); b.tilt = (this.map.level(b.x + x, b.z + z, b.y) - this.map.level(b.x - x, b.z - z, b.y)) / 2.8; } else b.y = b.tilt = 0;
   }
   /** Lets the career see this step, then looks for a place to do business. */
   private live(dt: number) {
@@ -191,21 +197,21 @@ export class Sim {
   }
   private crash(hit: Hit | null) { if (!hit) return; const { speed } = hit; if (!this.hit || hit.jolt > this.hit.jolt) this.hit = hit; if (speed > 1 && this.crashWait <= 0) { this.events.push({ type: 'crash', speed }); this.crashWait = 0.25; if (speed > 3) this.cruise = null; } }
   /** How the ground under the axles speeds the car up or holds it back. */
-  private slope() { const f = this.field, c = this.car; if (!f) return 0; const a = c.spec.wheelbase / 2, x = Math.cos(c.yaw) * a, z = Math.sin(c.yaw) * a; return (-G * (f.height(c.x + x, c.z + z) - f.height(c.x - x, c.z - z))) / c.spec.wheelbase; }
+  private slope() { const f = this.field ?? (this.map.decks.near(this.car.x, this.car.z).length ? { height: (x: number, z: number) => this.map.level(x, z, this.car.y) } : null), c = this.car; if (!f) return 0; const a = c.spec.wheelbase / 2, x = Math.cos(c.yaw) * a, z = Math.sin(c.yaw) * a; return (-G * Math.max(-0.4, Math.min(0.4, f.height(c.x + x, c.z + z) - f.height(c.x - x, c.z - z)))) / c.spec.wheelbase; }
   private walls() {
     const c = this.car, R = c.spec.width * 0.46, half = c.spec.length / 2 - R; let hard: Hit | null = null;
     const push = (x: number, z: number, nx: number, nz: number, depth: number) => { const side = c.sideHit(nx, nz), speed = c.collide(x, z, nx, nz, depth); if (speed > (hard?.speed ?? 0)) hard = { speed, jolt: speed, side }; };
     for (const q of [half, 0, -half]) {
       const x = c.x + Math.cos(c.yaw) * q, z = c.z + Math.sin(c.yaw) * q;
       if (this.field) { for (const w of this.field.contacts(x, z, R)) push(w.x, w.z, w.nx, w.nz, w.depth); continue; }
-      for (const w of this.map.contacts(x, z, R)) push(w.x, w.z, w.nx, w.nz, w.depth);
+      for (const w of this.map.contacts(x, z, R, c.y)) push(w.x, w.z, w.nx, w.nz, w.depth);
       for (const w of this.map.limits(x, z, EDGE)) push(w.x, w.z, w.nx, w.nz, w.depth);
     }
     this.crash(hard);
   }
   private wheels(dt: number) {
     const c = this.car, s = c.spec, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), k = Math.min(1, dt * (6 + Math.abs(c.u) * 2)); let i = 0;
-    for (const f of [1, -1]) for (const r of [-1, 1]) { const x = (f * s.wheelbase) / 2, y = (r * s.track) / 2, px = c.x + cs * x - sn * y, pz = c.z + sn * x + cs * y, g = this.field?.height(px, pz) ?? HEIGHT[this.map.surface(px, pz)]; this.ground[i] += (g - this.ground[i]) * k; i++; }
+    for (const f of [1, -1]) for (const r of [-1, 1]) { const x = (f * s.wheelbase) / 2, y = (r * s.track) / 2, px = c.x + cs * x - sn * y, pz = c.z + sn * x + cs * y, g = this.field?.height(px, pz) ?? this.map.level(px, pz, c.y) + HEIGHT[this.map.surface(px, pz, c.y)]; this.ground[i] += (g - this.ground[i]) * k; i++; }
   }
   private navigate() {
     const r = this.route, c = this.car, { race } = this.modes; if (race.on) { this.route = race.route; this.turn = null; this.at = race.standing!.at; return; } if (!r) return; const p = progress(r, c.x, c.z); this.at = p.s; this.turn = p.turn;

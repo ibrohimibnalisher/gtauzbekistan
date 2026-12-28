@@ -4,6 +4,7 @@ import { along, SERVICE, Surf, type CityMap, type Detail, type Mesh2, type Squar
 import { landmarks, SITES, type Known } from './landmarks';
 import { city, lit } from './light';
 import { railway } from './railway';
+import { viaducts } from './viaduct';
 import { SURVEY, type Seen } from './survey';
 import { FACADES, facadeTexture, groundTextures, rng, type Facade } from './textures';
 
@@ -51,6 +52,7 @@ function makeMaterials() {
     road: lit(new Std({ map: T.asphalt, roughness: 0.88 }), { ground: 4, snow: 0.5 }), walk: lit(new Std({ map: T.paver, roughness: 0.85 }), { ground: 3.2 }), park: lit(new Std({ map: T.grass, roughness: 1 }), { ground: 5.5 }),
     verge: lit(new Std({ map: T.grass, roughness: 1, side: THREE.DoubleSide }), { ground: 5.5 }), yard: lit(new Std({ map: T.dirt, roughness: 0.95 }), { ground: 6, lawn: true }), court: lit(new Std({ map: T.dirt, color: 0xc9bfb0, roughness: 0.95 }), { ground: 6 }), pitch: lit(new Std({ map: T.dirt, color: 0xb86a4a, roughness: 0.95 }), { ground: 6 }), water: lit(new Std({ color: 0x2b6a70, roughness: 0.06, metalness: 0.35 })),
     kerb: lit(new Std({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { snow: 0.7 }), roof: lit(new Std({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), { snow: 0.95 }),
+    /** Bridges: seen from one side only, so that their undersides lie in the shade. */ span: lit(new Std({ vertexColors: true, roughness: 0.85 }), { snow: 0.6 }),
     marks: lit(new Std({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
     walls: STYLES.map((k) => lit(new Std({ map: facadeTexture(k), vertexColors: true, roughness: 0.86 }), { facade: true, reach: 11 })),
   };
@@ -75,7 +77,7 @@ export function* buildSquare(map: CityMap, q: Square, group: THREE.Group): Gener
     const E = [bx + ox * w, 0.165, bz + oz * w], F = [ax + ox * w, 0.165, az + oz * w]; if (s > 0) kerb.quad(D, C, E, F, [0, 1, 0], kc); else kerb.quad(C, D, F, E, [0, 1, 0], kc);
   }
   if (kerb.p.length) { const km = new THREE.Mesh(kerb.geo(q.x, q.z), M.kerb); km.receiveShadow = true; group.add(km); }
-  yield; for (const m of railway(raw, q.x, q.z, M.roof ?? materials().roof)) group.add(m); markings(map, q, group); yield; dividers(q, group); yield; yield* verges(map, q, group); yield* buildings(q, group);
+  yield; for (const m of railway(raw, q.x, q.z, M.roof ?? materials().roof)) group.add(m); for (const m of viaducts(map, q, { road: materials().road, solid: materials().span, marks: materials().marks })) group.add(m); yield; markings(map, q, group); yield; dividers(q, group); yield; yield* verges(map, q, group); yield* buildings(q, group);
   // The rider of Amir Temur stands where the city is measured from.
   const statue = q.holds(0, 0), known: Known = Object.fromEntries(Object.entries(raw.special).map(([k, v]) => [k, v.foot])); for (const [k, foot] of sites(q)) known[k] = foot;
   if (Object.keys(known).length || statue) { const own = new THREE.Group(); own.position.set(-q.x, 0, -q.z); landmarks(known, own, statue); group.add(own); }
@@ -92,7 +94,7 @@ function markings(map: CityMap, q0: Square, group: THREE.Group) {
   const bar = (x0: number, z0: number, x1: number, z1: number, w: number) => { const l = Math.hypot(x1 - x0, z1 - z0) || 1, nx = (-(z1 - z0) / l) * w / 2, nz = ((x1 - x0) / l) * w / 2; s.quad([x0 - nx, Y, z0 - nz], [x0 + nx, Y, z0 + nz], [x1 + nx, Y, z1 + nz], [x1 - nx, Y, z1 - nz], [0, 1, 0], col); }; let col = white;
   const free = (x: number, z: number, id: number, a: number, b: number) => { const n = map.nearest(x, z, 11, (o) => o.id !== id && o.cls !== SERVICE && !((deg[a] === 2 && (o.a === a || o.b === a)) || (deg[b] === 2 && (o.a === b || o.b === b)))); return !n || n.d > n.edge.width / 2 + 0.4; };
   for (const a of arcs) {
-    const e = a.edge; if (a.dir || e.cls > 5 || e.len < 7 || e.width < 5) continue;
+    const e = a.edge; if (a.dir || e.h || e.cls > 5 || e.len < 7 || e.width < 5) continue;
     const t0 = deg[e.a] > 2 ? 6 : 0, t1 = deg[e.b] > 2 ? 6 : 0, n = e.oneway ? e.lanes : Math.max(2, e.lanes), w = Math.min(3.6, e.width / n);
     for (let k = 1; k < n; k++) {
       const off = (k - n / 2) * w, centre = !e.oneway && k === n / 2, solid = centre && n >= 4;
@@ -107,7 +109,7 @@ function markings(map: CityMap, q0: Square, group: THREE.Group) {
   const paint = (q0.raw.medians ?? []).filter((m) => !m[0]), painted = ({ x, z }: { x: number; z: number }) => paint.some(([, ...p]) => { for (let i = 0; i + 3 < p.length; i += 2) { const ax = p[i] / 10, az = p[i + 1] / 10, ex = p[i + 2] / 10 - ax, ez = p[i + 3] / 10 - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(ax + ex * t - x, az + ez * t - z) < 4) return true; } return false; });
   // A yellow line along the kerb of the main streets, a white one along the others.
   for (const a of arcs) {
-    const e = a.edge; if (e.cls > 5 || e.link || e.len < 12 || e.width < 6) continue; const off = e.width / 2 - 0.45, t0 = deg[a.from] > 2 ? 7 : 0, t1 = deg[a.to] > 2 ? 7 : 0; col = e.cls <= 4 ? YELLOW : white;
+    const e = a.edge; if (e.h || e.cls > 5 || e.link || e.len < 12 || e.width < 6) continue; const off = e.width / 2 - 0.45, t0 = deg[a.from] > 2 ? 7 : 0, t1 = deg[a.to] > 2 ? 7 : 0; col = e.cls <= 4 ? YELLOW : white;
     for (let q = t0; q < e.len - t1 - 1; q += 6) { const q1 = Math.min(e.len - t1, q + 6), p = along(a, q, off), r = along(a, q1, off), x = (p.x + r.x) / 2, z = (p.z + r.z) / 2; if (mine(x, z) && free(x, z, e.id, e.a, e.b)) bar(p.x, p.z, r.x, r.z, 0.12); if (e.oneway && a.dir === 0 && !painted(along(a, (q + q1) / 2, -off))) { const own = col; col = e.cls <= 2 ? YELLOW : white; const u = along(a, q, -off), v = along(a, q1, -off), X = (u.x + v.x) / 2, Z = (u.z + v.z) / 2; if (mine(X, Z) && free(X, Z, e.id, e.a, e.b)) bar(u.x, u.z, v.x, v.z, 0.12); col = own; } }
   }
   col = white; for (const [x, z, deg, n, right] of q0.raw.bays ?? []) { const a = (deg * Math.PI) / 180, c = Math.cos(a), k = Math.sin(a), d = right ? 5 : -5; for (let i = 0; i < n; i++) { const X = x / 10 + c * i * 2.5, Z = z / 10 + k * i * 2.5; bar(X, Z, X - k * d, Z + c * d, 0.12); } }

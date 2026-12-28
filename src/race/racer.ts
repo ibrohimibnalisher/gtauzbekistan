@@ -25,7 +25,7 @@ export class Racer implements Runner {
   /** `who` is a row of RACERS in src/texts/race.ts, `skill` the share of the best pace this driver finds. */
   constructor(readonly who: number, readonly car: CarId, readonly color: number, readonly skill: number, private track: Track) { this.body = new CarBody(carById(car)); this.pace = track.pace(this.body.spec.grip); }
   /** Stands at a place on the track. */
-  put(s: number, off: number) { const p = this.track.at(s, off); this.body.place(p.x, p.z, p.h); this.s = s; this.off = this.aim = off; this.still = this.backing = 0; }
+  put(s: number, off: number) { const p = this.track.at(s, off); const { y } = this.body; this.body.place(p.x, p.z, p.h); this.body.y = y; this.s = s; this.off = this.aim = off; this.still = this.backing = 0; }
   hold() { Object.assign(this.controls, { throttle: 0, brake: 0, steer: 0, handbrake: true }); }
   /** Decides what to do with the pedals and the wheel. `me` is the player, `grip` what the weather leaves; with `over`, the race is done and the car rolls on slowly. */
   think(dt: number, all: readonly Runner[], me: Runner, grip: number, over: boolean) {

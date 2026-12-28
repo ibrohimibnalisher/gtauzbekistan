@@ -22,9 +22,9 @@ export class PatrolView {
     this.glow = [glow(0x2a62ff, -2), glow(0xff2a1c, 2)];
   }
   update(cars: readonly TrafficCar[], time: number) {
-    const m = new THREE.Matrix4(), none = new THREE.Matrix4().makeScale(0, 0, 0), col = new THREE.Color(); let n = 0;
+    const m = new THREE.Matrix4(), e = new THREE.Euler(), none = new THREE.Matrix4().makeScale(0, 0, 0), col = new THREE.Color(); let n = 0;
     for (const c of cars) {
-      if (!c.patrol || n >= MAX) continue; m.makeRotationY(-c.yaw).setPosition(c.x, 0, c.z); this.body.setMatrixAt(n, m);
+      if (!c.patrol || n >= MAX) continue; m.makeRotationFromEuler(e.set(0, -c.yaw, Math.atan(c.tilt ?? 0), 'YXZ')).setPosition(c.x, c.y ?? 0, c.z); this.body.setMatrixAt(n, m);
       // Blue and red take turns, each with a quick double flash.
       const beat = (time * 1.6) % 1, on = (side: number) => { const q = (beat + side * 0.5) % 1; return c.chase && (q < 0.14 || (q > 0.22 && q < 0.4)); };
       this.lamps.forEach((l, i) => { l.setMatrixAt(n, m); l.setColorAt(n, i ? col.setRGB(on(1) ? 2.4 : 0.3, 0.01, 0.01) : col.setRGB(on(0) ? 0.06 : 0.01, on(0) ? 0.4 : 0.05, on(0) ? 6 : 0.34)); this.glow[i].setMatrixAt(n, on(i) ? m : none); });

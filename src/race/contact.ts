@@ -6,7 +6,7 @@ const ends = (c: CarBody) => { const r = c.spec.width / 2, half = c.spec.length 
 const tame = (c: CarBody, hit: () => number) => { const r = c.r, speed = hit(); c.r = r + (c.r - r) * 0.35; return speed; };
 /** Two cars that drive by the same physics touch: both are pushed apart and trade their momentum. Returns the hit as `a` feels it. */
 export function touch(a: CarBody, b: CarBody): Hit | null {
-  const reach = (a.spec.length + b.spec.length) / 2 + 0.5; if (Math.abs(a.x - b.x) > reach || Math.abs(a.z - b.z) > reach) return null;
+  const reach = (a.spec.length + b.spec.length) / 2 + 0.5; if (Math.abs(a.x - b.x) > reach || Math.abs(a.z - b.z) > reach || Math.abs(a.y - b.y) > 2.5) return null;
   // Each car is three circles in a row; the deepest overlap counts.
   const p = ends(a), q = ends(b), sum = p.r + q.r; let deep = 0, nx = 0, nz = 0, x = 0, z = 0;
   for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {

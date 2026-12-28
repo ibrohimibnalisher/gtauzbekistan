@@ -2,6 +2,7 @@ import { Rail } from '../yards';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { along, Surf, type CityMap, type Square } from './data';
+import { heightOn } from './decks';
 import { lin, Soup } from './city';
 import { city, lit } from './light';
 import { signalColor } from './signals';
@@ -122,6 +123,9 @@ export class Props {
     const keep = (o: THREE.InstancedMesh | null) => { if (o) lot.still.push(new Standing(o)); }, stand = (g: THREE.BufferGeometry, mt: THREE.Material, at: Spot[], shadow = true) => keep(many(g, mt, at.map(([x, z, a]) => m.makeTranslation(x - q.x, 0.1, z - q.z).multiply(rot.makeRotationY(-a)).clone()), shadow));
     const tall: Spot[] = [], low: Spot[] = [], green: Spot[] = [], white: Spot[] = [], gp: number[] = [];
     for (let i = 0; i < raw.lamps.length; i += 4) { const x = raw.lamps[i] / 10, z = raw.lamps[i + 1] / 10, a = (raw.lamps[i + 2] * Math.PI) / 180, big = raw.lamps[i + 3]; (big === 4 ? white : big === 3 ? green : big ? tall : low).push([x, z, a]); const o = big ? 2.4 : 1.2; for (const k of big > 2 ? [o, -o] : [o]) gp.push(x + Math.cos(a) * k - q.x, big ? 11.1 : 6.1, z + Math.sin(a) * k - q.z); }
+    // On the bridges they stand at the height of the roadway.
+    const up: THREE.Matrix4[] = []; for (const e of map.edgesIn(q.x, q.z, q.x + q.size, q.z + q.size)) if (e.h && e.cls < 4 && !e.link) for (let s = 12, arc = map.arcsOf[e.id][0]; s < e.len; s += 30) { const h = heightOn(e, s); if (h < 0.4) continue; const p = along(arc, s, e.width / 2 + 0.62); if (!q.holds(p.x, p.z) || map.decks.open(e, p.x, p.z, h)) continue; const a = p.h - Math.PI / 2; up.push(m.makeTranslation(p.x - q.x, h + 0.1, p.z - q.z).multiply(rot.makeRotationY(-a)).clone()); gp.push(p.x + Math.cos(a) * 2.4 - q.x, h + 11.1, p.z + Math.sin(a) * 2.4 - q.z); }
+    keep(many(geo.tall, mat.metal, up)); keep(many(geo.tallHead, mat.head, up, false));
     stand(geo.tall, mat.metal, tall); stand(geo.tallHead, mat.head, tall, false); stand(geo.green, mat.fence, green); stand(geo.white, mat.fence, white); stand(geo.bothHead, mat.head, [...green, ...white], false); stand(geo.low, mat.metal, low); stand(geo.lowHead, mat.head, low, false);
     if (gp.length) { const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); lot.group.add(new THREE.Points(pg, mat.glow)); lot.own.push(pg); }
 

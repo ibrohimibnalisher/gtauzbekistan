@@ -9,7 +9,7 @@ import { glowTexture } from './world/textures';
 /** One kind of car: a mesh for each part, which draws all the cars of the kind at once. */
 interface Kind { body: { part: string; mesh: THREE.InstancedMesh }[]; /** Where each wheel is, in the car. */ wheels: { x: number; z: number; front: boolean; meshes: THREE.InstancedMesh[]; at: number }[]; rolling: { mesh: THREE.InstancedMesh; each: number }[]; radius: number }
 /** What has to be known of a car to draw it. */
-export type Drawn = Pick<TrafficCar, 'kind' | 'x' | 'z' | 'yaw' | 'brake' | 'steer' | 'roll' | 'color'>;
+export type Drawn = Pick<TrafficCar, 'kind' | 'x' | 'z' | 'yaw' | 'brake' | 'steer' | 'roll' | 'color' | 'y' | 'tilt'>;
 /** Draws the traffic, or the rivals of a race, with instanced meshes. */
 export class TrafficView {
   readonly group = new THREE.Group(); private mats: ReturnType<typeof carMaterials>; private kinds = new Map<number, Kind>(); private pool: THREE.InstancedMesh;
@@ -36,7 +36,7 @@ export class TrafficView {
     const night = city.night.value, n = new Map<number, number>(), m = new THREE.Matrix4(), w = new THREE.Matrix4(), col = new THREE.Color(), e = new THREE.Euler(), l = new THREE.Matrix4(); let pools = 0;
     for (const c of cars) {
       if (from) { const dx = c.x - from.at.x, dz = c.z - from.at.z, d = Math.hypot(dx, dz); if (d > from.reach || (d > 18 && dx * from.dir.x + dz * from.dir.z < 0)) continue; }
-      const kind = this.kinds.get(c.kind), i = n.get(c.kind) ?? 0; if (!kind || i >= kind.body[0].mesh.instanceMatrix.count) continue; n.set(c.kind, i + 1); m.makeRotationY(-c.yaw).setPosition(c.x, 0, c.z);
+      const kind = this.kinds.get(c.kind), i = n.get(c.kind) ?? 0; if (!kind || i >= kind.body[0].mesh.instanceMatrix.count) continue; n.set(c.kind, i + 1); m.makeRotationFromEuler(e.set(0, -c.yaw, Math.atan(c.tilt ?? 0), 'YXZ')).setPosition(c.x, c.y ?? 0, c.z);
       for (const { part, mesh } of kind.body) { mesh.setMatrixAt(i, m); if (part === 'paint') mesh.setColorAt(i, col.set(c.color)); if (part === 'brake') mesh.setColorAt(i, c.brake ? col.setRGB(4.5, 0.12, 0.08) : col.setRGB(0.24 + night * 0.9, 0.012, 0.012)); }
       for (const { x, z, front, meshes, at } of kind.wheels) { e.set(0, (front ? -c.steer : 0) + (z < 0 ? Math.PI : 0), -c.roll * (z > 0 ? 1 : -1) * (0.3 / kind.radius), 'YXZ'); w.makeRotationFromEuler(e).setPosition(x, kind.radius, z); l.multiplyMatrices(m, w); const each = kind.rolling.find((r) => r.mesh === meshes[0])!.each; for (const o of meshes) o.setMatrixAt(i * each + at, l); }
       if (night > 0.2) this.pool.setMatrixAt(pools++, m);
