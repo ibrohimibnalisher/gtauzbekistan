@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { along, SERVICE, Surf, type CityMap, type Detail, type Mesh2, type Square } from './data';
 import { landmarks, SITES, type Known } from './landmarks';
 import { city, lit } from './light';
+import { railway } from './railway';
 import { SURVEY, type Seen } from './survey';
 import { FACADES, facadeTexture, groundTextures, rng, type Facade } from './textures';
 
@@ -74,7 +75,7 @@ export function* buildSquare(map: CityMap, q: Square, group: THREE.Group): Gener
     const E = [bx + ox * w, 0.165, bz + oz * w], F = [ax + ox * w, 0.165, az + oz * w]; if (s > 0) kerb.quad(D, C, E, F, [0, 1, 0], kc); else kerb.quad(C, D, F, E, [0, 1, 0], kc);
   }
   if (kerb.p.length) { const km = new THREE.Mesh(kerb.geo(q.x, q.z), M.kerb); km.receiveShadow = true; group.add(km); }
-  yield; markings(map, q, group); yield; dividers(q, group); yield; yield* verges(map, q, group); yield* buildings(q, group);
+  yield; for (const m of railway(raw, q.x, q.z, M.roof ?? materials().roof)) group.add(m); markings(map, q, group); yield; dividers(q, group); yield; yield* verges(map, q, group); yield* buildings(q, group);
   // The rider of Amir Temur stands where the city is measured from.
   const statue = q.holds(0, 0), known: Known = Object.fromEntries(Object.entries(raw.special).map(([k, v]) => [k, v.foot])); for (const [k, foot] of sites(q)) known[k] = foot;
   if (Object.keys(known).length || statue) { const own = new THREE.Group(); own.position.set(-q.x, 0, -q.z); landmarks(known, own, statue); group.add(own); }

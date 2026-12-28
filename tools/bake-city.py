@@ -138,6 +138,7 @@ for e in big:
 # ---------------------------------------------------------------- buildings
 cols = ['id', 'names', 'class', 'height', 'num_floors', 'roof_shape', 'is_underground']
 blds = [b for b in load('building', cols) if not b['is_underground'] and b['class'] != 'roof' and b['g'].geom_type in ('Polygon', 'MultiPolygon') and AREA.intersects(b['g'])]
+blds = [b for b in blds if b['g'].area > 400 or not any(b['g'].contains(Point(p)) for p in byhand.GONE)]
 NO_TREES = unary_union([Polygon(p).buffer(0) for p in byhand.BARE])                  # streets whose trees are set out by hand
 CLEARED = unary_union([Polygon(p).buffer(0) for p in byhand.PAVE])                  # a house without a known height there is one of those pulled down
 blds = [b for b in blds if b['height'] or b['num_floors'] or not CLEARED.contains(b['g'].centroid)]
@@ -480,6 +481,9 @@ def by_tile(items, at):
     return d
 xy = lambda q: (q[0], q[1]); xy10 = lambda q: (q[0]/10, q[1]/10)
 T_med = by_tile(medians, xy)
+from railways import Railways
+RAILS = Railways(load('segment', ['subtype', 'class', 'rail_flags']), [r['g'].centroid for r in infra if r['class'] == 'subway_station'], AREA, G, WID)
+lamps = [l for l in lamps if not RAILS.under.contains(Point(l[0], l[1]))]; say('railways', len(RAILS.ground), 'bridges', len(RAILS.high), 'pillars', len(RAILS.piers), 'stations', len(RAILS.halls))
 T_lamps, T_plane, T_wild, T_cross, T_fount, T_fence = by_tile(lamps, xy), by_tile(plane, xy), by_tile(wild, xy), by_tile(crossings, xy10), by_tile(fountains, xy10), by_tile(fences, xy)
 T_furn = by_tile(furniture, lambda f: (f[1]/10, f[2]/10))
 centres = shapely.get_coordinates(shapely.centroid(np.array([b['g'] for b in blds])))
@@ -626,7 +630,7 @@ def bake(tile):
                 if l.geom_type == 'LineString' and l.length > 1: kerbs.append([int(ring.is_ccw == (ring is p.exterior))] + deltas(flat(l.coords)))   # the raised side lies outside the road
     # trees: those on the map, those along the streets, and woods and parks filled at random
     spots = [(x, z, 0, False) for x, z in T_wild[tile]] + [(x, z, k, True) for x, z, k in T_plane[tile]]
-    spots = [q for q in spots if not NO_TREES.contains(Point(q[0], q[1]))]
+    spots = [q for q in spots if not NO_TREES.contains(Point(q[0], q[1])) and not RAILS.space.contains(Point(q[0], q[1]))]
     for layer, each in ((L_wood, 95), (L_garden, 190)):
         a = layer.near(T)
         if a.is_empty: continue
@@ -687,7 +691,7 @@ def bake(tile):
     fu = collections.defaultdict(list)
     for c, x, z, h in T_furn[tile]: fu[c].append([x, z, h])
     data = dict(ground=ground, kerbs=kerbs, crossings=T_cross[tile], trees=deltas([v for t in trees for v in t], 3), lamps=deltas([v for l in lamps for v in (dm(l[0]), dm(l[1]), int(math.degrees(l[2])), l[3])], 4),
-                furniture=fu, fountains=T_fount[tile], fences=[f[2] for f in T_fence[tile]], walls=deltas([v for w in sorted(walls, key=lambda w: (w[0]//500, w[1])) for v in w[:2] + [w[2] - w[0], w[3] - w[1]]], 4), medians=[m[2] for m in T_med[tile]], bays=bays(lot), buildings=B, special=special)
+                furniture=fu, fountains=T_fount[tile], fences=[f[2] for f in T_fence[tile]], walls=deltas([v for w in sorted(walls, key=lambda w: (w[0]//500, w[1])) for v in w[:2] + [w[2] - w[0], w[3] - w[1]]], 4), medians=[m[2] for m in T_med[tile]], bays=bays(lot), buildings=B, special=special, **RAILS.square(T, road))
     return tile, write(f'{i}_{j}', f'{i}_{j}', data), len(B), len(trees), len(lamps), {k: len(v['i'])//3 for k, v in ground.items()}, len(road.bounds)
 
 if __name__ == '__main__':

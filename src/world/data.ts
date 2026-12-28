@@ -13,6 +13,10 @@ export interface Detail {
   /** height, base height, style, pitched roof, name, seed, rings */
   buildings: [number, number, number, number, number, number, number[][]][];
   special: Record<string, { ring: number[]; foot: number[]; h: number | null }>;
+  /** Railway tracks: 1 where they cross a street, then points. */
+  tracks?: number[][];
+  /** The bridge of the metro: colour, then for both ends x, z, height and how far the deck reaches to either side of the track. Its pillars: x, z, degrees, height, width of the bridge, colour. Its stations: x, z, degrees, height, colour, 1 if there is a hall below. */
+  decks?: number[][]; piers?: number[][]; halls?: number[][];
 }
 /** The streets and names of the whole map, see tools/bake-city.py. */
 export interface Streets {
@@ -75,6 +79,8 @@ export class Square extends Solids {
     for (const [w, ...p] of raw.medians ?? []) if (w) for (const o of w > 12 ? [-w / 2, w / 2] : [0]) for (let i = 0; i < p.length - 2; i += 2) { const l = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]) || 1, nx = (-(p[i + 3] - p[i + 1]) / l) * o, nz = ((p[i + 2] - p[i]) / l) * o; this.wall((p[i] + nx) / 10, (p[i + 1] + nz) / 10, (p[i + 2] + nx) / 10, (p[i + 3] + nz) / 10); }
     for (let i = 0; i < raw.trees.length; i += 3) this.post(raw.trees[i] / 10, raw.trees[i + 1] / 10, raw.trees[i + 2] === 2 ? 0.45 : 0.3);
     for (let i = 0; i < raw.lamps.length; i += 4) this.post(raw.lamps[i] / 10, raw.lamps[i + 1] / 10, 0.18);
+    for (const [x, z, a, , w] of raw.piers ?? []) for (const v of w > 75 ? [23 - w / 2, w / 2 - 23] : [0]) this.post((x - Math.sin((a * Math.PI) / 180) * v) / 10, (z + Math.cos((a * Math.PI) / 180) * v) / 10, 1.1);
+    for (const [x, z, a, , , room] of raw.halls ?? []) if (room) { const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180); this.house([[-220, -75], [220, -75], [220, 75], [-220, 75]].flatMap(([u, v]) => [x + c * u - s * v, z + s * u + c * v])); }
   }
   holds(x: number, z: number) { return x >= this.x && z >= this.z && x < this.x + this.size && z < this.z + this.size; }
   at(x: number, z: number): Surf { return this.holds(x, z) ? this.surf[Math.floor(z - this.z) * this.size + Math.floor(x - this.x)] : Surf.Yard; }
