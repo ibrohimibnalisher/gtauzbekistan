@@ -22,7 +22,7 @@ export class PanelHost {
   constructor(private career: CareerView, private command: (c: CareerCommand) => Refusal['reason'] | null, private browse: () => void) {}
   /** Prices follow the money and the car: a salary may come in while the player stands here. */
   update() { if (this.place && this.key() !== this.drawn) this.show(this.place); }
-  private key() { const { state, car } = this.career; return JSON.stringify([state.current, state.money, car]); }
+  private key() { const { state, car, carId } = this.career; return JSON.stringify([carId, state.money, car]); }
   show(place: Place | null) {
     this.place = place; this.drawn = this.key();
     this.el.hidden = !place; this.el.replaceChildren(); if (!place) return;

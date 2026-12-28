@@ -83,6 +83,8 @@ const tankSize = (id: CarId, kind: FuelKind) => CAR_COSTS[id].tank * FUELS[kind]
 const usePerKm = (id: CarId, kind: FuelKind) => (CAR_COSTS[id].litresPer100 * FUEL_BURN * FUELS[kind].use) / 100;
 const speedingRow = (over: number) => SPEEDING.find((s) => over > s.over);
 const unmarked = (): OwnedCar['marks'] => ({ front: 0, rear: 0, left: 0, right: 0 });
+/** Every hit adds as much to the car as to one of its sides. */
+const harmed = (marks: OwnedCar['marks']) => Math.min(1, Object.values(marks).reduce((all, m) => all + m, 0));
 const harm = (impact: number) => (impact > SOFT_HIT ? DAMAGE_RATE * (impact - SOFT_HIT) ** 2 : 0);
 const carsAt = (level: number) => (Object.keys(CAR_COSTS) as CarId[]).filter((id) => CAR_COSTS[id].level === level);
 const newCar = (id: CarId): OwnedCar => ({ color: carById(id).colors[0], fuel: tankSize(id, 'petrol'), fuelKind: 'petrol', damage: 0, marks: unmarked() });
@@ -94,6 +96,8 @@ export class Career {
   /** While the player practises or races, driving costs and brings nothing: no fines, no wear, no rewards, and no game day passes. */
   training = false;
   private clock = 0;
+  /** A car of somebody else that the player sits in. It is not saved: whoever comes back to the game sits in their own. */
+  private other: { id: CarId; car: OwnedCar } | null = null;
   /** The hit going on now: its hardest moment, and when it was last felt. */
   private hit = { peak: 0, at: -Infinity };
   private noFineUntil = new Map<string, number>();
@@ -102,7 +106,18 @@ export class Career {
   get state(): Readonly<CareerState> { return this.data; }
   /** The car being driven now. */
   get car(): Readonly<OwnedCar> { return this.driven; }
-  private get driven(): OwnedCar { return this.data.cars[this.data.current]!; }
+  private get driven(): OwnedCar { return this.other?.car ?? this.data.cars[this.data.current]!; }
+  /** Which car that is. */
+  get carId(): CarId { return this.other?.id ?? this.data.current; }
+  /** Does the car belong to somebody else? */
+  get borrowed(): boolean { return !!this.other; }
+  /** The player gets into a car of somebody else: one they left earlier, or one with some petrol in it. */
+  borrow(id: CarId, was: OwnedCar | { color: number; tank: number }, marks: OwnedCar['marks']) {
+    const car: OwnedCar = 'tank' in was ? { ...newCar(id), color: was.color, fuel: tankSize(id, 'petrol') * was.tank } : was;
+    this.other = { id, car: { ...car, marks: { ...marks }, damage: harmed(marks) } }; this.hit = { peak: 0, at: -Infinity };
+  }
+  /** The player sits in their own car again. `marks`: what it looks like after standing in the street. */
+  giveBack(marks?: OwnedCar['marks']) { this.other = null; this.hit = { peak: 0, at: -Infinity }; if (marks) Object.assign(this.driven, { marks: { ...marks }, damage: harmed(marks) }); }
   get level(): number { let n = 1; while (n < MAX_LEVEL && this.data.xp >= xpForLevel(n + 1)) n++; return n; }
   /** The experience so far, where this level began and where the next one does; null at the highest level. */
   get levelProgress(): { xp: number; from: number; next: number | null } { const { level } = this; return { xp: this.data.xp, from: xpForLevel(level), next: level < MAX_LEVEL ? xpForLevel(level + 1) : null }; }
@@ -212,13 +227,13 @@ export class Career {
   }
 
   /** How much of this fuel the car's tank holds. */
-  tank(kind: FuelKind): number { return tankSize(this.data.current, kind); }
+  tank(kind: FuelKind): number { return tankSize(this.carId, kind); }
   /** Kilometres of usual driving on a full tank of this kind, or on what is in the tank now. */
-  range(kind?: FuelKind): number { const { fuel, fuelKind } = this.driven; return (kind ? this.tank(kind) : fuel) / usePerKm(this.data.current, kind ?? fuelKind); }
+  range(kind?: FuelKind): number { const { fuel, fuelKind } = this.driven; return (kind ? this.tank(kind) : fuel) / usePerKm(this.carId, kind ?? fuelKind); }
   /** How much of this fuel `refuel` would leave in the tank with the money there is. */
   fuelAfter(kind: FuelKind): number { return this.data.money >= this.refuelCost(kind) ? this.tank(kind) : (this.fuelWorth() + this.data.money) / FUELS[kind].price; }
-  /** Price of a full tank less the worth of the fuel already in it. Below zero, the player gets money back. */
-  refuelCost(kind: FuelKind): number { return Math.ceil(tankSize(this.data.current, kind) * FUELS[kind].price - this.fuelWorth()); }
+  /** Price of a full tank less the worth of the fuel already in it. Below zero, the player gets money back, but not for somebody else's fuel. */
+  refuelCost(kind: FuelKind): number { const cost = Math.ceil(tankSize(this.carId, kind) * FUELS[kind].price - this.fuelWorth()); return this.other ? Math.max(0, cost) : cost; }
   /** Why `refuel` would refuse this fuel now, money and tank alone; null when it would not. */
   refuelRefusal(kind: FuelKind): 'full' | 'money' | null {
     const cost = this.refuelCost(kind);
@@ -233,7 +248,7 @@ export class Career {
   }
   private fuelWorth() { return this.driven.fuel * FUELS[this.driven.fuelKind].price; }
 
-  repairCost(): number { return Math.ceil(this.driven.damage * CAR_COSTS[this.data.current].price * REPAIR_SHARE); }
+  repairCost(): number { return Math.ceil(this.driven.damage * CAR_COSTS[this.carId].price * REPAIR_SHARE); }
   /** The damage `repair` would leave with the money there is. */
   get damageAfter(): number { const cost = this.repairCost(), { money } = this.data; return money >= cost ? 0 : this.driven.damage * (1 - Math.max(0, money) / cost); }
   /** Why `repair` would refuse now, money and damage alone; null when it would not. */
@@ -276,7 +291,7 @@ export class Career {
     if (this.owns(id)) return { ok: false, reason: 'owned' };
     if (this.level < level) return { ok: false, reason: 'level' };
     if (this.data.money < price) return { ok: false, reason: 'money' };
-    this.data.money -= price; this.data.current = id;
+    this.data.money -= price; this.data.current = id; this.other = null;
     // Whoever buys the car they rent keeps it as it is.
     if (this.rents(id)) this.data.rent = null; else this.data.cars[id] = newCar(id);
     return { ok: true };
@@ -298,7 +313,7 @@ export class Career {
     if (short.level) return { ok: false, reason: 'level' };
     if (short.money) return { ok: false, reason: 'money' };
     const events = this.data.rent ? this.endRent(false) : [];
-    this.data.money -= this.rentCost(id); this.data.cars[id] = newCar(id); this.data.current = id;
+    this.data.money -= this.rentCost(id); this.data.cars[id] = newCar(id); this.data.current = id; this.other = null;
     this.data.rent = { id, until: this.data.day + 1 };
     return { ok: true, events };
   }
@@ -321,13 +336,13 @@ export class Career {
   }
   takeCar(id: CarId): Result {
     if (!this.has(id)) return { ok: false, reason: 'notOwned' };
-    this.data.current = id;
+    this.data.current = id; this.other = null;
     return { ok: true };
   }
 
   private wear(km: number, { impact, side, effort }: Motion, events: CareerEvent[]) {
     const car = this.driven, { coasting, throttle, nitro } = DRIVING_STYLE, before = this.range();
-    const style = effort ? coasting + throttle * effort.throttle + (effort.nitro ? nitro : 0) : 1, burnt = km * usePerKm(this.data.current, car.fuelKind) * style;
+    const style = effort ? coasting + throttle * effort.throttle + (effort.nitro ? nitro : 0) : 1, burnt = km * usePerKm(this.carId, car.fuelKind) * style;
     const ranOut = car.fuel > 0 && burnt >= car.fuel;
     car.fuel = Math.max(0, car.fuel - burnt);
     // Only the moment of getting low counts, so one tank gives one warning.

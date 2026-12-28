@@ -1,13 +1,14 @@
 import type { CareerView } from '../career/commands';
 import type { SimEvent } from '../sim';
 import { fill, li, sum, t, type Key } from '../i18n';
+import { CARS, carById } from '../car/specs';
 import { GOODS } from '../walk/goods';
 import type { Chance, Walker } from '../walk/walker';
 import { h } from './dom';
 import type { Notice } from './notices';
 
 export interface WalkHost { act(a: 'door'): void; readonly walker: Walker | null; readonly chance: Chance | null; /** Null when it was bought, otherwise why not. */ buyGood(id: string): string | null; readonly career: CareerView }
-const DO: Record<Exclude<Chance['do'], 'buy'>, Key> = { leaveCar: 'doLeaveCar', getIn: 'doGetIn', goIn: 'doGoIn', goOut: 'doGoOut', goUp: 'doGoUp', goDown: 'doGoDown' };
+const DO: Record<Exclude<Chance['do'], 'buy' | 'takeCar'>, Key> = { leaveCar: 'doLeaveCar', getIn: 'doGetIn', goIn: 'doGoIn', goOut: 'doGoOut', goUp: 'doGoUp', goDown: 'doGoDown' };
 
 /** On foot: what the door key would do now, how much strength is left, and what is for sale at the till. */
 export class WalkPanel {
@@ -19,8 +20,8 @@ export class WalkPanel {
   }
   /** `kmh` keeps the way out of the car off the screen while it only waits at a light. */
   update(dt: number, kmh: number) {
-    const { walker: w, chance: c } = this.host; this.still = w || kmh > 1 ? 0 : this.still + dt; const say = c && c.do !== 'buy' && (w || this.still > 1.2) ? c : null, key = say ? say.do + (say.do === 'goIn' ? say.venue.id : '') : '';
-    if (key !== this.shown) { this.shown = key; this.act.hidden = !say; if (say) this.word.textContent = say.do === 'goIn' ? fill('doGoIn', { place: say.venue.name }) : t(DO[say.do as 'getIn']); }
+    const { walker: w, chance: c } = this.host; this.still = w || kmh > 1 ? 0 : this.still + dt; const say = c && c.do !== 'buy' && (w || this.still > 1.2) ? c : null, key = say ? say.do + (say.do === 'goIn' ? say.venue.id : say.do === 'takeCar' ? `${say.car.kind}${!!say.car.own}` : '') : '';
+    if (key !== this.shown) { this.shown = key; this.act.hidden = !say; if (say) this.word.textContent = say.do === 'goIn' ? fill('doGoIn', { place: say.venue.name }) : say.do === 'takeCar' ? say.car.own ? t('doTakeOwn') : fill('doTakeCar', { car: CARS[say.car.kind].name }) : t(DO[say.do as 'getIn']); }
     this.el.parentElement?.classList.toggle('afoot', !!w); this.strength.hidden = !w; if (w) this.bar.style.width = `${w.breath * 100}%`;
     const kind = w?.inside?.venue.kind, sells = !!kind && !!GOODS[kind], stock = c?.do === 'buy' && sells ? `${kind} ${this.host.career.state.money}` : ''; this.hint.hidden = !sells || !!stock || !!say; if (stock !== this.stock) { this.stock = stock; this.fill(w?.inside?.venue.name ?? '', stock ? GOODS[kind!]! : []); }
   }
@@ -33,5 +34,6 @@ export class WalkPanel {
 }
 /** The words for what happened on foot. */
 export function walkNotice(e: SimEvent): Notice | null {
+  if (e.type === 'tookCar') return e.own ? null : { title: fill('tookCar', { car: carById(e.car).name }), text: t('tookCarMore'), seconds: 5 }; if (e.type === 'carGone') return { title: t('carGone'), seconds: 2.6 };
   if (e.type === 'tooFast') return { title: t('stopFirst'), seconds: 2.6 }; if (e.type === 'doorsBlocked') return { title: t('doorsBlocked'), seconds: 3 }; return e.type === 'bought' ? { title: fill('bought', { what: e.good.name[li()] }), seconds: 2.6 } : null;
 }

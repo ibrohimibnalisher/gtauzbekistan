@@ -6,9 +6,12 @@ import { along, SERVICE, type Arc, type CityMap } from './world/data';
 import { heightOn } from './world/decks';
 import { driven, Lanes, type Movement } from './world/lanes';
 import { signalColor } from './world/signals';
+import type { OwnedCar } from './career/career';
 import { PATROL } from './career/rules';
 import { wayTo } from './pursuit';
 import { wrap } from './world/route';
+import { Parked } from './parked';
+import type { Stray } from './walk/boarding';
 
 export interface TrafficCar extends Body { kind: number; v: number;
   /** Seconds it still stands after it was hit; forever for a wreck. While above zero nobody drives it, and it slides by its own speed. */
@@ -23,6 +26,8 @@ export interface TrafficCar extends Body { kind: number; v: number;
   halt?: boolean;
   /** Somebody else who follows the player, no faster than this in m/s. */
   pace?: number;
+  /** Nobody sits in it: it stands where it was left. `own`: it is the player's own, who drives another one now. */
+  empty?: boolean; own?: boolean; /** The state of a car the player has left. */ kept?: OwnedCar;
   /** Metres to the right of its lane, to give way or to drive round something. */
   shift: number }
 /** A hit on the player's car: the closing speed, the speed at which a wall would hit as hard, and where it landed. */
@@ -42,6 +47,10 @@ export function castTraffic(cars: number, rnd: () => number): number[] {
   const cast = [PATROL_CAR], add = (n: number, fits: (k: number) => boolean) => { for (let i = 0; i < n; i++) { const left = CARS.map((_, k) => k).filter((k) => SHARE[k] > 0 && fits(k) && !cast.includes(k)); if (left.length) cast.push(pick(left, rnd())); } };
   add(cars - 1, (k) => !BIG[k]); add(2, (k) => CARS[k].kind === 'bus'); add(2, (k) => CARS[k].kind === 'truck'); return cast;
 }
+/** At most so many cars stand in the car parks around the player. */
+const PARKED = 24;
+/** How near somebody on foot has to come for a slow car to stay, in metres from its sides, and for how long it does, in seconds. */
+const HOLD = { near: 1.7, seconds: 7 };
 /** Cars join within this many metres of the player. */
 const JOIN = 330;
 /** Without a word about it, the everyday cars. */
@@ -53,9 +62,13 @@ const STEP = 1.5, POINTS = 60;
 /** A junction ahead: how far to its middle and to where one waits for it. `right`: the higher goes first. */
 interface Way { m: Movement; d: number; stop: number; right: number }
 /** What a driver sees ahead and has made up their mind about. */
-interface Mind { x: Float32Array; z: Float32Array; h: Float32Array; n: number; ways: Way[]; /** Metres from the nose to a red light. */ red: number; /** Metres to where the way ends. */ end: number; scale: number; /** Junctions this car may cross now, and how far it has to go until its tail is out of them. */ held: { m: Movement; left: number; age: number }[]; /** Seconds until it looks again whether a junction is free. */ look: number; /** The most it may drive before it is past what stands in its way. */ most: number; /** Too close to what stands in its way to get round it, so it rolls back a little, or stays when somebody stands behind. */ near: '' | 'back' | 'stay'; /** Seconds until a hunter looks for the way again, and whether it has to turn round for it. */ plan: number; turning: boolean; /** It waits at the line for others who are going through. */ turn: boolean }
+interface Mind { x: Float32Array; z: Float32Array; h: Float32Array; n: number; ways: Way[]; /** Metres from the nose to a red light. */ red: number; /** Metres to where the way ends. */ end: number; scale: number; /** Junctions this car may cross now, and how far it has to go until its tail is out of them. */ held: { m: Movement; left: number; age: number }[]; /** Seconds until it looks again whether a junction is free. */ look: number; /** The most it may drive before it is past what stands in its way. */ most: number; /** Too close to what stands in its way to get round it, so it rolls back a little, or stays when somebody stands behind. */ near: '' | 'back' | 'stay'; /** Seconds until a hunter looks for the way again, and whether it has to turn round for it. */ plan: number; turning: boolean; /** It waits at the line for others who are going through. */ turn: boolean; /** How long it has stayed for somebody on foot beside it. */ stayed: number }
 /** Something standing or driving near a car, as seen from its lane: metres ahead and metres to the right. */
 interface Seen { d: number; off: number }
+/** The fastest a car may roll for somebody to open its door, in m/s, and how far from it one may stand, in metres. */
+const EASY = 2.5, REACH = 1.5;
+/** How far a point is from the sides of a car. */
+const beside = (c: TrafficCar, p: { x: number; z: number }) => { const dx = p.x - c.x, dz = p.z - c.z, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw); return Math.hypot(Math.max(0, Math.abs(dx * cs + dz * sn) - c.len / 2), Math.max(0, Math.abs(dz * cs - dx * sn) - c.wid / 2)); };
 /** Speed in a bend is held to this sideways push, m/s². */
 const BEND = 2.3;
 /** A hit that changes a car's speed by this much, in m/s, or leaves this much damage ends its drive. */
@@ -65,10 +78,11 @@ const WRECK = { jolt: 6.5, damage: 0.45 };
 export class Traffic {
   readonly cars: TrafficCar[] = []; target = 40; enabled = true; /** The streets are closed for a race. */ closed = false; /** The player stands at the roadside with a patrol: drive round both. */ pass = false; /** The player on foot in the street. */ walker: { x: number; z: number; y?: number } | null = null;
   /** Hits among the others since the last step. */ readonly bumps: Bump[] = []; /** How long the player's car has stood. */ private still = 0;
+  /** Drivers who had to get out. */ readonly strays: Stray[] = []; /** Cars in the car parks. They are in nobody's way, so the traffic does not look at them. */ readonly parked: Parked;
   /** An inspector on foot beside a stopped car. */ afoot: { x: number; z: number; y?: number } | null = null; /** Where cars may join: streets near the player, looked up again after some way. */ private streets: Arc[] = []; private from = { x: Infinity, z: 0 };
   private small: number[]; private big: number[]; private minds = new WeakMap<TrafficCar, Mind>(); private readonly lanes: Lanes;
-  constructor(private map: CityMap, private rnd: () => number = Math.random, readonly cast: readonly number[] = EVERYDAY) { this.small = cast.filter((k) => !BIG[k]); this.big = cast.filter((k) => BIG[k]); this.lanes = new Lanes(map); }
-  private mind(c: TrafficCar): Mind { let m = this.minds.get(c); if (!m) this.minds.set(c, (m = { x: new Float32Array(POINTS), z: new Float32Array(POINTS), h: new Float32Array(POINTS), n: 0, ways: [], red: Infinity, end: Infinity, scale: 1, held: [], look: 0, most: Infinity, near: '', plan: 0, turning: false, turn: false })); return m; }
+  constructor(private map: CityMap, private rnd: () => number = Math.random, readonly cast: readonly number[] = EVERYDAY) { this.small = cast.filter((k) => !BIG[k]); this.big = cast.filter((k) => BIG[k]); this.lanes = new Lanes(map); this.parked = new Parked(map, PARKED, (kind, shade) => { const k = pick(this.small, kind), own = CARS[k].colors, shades = own.length > 1 ? COLORS : own; return made(k, shades[(shade * shades.length) | 0]); }); }
+  private mind(c: TrafficCar): Mind { let m = this.minds.get(c); if (!m) this.minds.set(c, (m = { x: new Float32Array(POINTS), z: new Float32Array(POINTS), h: new Float32Array(POINTS), n: 0, ways: [], red: Infinity, end: Infinity, scale: 1, held: [], look: 0, most: Infinity, near: '', plan: 0, turning: false, turn: false, stayed: 0 })); return m; }
   private lookRound(x: number, z: number) {
     if (Math.hypot(x - this.from.x, z - this.from.z) < 40) return; this.from = { x, z };
     this.streets = this.map.edgesIn(x - JOIN, z - JOIN, x + JOIN, z + JOIN).filter((e) => driven(e) && e.len > 12).flatMap((e) => this.map.arcsOf[e.id]);
@@ -91,13 +105,33 @@ export class Traffic {
   }
   /** A patrol is only ever the next car to join, so chance alone decides where it drives. */
   private get needsPatrol() { return this.cars.filter((c) => c.patrol).length < Math.max(1, Math.round(this.target / PATROL.carsPerPatrol)); }
-  reset() { this.cars.length = 0; this.pass = false; this.afoot = null; }
+  reset() { this.cars.splice(0, Infinity, ...this.cars.filter((c) => c.own)); this.strays.length = 0; this.parked.clear(); this.pass = false; this.afoot = null; }
+  /** The cars somebody drives. */
+  private get driven() { return this.cars.reduce((n, c) => n + (c.empty ? 0 : 1), 0); }
+  /** No more than so many cars are on the way. What stands empty stays. */
+  limit(count: number) { this.target = count; this.enabled = count > 0; for (let i = this.cars.length - 1, over = this.driven - count; i >= 0 && over > 0; i--) if (!this.cars[i].empty) { this.cars.splice(i, 1); over--; } }
+
+  // ── cars the player gets out of and into ──
+  /** The player's own car, when they have left it for another one. */
+  get own(): TrafficCar | null { return this.cars.find((c) => c.own) ?? null; }
+  /** Leaves a car standing where the player got out of it. */
+  leave(me: CarBody, kept: OwnedCar, own: boolean): TrafficCar {
+    const c = made(CARS.indexOf(me.spec), kept.color); Object.assign(c, { x: me.x, z: me.z, y: me.y, tilt: me.tilt, yaw: me.yaw, marks: { ...kept.marks }, kept, empty: true, own, stun: Infinity }); this.cars.push(c); return c;
+  }
+  /** Takes a car off the street, because the player drives it from now on. */
+  take(c: TrafficCar) { if (this.parked.take(c)) return; const i = this.cars.indexOf(c); if (i >= 0) this.cars.splice(i, 1); }
+  /** A car near this point that somebody on foot could get into, as high as they are. Patrols and whoever is after the player are not to be had. */
+  near(at: { x: number; z: number; y?: number }): { car: TrafficCar; gap: number } | null {
+    let best: { car: TrafficCar; gap: number } | null = null;
+    for (const c of [...this.cars, ...this.parked.cars]) { if (c.patrol || c.chase || c.halt || Math.abs(c.x - at.x) + Math.abs(c.z - at.z) > 20 || apart(c, at) || (c.stun > 0 ? Math.hypot(c.vx, c.vz) : c.v) > EASY) continue; const gap = beside(c, at); if (gap < REACH && (!best || gap < best.gap)) best = { car: c, gap }; }
+    return best;
+  }
   private arcAt(at: { x: number; z: number; yaw: number; y?: number }, r: number) {
     const n = this.map.nearest(at.x, at.z, r, (e) => e.cls !== SERVICE, at.y); if (!n) return null; const turned = (a: Arc) => Math.abs(wrap(along(a, a.dir ? a.edge.len - n.s : n.s).h - at.yaw)), arc = [...this.map.arcsOf[n.edge.id]].sort((a, b) => turned(a) - turned(b))[0]; return { arc, s: arc.dir ? n.edge.len - n.s : n.s, turned: turned(arc) };
   }
   /** Puts a new car on the street at `at`, the way that points. Whoever drives there makes room. */
   private join(c: TrafficCar, at: { x: number; z: number; yaw: number; y?: number }): boolean {
-    const p = this.arcAt(at, 30); if (!p) return false; this.seat(c, p.arc, p.s); for (let i = this.cars.length - 1; i >= 0; i--) if (Math.hypot(this.cars[i].x - c.x, this.cars[i].z - c.z) < 12) this.cars.splice(i, 1); this.cars.push(c); return true;
+    const p = this.arcAt(at, 30); if (!p) return false; this.seat(c, p.arc, p.s); for (let i = this.cars.length - 1; i >= 0; i--) if (!this.cars[i].own && Math.hypot(this.cars[i].x - c.x, this.cars[i].z - c.z) < 12) this.cars.splice(i, 1); this.cars.push(c); return true;
   }
   /** A dark car joins on the street at `at` and follows the player no faster than `pace` until its `pace` and `chase` are taken away. */
   tail(at: { x: number; z: number; yaw: number }, pace: number): TrafficCar | null { const c = made(PATROL_CAR, 0x1b1e21); if (!this.join(c, at)) return null; return Object.assign(c, { chase: true, pace, v: pace }); }
@@ -109,9 +143,10 @@ export class Traffic {
   private lift(c: TrafficCar) { const { edge, dir } = c.arcs[0]; if (!edge.h) { c.y = c.tilt = 0; return; } const up = (s: number) => heightOn(edge, dir ? edge.len - s : s); c.y = up(c.s); c.tilt = (up(c.s + 1.5) - up(c.s - 1.5)) / 3; }
 
   update(dt: number, time: number, me: CarBody) {
-    const fx = Math.cos(me.yaw), fz = Math.sin(me.yaw), eye = this.walker ?? me; const open = this.enabled && !this.closed; if (!open && this.cars.length) this.cars.splice(0, Infinity, ...this.cars.filter((c) => c.pace)); this.bumps.length = 0; this.still = Math.hypot(me.u, me.v) < 1 ? this.still + dt : 0;
-    for (let i = this.cars.length - 1; i >= 0; i--) { const c = this.cars[i], dx = c.x - eye.x, dz = c.z - eye.z, d = Math.hypot(dx, dz); if (!c.chase && !c.halt && (d > 380 || ((c.wait > 40 || c.stun === Infinity || (this.mind(c).end < 12 && c.wait > 4)) && d > 70 && (d > 200 || dx * fx + dz * fz < 0)))) this.cars.splice(i, 1); }
-    if (open) { const first = this.cars.length === 0; for (let n = 0; n < (first ? this.target : 1) && this.cars.length < this.target; n++) this.spawn(eye.x, eye.z, fx, fz, first); }
+    const fx = Math.cos(me.yaw), fz = Math.sin(me.yaw), eye = this.walker ?? me; const open = this.enabled && !this.closed; if (!open && this.cars.length) this.cars.splice(0, Infinity, ...this.cars.filter((c) => c.pace || c.own || (c.empty && !this.closed))); this.bumps.length = 0; this.still = Math.hypot(me.u, me.v) < 1 ? this.still + dt : 0;
+    for (let i = this.cars.length - 1; i >= 0; i--) { const c = this.cars[i], dx = c.x - eye.x, dz = c.z - eye.z, d = Math.hypot(dx, dz); if (!c.chase && !c.halt && !c.own && (d > 380 || ((c.wait > 40 || (c.stun === Infinity && !c.empty) || (this.mind(c).end < 12 && c.wait > 4)) && d > 70 && (d > 200 || dx * fx + dz * fz < 0)))) this.cars.splice(i, 1); }
+    if (open) { const first = this.driven === 0; for (let n = 0; n < (first ? this.target : 1) && this.driven < this.target; n++) this.spawn(eye.x, eye.z, fx, fz, first); }
+    if (this.closed) this.parked.clear(); else this.parked.update(dt, eye);
     // Everybody looks first and drives then, so that nobody at a junction acts on what another one meant a moment ago.
     for (const c of this.cars) if (c.stun <= 0) this.think(c, dt, time, me); for (const c of this.cars) if (c.stun > 0) this.skid(c, dt); else this.drive(c, dt, me);
   }
@@ -209,10 +244,13 @@ export class Traffic {
     } else if (c.hunt === 'block' && far < 40) { const b = this.place(c, me.x, me.z); if (b.d < -front) want = Math.min(want, b.d < -5.5 ? Math.max(0, me.u - 6) : me.u + 3); else want = me.u + 9; }
     if (!(c.hunt === 'block' && far < 14) && !apart(me, c)) { test(me.x, me.z, me.yaw, mvx, mvz, me.spec.length, me.spec.width, 3, true, this.still > 4 ? 5.5 : 2.8); if (mine > 3 && c.v > 3 && !c.chase && Math.abs(Math.cos(me.yaw - c.yaw)) < 0.7) for (const t of [0.6, 1.2]) test(me.x + mvx * t, me.z + mvz * t, me.yaw, mvx, mvz, me.spec.length, me.spec.width, 2, true, 2.2); }
     if (this.afoot && !c.halt && !apart(this.afoot, c)) test(this.afoot.x, this.afoot.z, c.yaw, 0, 0, 0.6, 0.7, 1, true, 3);
+    for (const p of this.strays) if (!apart(p, c)) test(p.x, p.z, c.yaw, 0, 0, 0.6, 0.7, 1, true, 2);
     if (this.walker && !apart(this.walker, c)) test(this.walker.x, this.walker.z, c.yaw, 0, 0, 0.6, 0.9, 1, true, 2);
     const dv = c.v - other, star = room + Math.max(0, c.v * (c.hunt ? 0.35 : c.chase ? 0.6 : 1.15) + (c.v * dv) / (2 * Math.sqrt(c.chase ? 14 : 1.7 * 2.6))), pull = c.chase ? (c.hunt ? 5 : 3.6) : 1.7; let acc = pull * (1 - Math.pow(c.v / Math.max(0.5, want), 4) - (gap < 900 ? (star / Math.max(0.3, gap)) ** 2 : 0)); acc = Math.max(-8.5, Math.min(pull, acc));
     c.brake = acc < -0.7 || c.v < 0.2; c.v = Math.max(0, c.v + acc * dt); if (gap < 0.5 && c.v < 1.5) c.v = 0; c.wait = c.v < 0.4 ? c.wait + dt : Math.max(0, c.wait - dt * 3);
-    if (c.halt) c.v = Math.max(0, c.v - 6 * dt);
+    // Somebody on foot comes up to the car: its driver waits a while to see what they want.
+    const w = this.walker, asked = !!w && !c.chase && !c.patrol && c.v < 3.5 && !apart(w, c) && Math.abs(w.x - c.x) + Math.abs(w.z - c.z) < 20 && beside(c, w) < HOLD.near; m.stayed = asked ? m.stayed + dt : Math.max(0, m.stayed - dt / 2);
+    if (c.halt || (asked && m.stayed < HOLD.seconds)) c.v = Math.max(0, c.v - 6 * dt);
     if (m.near) { c.v = m.near === 'back' ? -0.9 : 0; c.brake = c.v === 0; }
     const gone = c.v * dt; if (!m.near) c.shift += Math.max(-steep * gone, Math.min(steep * gone, to - c.shift)); for (let i = m.held.length - 1; i >= 0; i--) if ((m.held[i].age += dt, m.held[i].left -= gone) < 0) m.held.splice(i, 1);
     c.s = Math.max(0, c.s + gone / m.scale); this.goOn(c);
@@ -242,6 +280,8 @@ export class Traffic {
   /** Contact between the player's car and the traffic, and of cars that were hit with others. Returns the hardest hit on the player, or null. */
   collide(me: CarBody): Hit | null {
     let hard: Hit | null = null; const [vx, vz] = me.worldVelocity(), own: Body = { x: me.x, z: me.z, y: me.y, yaw: me.yaw, vx, vz, spin: me.r, mass: me.spec.mass, len: me.spec.length, wid: me.spec.width };
+    // Pushed out of its bay, a car is in the way of the others.
+    for (const c of [...this.parked.cars]) if (touch(own, c)) { this.parked.take(c); this.cars.push(c); }
     for (const c of this.cars) {
       const t = touch(own, c); if (!t) continue; const share = c.mass / (c.mass + own.mass), vn = strike(own, c, t); own.x -= t.nx * t.depth * share; own.z -= t.nz * t.depth * share; c.x += t.nx * t.depth * (1 - share); c.z += t.nz * t.depth * (1 - share); if (!vn) continue;
       if (vn > 0.8) { this.loosen(c, vn); this.dent(c, vn * (1 - share), sideHit(c.yaw, t.nx, t.nz)); } else if (c.stun <= 0) c.v = Math.max(0, c.vx * Math.cos(c.yaw) + c.vz * Math.sin(c.yaw));
@@ -257,6 +297,6 @@ export class Traffic {
   }
 }
 /** A car of this kind that is nowhere yet. */
-function made(kind: number, color: number): TrafficCar {
+export function made(kind: number, color: number): TrafficCar {
   const sp = CARS[kind]; return { kind, color, x: 0, z: 0, yaw: 0, v: 0, vx: 0, vz: 0, spin: 0, stun: 0, marks: { front: 0, rear: 0, left: 0, right: 0 }, arcs: [], lanes: [], s: 0, from: null, wait: 0, brake: false, turn: 0, cruise: 1, roll: 0, len: sp.length, wid: sp.width, mass: sp.mass, steer: 0, patrol: false, chase: false, shift: 0 };
 }
