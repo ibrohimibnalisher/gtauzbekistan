@@ -46,7 +46,7 @@ export function showroomDialog(host: ShowroomHost, at: CarId, close: () => void)
   const rental = (car: CarSpec) => career.lacksToRent(car.id).level ? [h('small', {}, fill('rentLevel', { n: rentLevel(car.id) }))] : [h('button', { type: 'button', class: 'plain rent', click: () => rent(car) }, fill('rentFor', { sum: sum(career.rentCost(car.id)) }))];
   const giveBack = () => { host.command({ do: 'returnCar' }); said.textContent = ''; draw(); box.focus(); };
   const deal = (car: CarSpec) => {
-    const { id } = car, why = whyNot(career, id), mine = career.state.current === id;
+    const { id } = car, why = whyNot(career, id), mine = !career.borrowed && career.state.current === id;
     if (career.owns(id)) return [...(mine ? [h('small', {}, t('inThisCar'))] : []), h('button', { type: 'button', class: mine ? 'go' : 'plain', click: () => host.drive(id) }, t('start'))];
     const own = why.length ? why.map((line) => h('p', { class: 'why' }, line)) : [h('button', { type: 'button', class: 'go', click: () => buy(car) }, t('buyCar'))], { returnBill: bill } = career;
     if (career.rents(id)) return [h('small', {}, `${t('rented')}. ${fill('rentLeft', { time: minutes(career.state.rent!.until - career.state.day), sum: sum(career.rentCost(id)) })}`), h('button', { type: 'button', class: mine ? 'go' : 'plain', click: () => host.drive(id) }, t('start')), h('button', { type: 'button', class: 'plain rent back', click: giveBack }, bill ? fill('returnFor', { sum: sum(bill) }) : t('returnCar')), ...(why.length ? [] : own)];
