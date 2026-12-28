@@ -32,7 +32,7 @@ export type SimCommand =
   | { do: 'weather'; is: Weather }
   | { do: 'purchase'; good: string }
   | { do: 'door' | 'clearRoute' | 'left' | 'right' | 'hazard' | 'lights' | 'high' | 'cruise' | 'reset' | 'halt' };
-export type SimEvent = { type: 'crash'; speed: number } | { type: 'arrived' | 'rerouted' | 'noRoute' | 'backOnRoad' } | { type: 'leftCar' | 'gotIn' | 'doorsBlocked' | 'tooFast' } | { type: 'wentIn' | 'wentOut' | 'tookLift'; venue: Venue } | { type: 'bought'; good: Good } | CareerEvent | PlaceEvent | PatrolEvent | ModeEvent | Refusal;
+export type SimEvent = { type: 'crash'; speed: number; /** Where the two touched. */ x: number; z: number } | { type: 'arrived' | 'rerouted' | 'noRoute' | 'backOnRoad' } | { type: 'leftCar' | 'gotIn' | 'doorsBlocked' | 'tooFast' } | { type: 'wentIn' | 'wentOut' | 'tookLift'; venue: Venue } | { type: 'bought'; good: Good } | CareerEvent | PlaceEvent | PatrolEvent | ModeEvent | Refusal;
 /** `at` is where the car stood when the player left. */
 export interface SimOptions { career?: Career; places?: Place[]; at?: { x: number; z: number }; /** The kinds of car in the traffic, see castTraffic. */ cast?: number[] }
 export interface Lamps { on: boolean; high: boolean; left: boolean; right: boolean; hazard: boolean }
@@ -154,7 +154,7 @@ export class Sim {
     for (let i = this.traffic.cars.length - 1; i >= 0; i--) {
       const o = this.traffic.cars[i]; if (Math.hypot(o.x - p.x, o.z - p.z) >= 14) continue;
       // The patrol that stops the player stays, and moves back to make room.
-      if (o.chase) this.traffic.seat(o, arc, Math.max(0, s - 14)); else this.traffic.cars.splice(i, 1);
+      if (o === this.patrol.stop?.car) this.traffic.seat(o, arc, Math.max(0, s - 14)); else this.traffic.cars.splice(i, 1);
     }
   }
 
@@ -180,7 +180,7 @@ export class Sim {
     const c = this.car, kmh = Math.hypot(c.u, c.v) * 3.6, half = c.spec.length / 2, nose = { x: c.x + Math.cos(c.yaw) * half, z: c.z + Math.sin(c.yaw) * half };
     const light = (group: number, phase: number) => signalColor(group, phase, this.time);
     const booked = this.record.advance({ seconds: dt, days: dt / DAY_SECONDS }, { x: c.x, z: c.z, nose, kmh, impact: this.hit?.jolt ?? 0, side: this.hit?.side, effort: { throttle: c.gear < 0 ? this.controls.brake : this.controls.throttle, nitro: c.nitroOn } }, light);
-    const news: SimEvent[] = [...booked, ...this.patrol.update(dt, { x: c.x, z: c.z, yaw: c.yaw, nose, kmh, limit: this.limit, street: this.map.raw.names[this.street] ?? ['', '', ''] }, light, booked)];
+    const news: SimEvent[] = [...booked, ...this.patrol.update(dt, { x: c.x, z: c.z, yaw: c.yaw, half: [c.spec.length / 2, c.spec.width / 2], nose, kmh, limit: this.limit, street: this.map.raw.names[this.street] ?? ['', '', ''] }, light, booked)];
     this.events.push(...news, ...this.modes.step({ dt, x: c.x, z: c.z, yaw: c.yaw, nose, kmh, jolt: this.hit?.jolt ?? 0, ax: c.ax, ay: c.ay, slip: c.slip, nitro: c.nitroOn, limit: this.limit, lamps: this.lamps, signal: light, events: news }));
     // The rent ran out and the car went back.
     this.changeCar();
@@ -189,7 +189,7 @@ export class Sim {
     if (near) this.events.push({ type: 'placeEntered', place: near });
     this.near = near;
   }
-  private crash(hit: Hit | null) { if (!hit) return; const { speed } = hit; if (!this.hit || hit.jolt > this.hit.jolt) this.hit = hit; if (speed > 1 && this.crashWait <= 0) { this.events.push({ type: 'crash', speed }); this.crashWait = 0.25; if (speed > 3) this.cruise = null; } }
+  private crash(hit: Hit | null) { if (!hit) return; const { speed } = hit; if (!this.hit || hit.jolt > this.hit.jolt) this.hit = hit; if (speed > 1 && this.crashWait <= 0) { this.events.push({ type: 'crash', speed, x: hit.x, z: hit.z }); this.crashWait = 0.25; if (speed > 3) this.cruise = null; } }
   /** How the ground under the axles speeds the car up or holds it back. */
   private slope() { const f = this.field, c = this.car; if (!f) return 0; const a = c.spec.wheelbase / 2, x = Math.cos(c.yaw) * a, z = Math.sin(c.yaw) * a; return (-G * (f.height(c.x + x, c.z + z) - f.height(c.x - x, c.z - z))) / c.spec.wheelbase; }
   private walls() {

@@ -7,6 +7,7 @@ import { Audio } from './audio';
 import { CarPictures } from './car-pictures';
 import { CarModel, type LightState } from './car/model';
 import { Debris } from './car/debris';
+import { CrashView } from './crash-view';
 import { loadCar, loaded, unload, type ReadyCar } from './car/ready';
 import { carById, CARS, type CarSpec } from './car/specs';
 import type { Autosave } from './career/autosave';
@@ -104,7 +105,7 @@ export class Game implements Host {
     this.town = new Town(this.map, this.props, this.trees, TOUCH ? SIGHT.squares : CITY_REACH, [...lotLights(this.sim.places).map((l) => ({ ...l, power: 1 })), ...yardLights(this.yard.origin)], TOUCH); this.scene.add(this.town.group); await step(0.4); await this.town.open(x, z, (done) => step(0.4 + 0.42 * Math.min(1, done)));
     // One missing car does not keep the game from starting.
     const road = new Map<number, ReadyCar>(); let come = 0; lightPeople(TOUCH); await Promise.all([this.setCar(), loadPerson('hero').catch(() => {}), loadCar('malibor', 'light').catch(() => {}), ...this.cast.map((k) => loadCar(CARS[k].id, 'light').then((car) => { road.set(k, car); }, () => {}).then(() => step(0.82 + 0.08 * (++come / this.cast.length))))]);
-    this.cars = new TrafficView(Math.max(...TRAFFIC), road, !TOUCH); this.fx = new Effects(); this.posts = new CheckpointView(this.career.checkpoints); this.lots = new PlaceView(this.sim.places); this.stroll.outlook = () => this.outlook(); this.scene.add(this.stroll.group, this.lots.group, this.cars.group, this.patrols.group, this.riders.group, this.cast3d.group, this.streets.group, (this.examYard = new ExamView(this.yard.origin, this.trees)).group, this.fx.group, this.debris.group, this.posts.group, this.falling.group); await step(0.92);
+    this.cars = new TrafficView(Math.max(...TRAFFIC), road, !TOUCH); this.fx = new Effects(); this.posts = new CheckpointView(this.career.checkpoints); this.lots = new PlaceView(this.sim.places); this.stroll.outlook = () => this.outlook(); this.scene.add(this.stroll.group, this.lots.group, this.cars.group, this.patrols.group, this.riders.group, this.cast3d.group, this.streets.group, (this.examYard = new ExamView(this.yard.origin, this.trees)).group, this.fx.group, this.debris.group, this.crashes.group, this.posts.group, this.falling.group); await step(0.92);
     this.sim.command({ do: 'traffic', count: TRAFFIC[this.settings.traffic] }); this.quality(); this.light(); this.applyWeather(); this.audio.muted = !this.settings.sound; this.resize(); this.camYaw = this.sim.car.yaw;
     this.bind(); this.frame(0); await step(1);
   }
@@ -142,7 +143,7 @@ export class Game implements Host {
   }
   /** The paint a car really has; one the player does not own comes in its factory colour. */
   private color(id: CarId) { return this.career.state.cars[id]?.color ?? carById(id).colors[0]; }
-  private debris = new Debris();
+  private debris = new Debris(); private crashes = new CrashView();
   /** Shows a colour on the car in the menu before it is paid for. Lost on driving off or on looking at another car. */
   tryColor(color: number | null) { this.tried = color; if (this.model.spec.id === this.viewed) this.model.setColor(color ?? this.color(this.viewed)); }
   /** Puts the car on view into the scene, once its file has come. */
@@ -297,13 +298,16 @@ export class Game implements Host {
   }
 
   // ── one frame ──
+  /** The height of the ground under the player's car. */
+  private floor() { const g = this.sim.ground; return (g[0] + g[1] + g[2] + g[3]) / 4; }
   /** Answers everything the core reports with sound, dust and messages. */
   private happen(): SimEvent[] {
     const all = this.sim.drain(), c = this.sim.car;
+    for (const b of this.sim.traffic.bumps) { const far = Math.hypot(b.x - c.x, b.z - c.z); if (far > 150) continue; this.audio.crash(b.speed, 1 / (1 + (far / 18) ** 2)); this.crashes.burst(b.x, b.z, b.speed, 0, 0, 0); this.fx.puff(b.x, 0.5, b.z, Math.min(6, b.speed)); }
     for (const e of all) {
       if (isCareerEvent(e)) { const n = careerNotice(e); if (n) this.ui.notices.push(n); if (e.type === 'cleanKm') this.ui.careerGain(e.money); else if (e.type === 'salary' || e.type === 'fleetPaid') this.audio.chime(); else if (e.type === 'levelUp') this.audio.fanfare(); }
-      else if (e.type === 'crash') { this.audio.crash(e.speed); this.shake = Math.min(1, this.shake + e.speed * 0.05); this.fx.puff(c.x, 0.5, c.z, Math.min(10, e.speed)); }
-      else if (e.type === 'patrolDone') this.ui.toast(t('patrolDone'));
+      else if (e.type === 'crash') { this.audio.crash(e.speed); this.shake = Math.min(1, this.shake + e.speed * 0.05); const [vx, vz] = c.worldVelocity(), floor = this.floor(); this.fx.puff(e.x, floor + 0.5, e.z, Math.min(10, e.speed)); this.crashes.burst(e.x, e.z, e.speed, vx, vz, floor); if (e.speed <= 4 && Math.hypot(vx, vz) > 7) this.crashes.spark(e.x, floor + 0.45, e.z, 8, vx, vz, 1.5); }
+      else if (e.type === 'patrolDone' || e.type === 'patrolLost') this.ui.toast(t(e.type)); else if (e.type === 'patrolHunt') this.audio.chime([[392, 0], [330, 0.16], [262, 0.32]]);
       else if (isTaxiEvent(e)) { taxiNotices(e).forEach((n) => this.ui.notices.push(n)); if (e.type === 'taxiOffer') this.audio.chime([[880, 0], [1175, 0.14], [880, 0.28]]); else if (e.type === 'taxiBoarded') this.audio.chime([[520, 0]]); else if (e.type === 'taxiMood') this.audio.chime([[330, 0], [262, 0.12]]); else if (e.type === 'taxiPaid') { if (e.rankUp === null) this.audio.chime(); else this.audio.fanfare(); } else if (e.type === 'taxiPractised') this.audio.fanfare(); }
       else if (e.type === 'leftCar' || e.type === 'gotIn' || e.type === 'wentIn' || e.type === 'wentOut' || e.type === 'tookLift') { const w = this.walker; this.gaze = !w ? c.yaw : e.type === 'leftCar' ? c.yaw : w.yaw; this.camYaw = c.yaw; this.look.yaw = this.look.pitch = 0; this.pull = 1; this.fresh = true; this.audio.chime([[e.type === 'gotIn' || e.type === 'leftCar' ? 180 : 420, 0]]); }
       else if (e.type === 'tooFast' || e.type === 'doorsBlocked' || e.type === 'bought') { this.ui.notices.push(walkNotice(e)!); if (e.type === 'bought') { this.audio.chime(); if (e.good.coat !== undefined) this.settings.coat = e.good.coat; this.keep(); } }
@@ -354,14 +358,14 @@ export class Game implements Host {
     if (this.story.still && this.mode !== 'menu') this.zoom(this.cast3d.film(this.camera, this.map, this.story, c, this.walker), 0); else if (this.walker && this.mode !== 'menu') this.follow(this.walker, dt, back); else this.place(x, z, yaw, dt, lookX, back);
     const dir = this.camera.getWorldDirection(new V()), f = new V(x, 0, z).addScaledVector(new V(dir.x, 0, dir.z).normalize(), this.seen === 'cabin' || this.seen === 'hood' ? 45 : 32);
     this.sky.update(dt, this.mode === 'menu' ? new V(x, 0, z) : this.walker ? new V(me.x, 0, me.z).addScaledVector(new V(dir.x, 0, dir.z).normalize(), 22) : f); this.renderer.toneMappingExposure = 0.92 + this.sky.night * 0.35; this.bloom.strength = 0.1 + this.sky.night * 0.3;
-    this.props.update(sim.time); this.props.near(this.camera.position, TOUCH ? SIGHT.props : this.sight); this.trees.update(this.camera.position, dir); this.lots.update(this.camera.position, this.clock, this.mode !== 'menu'); this.cars.update(sim.traffic.cars, TOUCH ? { at: this.camera.position, dir, reach: SIGHT.cars } : undefined); this.rivals?.update(this.field3d, TOUCH ? { at: this.camera.position, dir, reach: SIGHT.cars } : undefined); this.streets.update(this.mode === 'drive' ? dt : 0, this.race.heat?.track ?? null, this.race.on ? [c, ...this.race.racers.map((r) => r.body)] : []); this.examYard.update(this.mode === 'drive' ? dt : 0, this.yard, true, this.clock); this.patrols.update(sim.traffic.cars, sim.time); this.riders.update(this.mode === 'drive' ? dt : 0, this.mission, sim.car, this.model, this.camera.position, this.mode !== 'menu'); this.debris.update(this.mode === 'pause' ? 0 : dt, c.x, c.z); this.fx.update(dt, sim, this.mode === 'drive'); if (this.mode !== 'pause') this.posts.update(dt, this.camera.position);
+    this.props.update(sim.time); this.props.near(this.camera.position, TOUCH ? SIGHT.props : this.sight); this.trees.update(this.camera.position, dir); this.lots.update(this.camera.position, this.clock, this.mode !== 'menu'); this.cars.update(sim.traffic.cars, TOUCH ? { at: this.camera.position, dir, reach: SIGHT.cars } : undefined); this.rivals?.update(this.field3d, TOUCH ? { at: this.camera.position, dir, reach: SIGHT.cars } : undefined); this.streets.update(this.mode === 'drive' ? dt : 0, this.race.heat?.track ?? null, this.race.on ? [c, ...this.race.racers.map((r) => r.body)] : []); this.examYard.update(this.mode === 'drive' ? dt : 0, this.yard, true, this.clock); this.patrols.update(sim.traffic.cars, sim.time); this.patrols.walk(this.mode === 'menu' ? null : sim.patrol.inspector, !!sim.patrol.stop, this.mode === 'drive' ? dt : 0); this.riders.update(this.mode === 'drive' ? dt : 0, this.mission, sim.car, this.model, this.camera.position, this.mode !== 'menu'); this.debris.update(this.mode === 'pause' ? 0 : dt, c.x, c.z); this.crashes.update(this.mode === 'pause' ? 0 : dt, c.x, c.z); this.fx.update(dt, sim, this.mode === 'drive'); if (this.mode !== 'pause') this.posts.update(dt, this.camera.position);
     this.falling.update(this.mode === 'pause' ? 0 : dt, this.camera.position, this.seen === 'cabin' && this.mode !== 'menu' ? 2.6 : 0.5, this.sky.fog.color);
     const blink = this.blink(), k = sim.controls, inside = this.seen === 'cabin' || !!this.walker?.inside; this.audio.frame({ rpm: c.rpm, throttle: c.gear < 0 ? k.brake : k.throttle, speed: Math.hypot(c.u, c.v), slip: c.slip, horn: this.horn, blink: blink.any, nitro: c.nitroOn, inside, idle: this.mode !== 'drive' || !!this.walker, siren: this.siren(), rain: sim.weather === 'rain' ? 1 : 0 });
     if (this.mode !== 'menu' && (this.hudWait -= dt) <= 0) { this.hudWait = 1 / 40; this.ui.careerFrame(); this.ui.taxiFrame(); this.ui.raceFrame(); this.ui.examFrame(); this.ui.storyFrame(); this.ui.patrolFrame(sim.patrol.stop); this.ui.walkFrame(1 / 40, c.kmh); const w = this.walker; const l = sim.lamps; this.ui.frame({ x: w ? me.x : x, z: w ? me.z : z, yaw: w ? (w.inside ? w.inside.venue.heading + Math.PI : w.yaw) : yaw, kmh: w ? 0 : Math.hypot(c.u, c.v) * 3.6, rpm: c.rpm, redline: c.spec.redline, gear: this.gear(), nitro: c.nitro, limit: this.race.on ? 0 : this.yard.on ? this.yard.limit : sim.limit, street: this.yard.on ? t('yardName') : sim.street >= 0 ? this.map.raw.names[sim.street][li()] : '', route: sim.route, at: sim.at, turn: sim.turn, tells: { left: blink.left, right: blink.right, hazard: l.hazard && blink.phase, lights: l.on, high: l.high }, cruise: sim.cruise, racing: this.race.on, yard: this.yard.on ? this.yard : null, cars: this.yard.on ? [] : this.race.on ? this.race.racers.map((r) => r.body) : sim.traffic.cars }); }
     this.lens3d.scene = room ? this.stroll.room : this.scene; this.pictures.update(); if (TOUCH && !this.bloom.enabled) this.renderer.render(this.lens3d.scene, this.camera); else this.composer.render(dt);
   }
   /** Loudness of the siren of a patrol that is stopping the player. It falls silent once both stand. */
-  private siren() { const s = this.sim.patrol.stop; return s && s.phase !== 'writing' ? 1 / (1 + (Math.hypot(s.car.x - this.sim.car.x, s.car.z - this.sim.car.z) / 25) ** 2) : 0; }
+  private siren() { const s = this.sim.patrol.stop; return s && (s.phase === 'signal' || s.phase === 'hunt' || s.phase === 'waiting' && s.car.v > 1) ? 1 / (1 + (Math.hypot(s.car.x - this.sim.car.x, s.car.z - this.sim.car.z) / 25) ** 2) : 0; }
   private gear() { const c = this.sim.car; return c.gear < 0 ? 'R' : c.kmh < 0.5 && !this.sim.controls.throttle ? 'N' : String(c.gear); }
   private blink() { const l = this.sim.lamps, phase = this.sim.time % 0.72 < 0.4; return { phase, left: phase && (l.left || l.hazard), right: phase && (l.right || l.hazard), any: this.mode === 'drive' && (l.left || l.right || l.hazard) }; }
   private drawCar(x: number, z: number, yaw: number, dt: number) {

@@ -42,10 +42,14 @@ export const PATROL = {
   calm: 1.5,
   /** Driving on for this long or this far after the signal counts as refusing to stop. */
   patience: 30, chase: 600,
+  /** After that they hunt the player, with a second car that tries to get in front. They give up after `hunt`, or once nobody has seen the player for `lost`, nobody nearer than `far`. The fines go by the number plate then. */
+  hunt: 90, lost: 7, far: 130,
   /** From this share of that on, a stop broken off by a jump, a reload or an empty road counts as refused, too. */
   refusing: 0.5,
-  /** The fine is written once the player has stood this long with the patrol standing within `reach`; if it cannot get there, after `wait`. */
-  writing: 3, reach: 25, wait: 18,
+  /** The inspector gets out once the patrol stands within `reach`, comes to the driver's window at `walk` m/s, greets and asks for the licence, and writes the fine. If they cannot get there, it is written after `wait` without them. */
+  reach: 25, walk: 1.7, greeting: 2.6, writing: 3.4, wait: 34,
+  /** Whoever drives off faster than this, km/h, while the inspector is out of the car, refuses to stop. */
+  bolt: 6,
   /** No patrol signals again this soon after a stop. */
   pause: 20,
 };
@@ -79,7 +83,7 @@ export const EMPTY_TANK_POWER = 0.25;
 /** Hits softer than this, in m/s, leave no mark. */
 export const SOFT_HIT = 2;
 /** Damage from 0 to 1 per (m/s over a soft hit) squared. */
-export const DAMAGE_RATE = 0.0015;
+export const DAMAGE_RATE = 0.002;
 /** Touches this close together, in seconds, are one hit: a long scrape costs what its hardest moment does. */
 export const HIT_PAUSE = 0.6;
 /** Share of the power and of the grip a wrecked car loses. */

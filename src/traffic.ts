@@ -18,6 +18,8 @@ export interface TrafficCar extends Body { kind: number; v: number;
   patrol: boolean; chase: boolean;
   /** What a patrol does about a player who flees: hangs on behind, or gets past and slows down in front. */
   hunt?: 'follow' | 'block';
+  /** It stays where it is while the inspector is out of it. */
+  halt?: boolean;
   /** Somebody else who follows the player, no faster than this in m/s. */
   pace?: number;
   /** Metres to the right of its lane, to give way or to drive round something. */
@@ -50,7 +52,7 @@ const STEP = 1.5, POINTS = 60;
 /** A junction ahead: how far to its middle and to where one waits for it. `right`: the higher goes first. */
 interface Way { m: Movement; d: number; stop: number; right: number }
 /** What a driver sees ahead and has made up their mind about. */
-interface Mind { x: Float32Array; z: Float32Array; h: Float32Array; n: number; ways: Way[]; /** Metres from the nose to a red light. */ red: number; /** Metres to where the way ends. */ end: number; scale: number; /** Junctions this car may cross now, and how far it has to go until its tail is out of them. */ held: { m: Movement; left: number; age: number }[]; /** Seconds until it looks again whether a junction is free. */ look: number; /** The most it may drive before it is past what stands in its way. */ most: number; /** Too close to what stands in its way to get round it, so it rolls back a little, or stays when somebody stands behind. */ near: '' | 'back' | 'stay'; /** It waits at the line for others who are going through. */ turn: boolean }
+interface Mind { x: Float32Array; z: Float32Array; h: Float32Array; n: number; ways: Way[]; /** Metres from the nose to a red light. */ red: number; /** Metres to where the way ends. */ end: number; scale: number; /** Junctions this car may cross now, and how far it has to go until its tail is out of them. */ held: { m: Movement; left: number; age: number }[]; /** Seconds until it looks again whether a junction is free. */ look: number; /** The most it may drive before it is past what stands in its way. */ most: number; /** Too close to what stands in its way to get round it, so it rolls back a little, or stays when somebody stands behind. */ near: '' | 'back' | 'stay'; /** Seconds until a hunter looks for the way again, and whether it has to turn round for it. */ plan: number; turning: boolean; /** It waits at the line for others who are going through. */ turn: boolean }
 /** Something standing or driving near a car, as seen from its lane: metres ahead and metres to the right. */
 interface Seen { d: number; off: number }
 /** Speed in a bend is held to this sideways push, m/s². */
@@ -62,10 +64,10 @@ const WRECK = { jolt: 6.5, damage: 0.45 };
 export class Traffic {
   readonly cars: TrafficCar[] = []; target = 40; enabled = true; /** The streets are closed for a race. */ closed = false; /** The player stands at the roadside with a patrol: drive round both. */ pass = false; /** The player on foot in the street. */ walker: { x: number; z: number } | null = null;
   /** Hits among the others since the last step. */ readonly bumps: Bump[] = []; /** How long the player's car has stood. */ private still = 0;
-  private plan = 0; private turning = false; /** Where cars may join: streets near the player, looked up again after some way. */ private streets: Arc[] = []; private from = { x: Infinity, z: 0 };
+  /** An inspector on foot beside a stopped car. */ afoot: { x: number; z: number } | null = null; /** Where cars may join: streets near the player, looked up again after some way. */ private streets: Arc[] = []; private from = { x: Infinity, z: 0 };
   private small: number[]; private big: number[]; private minds = new WeakMap<TrafficCar, Mind>(); private readonly lanes: Lanes;
   constructor(private map: CityMap, private rnd: () => number = Math.random, readonly cast: readonly number[] = EVERYDAY) { this.small = cast.filter((k) => !BIG[k]); this.big = cast.filter((k) => BIG[k]); this.lanes = new Lanes(map); }
-  private mind(c: TrafficCar): Mind { let m = this.minds.get(c); if (!m) this.minds.set(c, (m = { x: new Float32Array(POINTS), z: new Float32Array(POINTS), h: new Float32Array(POINTS), n: 0, ways: [], red: Infinity, end: Infinity, scale: 1, held: [], look: 0, most: Infinity, near: '', turn: false })); return m; }
+  private mind(c: TrafficCar): Mind { let m = this.minds.get(c); if (!m) this.minds.set(c, (m = { x: new Float32Array(POINTS), z: new Float32Array(POINTS), h: new Float32Array(POINTS), n: 0, ways: [], red: Infinity, end: Infinity, scale: 1, held: [], look: 0, most: Infinity, near: '', plan: 0, turning: false, turn: false })); return m; }
   private lookRound(x: number, z: number) {
     if (Math.hypot(x - this.from.x, z - this.from.z) < 40) return; this.from = { x, z };
     this.streets = this.map.edgesIn(x - JOIN, z - JOIN, x + JOIN, z + JOIN).filter((e) => driven(e) && e.len > 12).flatMap((e) => this.map.arcsOf[e.id]);
@@ -88,7 +90,7 @@ export class Traffic {
   }
   /** A patrol is only ever the next car to join, so chance alone decides where it drives. */
   private get needsPatrol() { return this.cars.filter((c) => c.patrol).length < Math.max(1, Math.round(this.target / PATROL.carsPerPatrol)); }
-  reset() { this.cars.length = 0; this.pass = false; }
+  reset() { this.cars.length = 0; this.pass = false; this.afoot = null; }
   private arcAt(at: { x: number; z: number; yaw: number }, r: number) {
     const n = this.map.nearest(at.x, at.z, r, (e) => e.cls !== SERVICE); if (!n) return null; const turned = (a: Arc) => Math.abs(wrap(along(a, a.dir ? a.edge.len - n.s : n.s).h - at.yaw)), arc = [...this.map.arcsOf[n.edge.id]].sort((a, b) => turned(a) - turned(b))[0]; return { arc, s: arc.dir ? n.edge.len - n.s : n.s, turned: turned(arc) };
   }
@@ -105,21 +107,21 @@ export class Traffic {
 
   update(dt: number, time: number, me: CarBody) {
     const fx = Math.cos(me.yaw), fz = Math.sin(me.yaw), eye = this.walker ?? me; const open = this.enabled && !this.closed; if (!open && this.cars.length) this.cars.splice(0, Infinity, ...this.cars.filter((c) => c.pace)); this.bumps.length = 0; this.still = Math.hypot(me.u, me.v) < 1 ? this.still + dt : 0;
-    for (let i = this.cars.length - 1; i >= 0; i--) { const c = this.cars[i], dx = c.x - eye.x, dz = c.z - eye.z, d = Math.hypot(dx, dz); if (!c.chase && (d > 380 || ((c.wait > 40 || c.stun === Infinity || (this.mind(c).end < 12 && c.wait > 4)) && d > 70 && (d > 200 || dx * fx + dz * fz < 0)))) this.cars.splice(i, 1); }
+    for (let i = this.cars.length - 1; i >= 0; i--) { const c = this.cars[i], dx = c.x - eye.x, dz = c.z - eye.z, d = Math.hypot(dx, dz); if (!c.chase && !c.halt && (d > 380 || ((c.wait > 40 || c.stun === Infinity || (this.mind(c).end < 12 && c.wait > 4)) && d > 70 && (d > 200 || dx * fx + dz * fz < 0)))) this.cars.splice(i, 1); }
     if (open) { const first = this.cars.length === 0; for (let n = 0; n < (first ? this.target : 1) && this.cars.length < this.target; n++) this.spawn(eye.x, eye.z, fx, fz, first); }
     // Everybody looks first and drives then, so that nobody at a junction acts on what another one meant a moment ago.
     for (const c of this.cars) if (c.stun <= 0) this.think(c, dt, time, me); for (const c of this.cars) if (c.stun > 0) this.skid(c, dt); else this.drive(c, dt, me);
   }
   /** Keeps a chasing patrol's way leading to the player, and turns it round when the player drives the other way. */
   private pursue(c: TrafficCar, me: CarBody) {
-    const way = wayTo(this.map, c.arcs[0], c.s, me); this.turning = !!way && way[0] !== c.arcs[0]; if (!way) return;
-    if (this.turning) { if (c.v > 4) return; this.turning = false; c.s = c.arcs[0].edge.len - c.s; c.shift = 0; c.from = null; }
+    const way = wayTo(this.map, c.arcs[0], c.s, me); this.mind(c).turning = !!way && way[0] !== c.arcs[0]; if (!way) return;
+    if (this.mind(c).turning) { if (c.v > 4) return; this.mind(c).turning = false; c.s = c.arcs[0].edge.len - c.s; c.shift = 0; c.from = null; }
     const held = this.mind(c).held; for (let i = held.length - 1; i >= 0; i--) if (way.includes(held[i].m.from)) held.splice(i, 1); c.lanes = way.map((a, i) => Math.min(c.lanes[i] ?? c.lanes[c.lanes.length - 1], this.lanes.count(a) - 1)); c.arcs = way;
   }
 
   // ── what a driver sees ──
   private think(c: TrafficCar, dt: number, time: number, me: CarBody) {
-    if (c.chase && (this.plan -= dt) <= 0) { this.plan = this.turning ? 0.1 : 0.4; this.pursue(c, me); }
+    if (c.chase && (this.mind(c).plan -= dt) <= 0) { this.mind(c).plan = this.mind(c).turning ? 0.1 : 0.4; this.pursue(c, me); }
     const m = this.mind(c), { arcs, lanes } = c, front = c.len / 2, reach = Math.min((POINTS - 7) * STEP, Math.max(36, 14 + c.v * 2.6)); let left = -c.s; for (const a of arcs) left += a.edge.len;
     while (left < 100) { const next = this.choose(arcs[arcs.length - 1], lanes[lanes.length - 1], BIG[c.kind]); if (!next) break; arcs.push(next.arc); lanes.push(next.lane); left += next.arc.edge.len; }
     m.n = 0; m.ways.length = 0; m.red = Infinity; m.end = Infinity; let i = 0, s = c.s, shut = false, curves = this.lanes.curves(arcs, lanes, 0, c.from);
@@ -143,9 +145,10 @@ export class Traffic {
     const mine = this.place(c, me.x, me.z), close = Math.abs(me.x - c.x) + Math.abs(me.z - c.z) < 120; if (close && slow && !c.chase && (this.pass || (this.still > 4 && this.mind(c).red > mine.d + 30))) blocks.push({ ...mine, w: (c.wid + me.spec.width) / 2 + 0.5, l: (c.len + me.spec.length) / 2 });
     if (c.chase && close) aim = c.hunt === 'block' ? (mine.d > -9 ? (mine.off - left > 2.6 ? mine.off - 2.4 : mine.off + 2.4) : mine.off) : slow ? right : mine.off;
     else if (close && mine.d > 0 && mine.d < 45 && !slow && Math.cos(me.yaw - c.yaw) < -0.6 && Math.abs(mine.off) < 1.8) aim = right; // the player comes head-on
+    if (this.afoot && !c.halt) { const w = this.place(c, this.afoot.x, this.afoot.z); blocks.push({ ...w, w: c.wid / 2 + 1, l: c.len / 2 + 0.3 }); }
     if (this.walker && c.wait > 3) { const w = this.place(c, this.walker.x, this.walker.z); blocks.push({ ...w, w: c.wid / 2 + 0.8, l: c.len / 2 }); }
     for (const o of this.cars) { if (o === c || Math.abs(o.x - c.x) + Math.abs(o.z - c.z) > 70) continue; const v = Math.cos(o.yaw - c.yaw);
-      if ((o.stun > 0 && Math.hypot(o.vx, o.vz) < 1.5) || (this.pass && o.chase && o.v < 1) || (c.chase && v > 0.5 && o.v < c.v - 1 && !o.chase)) { const cross = Math.abs(Math.sin(o.yaw - c.yaw)); blocks.push({ ...this.place(c, o.x, o.z), w: (c.wid + o.wid * (1 - cross) + o.len * cross) / 2 + 0.5, l: (c.len + o.len) / 2 }); }
+      if ((o.stun > 0 && Math.hypot(o.vx, o.vz) < 1.5) || (this.pass && (o.chase || o.halt) && o.v < 1) || (c.chase && v > 0.5 && o.v < c.v - 1 && !o.chase)) { const cross = Math.abs(Math.sin(o.yaw - c.yaw)); blocks.push({ ...this.place(c, o.x, o.z), w: (c.wid + o.wid * (1 - cross) + o.len * cross) / 2 + 0.5, l: (c.len + o.len) / 2 }); }
       else if (o.chase && !o.pace && o.v > 3 && !c.chase && v > 0.7) { const p = this.place(c, o.x, o.z); if (p.d < 0 && p.d > -45 && Math.abs(p.off) < 7) aim = Math.min(1, right); } }
     const ahead = blocks.filter((b) => b.d > -b.l - 0.5 && b.d < 45), clear = (to: number) => ahead.every((b) => Math.abs(b.off - to) >= b.w - 0.02); aim = Math.max(left, Math.min(right, aim));
     const m = this.mind(c); // Until it is beside whatever stands there, a car goes no faster than it can stop.
@@ -177,11 +180,11 @@ export class Traffic {
   // ── driving ──
   private drive(c: TrafficCar, dt: number, me: CarBody) {
     const m = this.mind(c), front = c.len / 2, to = (m.most = Infinity, this.aside(c, me)), [mvx, mvz] = me.worldVelocity(), mine = Math.hypot(mvx, mvz), far = Math.hypot(me.x - c.x, me.z - c.z), /** Metres to the side for each metre ahead. */ steep = c.v < 3 ? 0.5 : 0.28; let gap = Math.max(0.01, Math.min(m.red, m.end - front - 2)), other = 0, room = 2.2;
-    let want = (Math.min(c.arcs[0].edge.speed, BIG[c.kind] ? 45 : 62) / 3.6) * c.cruise; if (c.chase) want = this.turning ? 2 : Math.min(c.pace ?? (c.hunt ? 42 : 30), mine + Math.max(5, far * 0.35));
+    let want = (Math.min(c.arcs[0].edge.speed, BIG[c.kind] ? 45 : 62) / 3.6) * c.cruise; if (c.chase) want = this.mind(c).turning ? 2 : Math.min(c.pace ?? (c.hunt ? 42 : 30), mine + Math.max(5, far * 0.35));
     // The way as it will be driven: from where the car is now over to where it should be.
     for (let i = 0; i < m.n; i++) { const o = c.shift + Math.max(-steep * i * STEP, Math.min(steep * i * STEP, to - c.shift)); if (o) { m.x[i] -= Math.sin(m.h[i]) * o; m.z[i] += Math.cos(m.h[i]) * o; } }
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (let i = 0; i < m.n; i++) { const x = m.x[i], z = m.z[i]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
-    want = Math.min(want, m.most); for (let i = 1; i + 2 < m.n; i++) { const bend = Math.abs(wrap(m.h[i + 2] - m.h[i - 1])) / (3 * STEP); if (bend > 0.02) want = Math.min(want, Math.sqrt((BEND * (c.chase ? 2.2 : 1)) / bend + 2 * (c.chase ? 3.5 : 1.8) * Math.max(0, i - 1) * STEP)); }
+    want = Math.min(want, m.most); if (c.halt) want = 0; for (let i = 1; i + 2 < m.n; i++) { const bend = Math.abs(wrap(m.h[i + 2] - m.h[i - 1])) / (3 * STEP); if (bend > 0.02) want = Math.min(want, Math.sqrt((BEND * (c.chase ? 2.2 : 1)) / bend + 2 * (c.chase ? 3.5 : 1.8) * Math.max(0, i - 1) * STEP)); }
     c.turn = 0; const next = m.ways[0]; if (next && next.d < 38 && Math.abs(next.m.turn) > 0.6) c.turn = Math.sign(next.m.turn); else if (Math.abs(to - c.shift) > 0.8) c.turn = Math.sign(to - c.shift);
     for (let i = 0; i < m.ways.length; i++) {
       const w = m.ways[i], q = w.stop - front - 0.3; const at = m.held.findIndex((x) => x.m === w.m); if (at >= 0) { if (i || q < 0.5 || c.wait < 2 || m.held[at].age < 3 || c.chase || m.held.some((x) => !m.ways.some((y) => y.m === x.m))) continue; m.held.length = 0; m.look = 1; } // whoever cannot get there lets others go
@@ -199,12 +202,14 @@ export class Traffic {
     };
     m.look -= dt; let first = true; for (const o of this.cars) { if (o === c) { first = false; continue; } const loose = o.stun > 0, cross = Math.abs(Math.cos(o.yaw - c.yaw)) < 0.7; if (!loose && cross && c.wait > 5 && o.wait > c.wait) continue; test(o.x, o.z, o.yaw, loose ? o.vx : Math.cos(o.yaw) * o.v, loose ? o.vz : Math.sin(o.yaw) * o.v, o.len, o.wid, o.len > 6.5 ? 5 : 3, first, loose ? 5.5 : o.shift < -1.2 && Math.cos(o.yaw - c.yaw) < -0.7 ? 11 : 2.2); }
     if (c.chase && !c.hunt) { // stop a little behind the player wherever on the road that is, and wait when the player is behind
-      const b = this.place(c, me.x, me.z), on = (me.x - c.x) * Math.cos(c.yaw) + (me.z - c.z) * Math.sin(c.yaw); if (on < -2 && on > -60 && Math.cos(me.yaw - c.yaw) > 0.5) want = 0; else if (b.d > 0 && Math.abs(b.off) < 6) { const g = Math.max(0.01, b.d - front - me.spec.length / 2 - 3); if (g < gap) { gap = g; other = Math.max(0, me.u); } }
-    } else if (c.hunt === 'block' && far < 40) { const b = this.place(c, me.x, me.z); if (b.d < -front) want = Math.min(want, b.d < -7 ? Math.max(0, me.u - 5) : me.u + 3); else want = me.u + 9; }
+      const b = this.place(c, me.x, me.z), on = (me.x - c.x) * Math.cos(c.yaw) + (me.z - c.z) * Math.sin(c.yaw); if (on < -2 && on > -90 && Math.cos(me.yaw - c.yaw) > 0.5) want = 0; else if (b.d > 0 && Math.abs(b.off) < 6) { const g = Math.max(0.01, b.d - front - me.spec.length / 2 - 3); if (g < gap) { gap = g; other = Math.max(0, me.u); } }
+    } else if (c.hunt === 'block' && far < 40) { const b = this.place(c, me.x, me.z); if (b.d < -front) want = Math.min(want, b.d < -5.5 ? Math.max(0, me.u - 6) : me.u + 3); else want = me.u + 9; }
     if (!(c.hunt === 'block' && far < 14)) { test(me.x, me.z, me.yaw, mvx, mvz, me.spec.length, me.spec.width, 3, true, this.still > 4 ? 5.5 : 2.8); if (mine > 3 && c.v > 3 && !c.chase && Math.abs(Math.cos(me.yaw - c.yaw)) < 0.7) for (const t of [0.6, 1.2]) test(me.x + mvx * t, me.z + mvz * t, me.yaw, mvx, mvz, me.spec.length, me.spec.width, 2, true, 2.2); }
+    if (this.afoot && !c.halt) test(this.afoot.x, this.afoot.z, c.yaw, 0, 0, 0.6, 0.7, 1, true, 3);
     if (this.walker) test(this.walker.x, this.walker.z, c.yaw, 0, 0, 0.6, 0.9, 1, true, 2);
-    const dv = c.v - other, star = room + Math.max(0, c.v * (c.chase ? 0.6 : 1.15) + (c.v * dv) / (2 * Math.sqrt(c.chase ? 14 : 1.7 * 2.6))), pull = c.chase ? (c.hunt ? 5 : 3.6) : 1.7; let acc = pull * (1 - Math.pow(c.v / Math.max(0.5, want), 4) - (gap < 900 ? (star / Math.max(0.3, gap)) ** 2 : 0)); acc = Math.max(-8.5, Math.min(pull, acc));
+    const dv = c.v - other, star = room + Math.max(0, c.v * (c.hunt ? 0.35 : c.chase ? 0.6 : 1.15) + (c.v * dv) / (2 * Math.sqrt(c.chase ? 14 : 1.7 * 2.6))), pull = c.chase ? (c.hunt ? 5 : 3.6) : 1.7; let acc = pull * (1 - Math.pow(c.v / Math.max(0.5, want), 4) - (gap < 900 ? (star / Math.max(0.3, gap)) ** 2 : 0)); acc = Math.max(-8.5, Math.min(pull, acc));
     c.brake = acc < -0.7 || c.v < 0.2; c.v = Math.max(0, c.v + acc * dt); if (gap < 0.5 && c.v < 1.5) c.v = 0; c.wait = c.v < 0.4 ? c.wait + dt : Math.max(0, c.wait - dt * 3);
+    if (c.halt) c.v = Math.max(0, c.v - 6 * dt);
     if (m.near) { c.v = m.near === 'back' ? -0.9 : 0; c.brake = c.v === 0; }
     const gone = c.v * dt; if (!m.near) c.shift += Math.max(-steep * gone, Math.min(steep * gone, to - c.shift)); for (let i = m.held.length - 1; i >= 0; i--) if ((m.held[i].age += dt, m.held[i].left -= gone) < 0) m.held.splice(i, 1);
     c.s = Math.max(0, c.s + gone / m.scale); this.goOn(c);
@@ -228,7 +233,7 @@ export class Traffic {
     let lane = 0, off = Infinity; for (let l = 0; l < this.lanes.count(p.arc); l++) { const q = this.lanes.at(p.arc, l, p.s), o = (c.z - q.z) * Math.cos(q.h) - (c.x - q.x) * Math.sin(q.h); if (Math.abs(o) < Math.abs(off)) { off = o; lane = l; } } if (Math.abs(off) > 7 && !c.chase) { c.stun = Infinity; return; }
     c.arcs = [p.arc]; c.lanes = [lane]; c.s = p.s; c.from = null; c.shift = off; c.wait = 0;
   }
-  private dent(c: TrafficCar, jolt: number, side: Side) { c.marks[side] = Math.min(1, c.marks[side] + 0.008 * Math.max(0, jolt - 1) ** 2); if (!c.chase && (jolt > WRECK.jolt || c.marks[side] > WRECK.damage)) c.stun = Infinity; }
+  private dent(c: TrafficCar, jolt: number, side: Side) { c.marks[side] = Math.min(1, c.marks[side] + 0.013 * Math.max(0, jolt - 1) ** 2); if (!c.chase && (jolt > WRECK.jolt || c.marks[side] > WRECK.damage)) c.stun = Infinity; }
   /** Leaves a car to its momentum. */
   private loosen(c: TrafficCar, speed: number) { this.mind(c).held.length = 0; c.stun = Math.max(c.stun, c.chase ? 0.8 : 2 + Math.min(4, speed * 0.6)); }
   /** Contact between the player's car and the traffic, and of cars that were hit with others. Returns the hardest hit on the player, or null. */

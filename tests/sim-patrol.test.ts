@@ -39,7 +39,7 @@ describe('patrol', () => {
     expect(ev.filter((e) => e.type === 'patrolSignal')).toMatchObject([{ offence: 'speeding', limit: 60 }]); expect(sim.patrol.stop).toMatchObject({ offence: 'speeding', phase: 'signal' }); expect(fines(ev)).toEqual([]);
   });
   it('writes the fine and its reason to the same record once the player has pulled over, then lets them go', () => {
-    const { sim, patrol, drive, at } = scene(); drive(3, 90); drive(1.5, 40, at.side + 0.8); const ev = drive(16, 0);
+    const { sim, patrol, drive, at } = scene(); drive(3, 90); drive(1.5, 40, at.side + 0.8); const ev = drive(26, 0);
     expect(fines(ev)).toEqual(['speeding']); expect(sim.career.state.fines).toMatchObject([{ offence: 'speeding', limit: 60, amount: 3000, penaltyPoints: 2 }]);
     expect(types(ev)).toContain('patrolDone'); expect(sim.patrol.stop).toBeNull(); expect(patrol.chase).toBe(false); expect(sim.career.state.stop).toBeNull();
     expect(types(drive(4, 50))).not.toContain('patrolSignal');
@@ -49,13 +49,28 @@ describe('patrol', () => {
     for (let i = 0; i < 100 && sim.patrol.stop; i++) { ev.push(...drive(0.2, 0, side)); near = Math.min(near, Math.hypot(patrol.x - sim.car.x, patrol.z - sim.car.z)); }
     expect(near).toBeLessThan(16); expect(near).toBeGreaterThan(5); expect(types(ev)).not.toContain('crash');
   });
-  it('fines a player who drives on twice, and then gives up', () => {
-    const { sim, patrol, drive } = scene(), ev = drive(28, 90);
-    expect(fines(ev)).toEqual(['speeding', 'ignoredStop']); expect(sim.career.state.penaltyPoints).toBe(6); expect(sim.patrol.stop).toBeNull(); expect(patrol.chase).toBe(false);
+  it('sends an inspector to the window on foot, who walks round the car and back to the patrol', () => {
+    const { sim, patrol, drive, at } = scene(); drive(3, 90); drive(1.5, 40, at.side + 0.8); const seen: string[] = []; let through = 0, window = Infinity;
+    for (let i = 0; i < 400; i++) {
+      drive(0.1, 0); const o = sim.patrol.inspector, c = sim.car, phase = sim.patrol.stop?.phase ?? 'over'; if (seen.at(-1) !== phase) seen.push(phase); if (!o) continue; expect(patrol.v).toBeLessThan(2);
+      const dx = o.x - c.x, dz = o.z - c.z, on = dx * Math.cos(c.yaw) + dz * Math.sin(c.yaw), off = dz * Math.cos(c.yaw) - dx * Math.sin(c.yaw); if (Math.abs(on) < c.spec.length / 2 && Math.abs(off) < c.spec.width / 2) through++; if (phase === 'writing') window = Math.hypot(on, off + c.spec.width / 2);
+    }
+    expect(seen).toEqual(['waiting', 'walking', 'greeting', 'writing', 'over']); expect(through).toBe(0); expect(window).toBeLessThan(1); expect(sim.patrol.inspector).toBeNull(); expect(patrol.halt).toBe(false);
+  });
+  it('hunts a player who does not stop with a second car, fines them twice, and gives up in the end', () => {
+    const { sim, patrol, drive } = scene(), ev = drive(28, 90); expect(types(ev)).toContain('patrolHunt'); expect(sim.traffic.cars.filter((c) => c.chase)).toHaveLength(2); expect(fines(ev)).toEqual([]);
+    ev.push(...drive(95, 10)); expect(fines(ev)).toEqual(['speeding', 'ignoredStop']); expect(types(ev)).toContain('patrolLost'); expect(sim.career.state.penaltyPoints).toBe(6); expect(sim.patrol.stop).toBeNull(); expect(patrol.chase).toBe(false);
     expect(types(ev).filter((t) => t === 'patrolSignal')).toHaveLength(1);
   });
+  it('fines a hunted player who stops after all for both, at the window', () => {
+    const { sim, drive } = scene(); drive(28, 90); const ev = drive(40, 0); expect(fines(ev)).toEqual(['speeding', 'ignoredStop']); expect(types(ev)).toContain('patrolDone'); expect(sim.traffic.cars.some((c) => c.chase)).toBe(false);
+  });
+  it('takes driving off from the inspector for a refusal', () => {
+    const { sim, drive, at } = scene(); drive(3, 90); drive(1.5, 40, at.side + 0.8); for (let i = 0; i < 300 && sim.patrol.stop?.phase !== 'greeting'; i++) drive(0.1, 0);
+    expect(types(drive(1, 60))).toContain('patrolHunt'); expect(sim.patrol.stop?.phase).toBe('hunt');
+  });
   it.each([[65.4, 1000], [80.4, 3000]])('prices %s km/h in a 60 zone by the speed driven, not by the rounded one on show', (kmh, amount) => {
-    const { sim, drive } = scene(); expect(types(drive(4, kmh))).toContain('patrolSignal'); drive(16, 0);
+    const { sim, drive } = scene(); expect(types(drive(4, kmh))).toContain('patrolSignal'); drive(26, 0);
     expect(sim.career.state.fines).toMatchObject([{ offence: 'speeding', kmh: Math.floor(kmh), amount }]);
   });
   it('leaves a careful driver alone, and one who slows down at once', () => {
@@ -73,23 +88,23 @@ describe('patrol', () => {
   });
   it('and when the patrol saw it first and a radar comes later', () => {
     const p = along(avenue, 200), radar: Checkpoint = { id: 'r', kind: 'radar', x: p.x, z: p.z, heading: p.h, halfWidth: 6, limit: 60, street: ['A', 'B', 'C'], post: p };
-    const { drive } = scene({ career: new Career([radar]) }), ev = drive(8, 90); expect(types(ev)).toContain('patrolSignal'); expect([...fines(ev), ...fines(drive(16, 0))]).toEqual(['speeding']);
+    const { drive } = scene({ career: new Career([radar]) }), ev = drive(8, 90); expect(types(ev)).toContain('patrolSignal'); expect([...fines(ev), ...fines(drive(26, 0))]).toEqual(['speeding']);
   });
   describe('and radars on the way', () => {
     const radars = (...at: number[]) => new Career(at.map((s): Checkpoint => { const p = along(avenue, s); return { id: `r${s}`, kind: 'radar', x: p.x, z: p.z, heading: p.h, halfWidth: 8, limit: 60, street: ['A', 'B', 'C'], post: p }; }));
     const amounts = (ev: SimEvent[]) => ev.flatMap((e) => (e.type === 'fined' && e.fine.offence === 'speeding' ? [e.fine.amount] : []));
     it('a signal for a little speeding does not pay for a lot of it', () => {
       const { sim, drive } = scene({ career: radars(250, 350) }), ev = drive(4, 67); expect(types(ev)).toContain('patrolSignal');
-      expect(amounts(drive(6, 140))).toEqual([8000, 8000]); expect(sim.patrol.stop).not.toBeNull(); expect(amounts(drive(18, 0))).toEqual([1000]);
+      expect(amounts(drive(6, 140))).toEqual([8000, 8000]); expect(sim.patrol.stop).not.toBeNull(); expect(amounts(drive(26, 0))).toEqual([1000]);
     });
     it('once the stop is over, a radar fines whoever still speeds', () => {
-      const { sim, drive } = scene({ career: radars(780) }); drive(4, 90); drive(24, 90); expect(sim.patrol.stop).toBeNull();
+      const { sim, drive } = scene({ career: radars(780) }); drive(4, 90); drive(22, 90); drive(92, 2); expect(sim.patrol.stop).toBeNull();
       expect(sim.career.state.fines.map((f) => f.offence)).toEqual(['speeding', 'ignoredStop']); expect(amounts(drive(8, 90))).toEqual([3000]);
     });
     it('a stop for a red light does not forgive speeding, during it or after', () => {
       const career = radars(200, 780), { sim, patrol, drive } = scene({ career }); drive(0.1, 50);
       career.signalStop({ offence: 'redLight', kmh: 50, limit: 60, street: ['A', 'B', 'C'] }); sim.patrol.stop = { ...career.state.stop!, car: patrol, phase: 'signal', left: 1 }; patrol.chase = true;
-      expect(amounts(drive(31, 90))).toEqual([3000, 3000]); expect(sim.patrol.stop).toBeNull();
+      expect(amounts(drive(31, 90))).toEqual([3000, 3000]);
     });
   });
   it('writes the fine at once, without the extra one, when the player jumps elsewhere on the map', () => {
@@ -99,11 +114,11 @@ describe('patrol', () => {
   it('keeps stopping a player who asks to be put back on the road', () => {
     const { sim, patrol, drive } = scene(); drive(4, 90); sim.command({ do: 'reset' });
     expect(fines(sim.drain())).toEqual([]); expect(sim.patrol.stop?.car).toBe(patrol); expect(sim.traffic.cars).toContain(patrol); expect(Math.hypot(patrol.x - sim.car.x, patrol.z - sim.car.z)).toBeGreaterThan(5);
-    const still = { throttle: 0, brake: 0, steer: 0, handbrake: true, nitro: false }, ev: SimEvent[] = []; for (let i = 0; i < 600; i++) { sim.step(1 / 30, still); ev.push(...sim.drain()); } expect(fines(ev)).toEqual(['speeding']);
+    const still = { throttle: 0, brake: 0, steer: 0, handbrake: true, nitro: false }, ev: SimEvent[] = []; for (let i = 0; i < 900; i++) { sim.step(1 / 30, still); ev.push(...sim.drain()); } expect(fines(ev)).toEqual(['speeding']);
   });
   it('fines the driver, not the car: changing cars during a stop changes nothing', () => {
     const career = new Career([]); career.earn({ money: 1e6, xp: 1e5 }); career.buyCar('naqsh'); career.takeCar('tikan');
-    const { sim, drive } = scene({ career }); drive(4, 90); sim.command({ do: 'take', id: 'naqsh' }); expect(sim.patrol.stop).not.toBeNull(); expect(fines(drive(16, 0))).toEqual(['speeding']);
+    const { sim, drive } = scene({ career }); drive(4, 90); sim.command({ do: 'take', id: 'naqsh' }); expect(sim.patrol.stop).not.toBeNull(); expect(fines(drive(26, 0))).toEqual(['speeding']);
   });
   it('ends with the fine when the traffic is turned off', () => { const { sim, drive } = scene(); drive(4, 90); sim.command({ do: 'traffic', count: 0 }); expect(fines(drive(0.2, 50))).toEqual(['speeding']); expect(sim.patrol.stop).toBeNull(); });
   describe('breaking off a stop late, after driving on for most of the chance to stop', () => {
