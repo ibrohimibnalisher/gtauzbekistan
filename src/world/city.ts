@@ -38,6 +38,7 @@ export const STYLES: Facade[] = ['house', 'brick', 'panel', 'shop', 'glass', 'st
 export function frontOf(style: number, height: number, key: number): Facade {
   const k = STYLES[style], n = (key * 7919) % 100;
   if (k === 'stone') return height < 12 ? (n < 74 ? 'plaster' : n < 88 ? 'arcade' : 'stone') : n < 52 ? 'plaster' : n < 84 ? 'ribs' : 'stone';
+  if (k === 'brick' && height > 11) return n < 42 ? 'brick' : 'panel'; // blocks of flats: ochre brick, or pale panels and plaster
   return k === 'glass' && n < 60 ? 'blue' : k;
 }
 /** Walls of one kind and all roofs are drawn in pieces of this size. Smaller ones cost more draw calls than they save. */
