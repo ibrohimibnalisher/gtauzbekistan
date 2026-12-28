@@ -51,9 +51,9 @@ interface Tree { x: number; z: number; k: number; s: number; a: number; t: numbe
 const FINE = 1400, PLAIN = 9000;
 /** Bushes along the walls of the blocks of flats, wherever there is earth or grass. */
 function bushes(q: Square) {
-  const out: Tree[] = [], r = rng(71 + q.x * 5 + q.z * 3), B = q.raw.buildings.map((b) => b[6][0]), box = B.map((p) => { const b = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < p.length; i += 2) { b[0] = Math.min(b[0], p[i]); b[1] = Math.min(b[1], p[i + 1]); b[2] = Math.max(b[2], p[i]); b[3] = Math.max(b[3], p[i + 1]); } return b; });
+  const out: Tree[] = [], r = rng(71 + q.x * 5 + q.z * 3), all = q.raw.buildings ?? [] /* the driving school has trees and no houses */, B = all.map((b) => b[6][0]), box = B.map((p) => { const b = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < p.length; i += 2) { b[0] = Math.min(b[0], p[i]); b[1] = Math.min(b[1], p[i + 1]); b[2] = Math.max(b[2], p[i]); b[3] = Math.max(b[3], p[i + 1]); } return b; });
   const inside = (p: number[], x: number, z: number) => { let o = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) o = !o; return o; };
-  q.raw.buildings.forEach((b, own) => {
+  all.forEach((b, own) => {
     const p = B[own]; if (b[0] < 110 || b[0] > 350 || b[1] || p.length < 6) return;
     for (let i = 0; i < p.length; i += 2) {
       const j = (i + 2) % p.length, dx = p[j] - p[i], dz = p[j + 1] - p[i + 1], l = Math.hypot(dx, dz); if (l < 80) continue;
