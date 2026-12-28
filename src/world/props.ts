@@ -22,15 +22,19 @@ const KINDS = [
   { H: 18, cr: 6, ch: 6.6, r: 0.42, n: 135, far: 20, size: 3.3, hue: 90, bark: 0x695f50 },      // an old plane or oak whose crown reaches over the street
   { H: 13, cr: 2.7, ch: 6, r: 0.22, n: 90, far: 20, size: 2, hue: 122, bark: 0x4e4236 },      // a pine or juniper
   { H: 4.8, cr: 2.2, ch: 1.6, r: 0.12, n: 70, far: 14, size: 1.5, hue: 88, bark: 0x5a4b3e },   // an apricot or cherry in the garden before a wall
+  { H: 9, cr: 4.2, ch: 3.6, r: 0.3, n: 120, far: 22, size: 1.7, hue: 78, bark: 0x5e5242 },     // a weeping willow by a pond
 ];
-const CONE = 3;
+const CONE = 3, WILLOW = 5;
+/** The kinds the map writes down; a willow is a tree 200 metres higher than it is. */
+const WRITTEN = 5;
 function treeGeometry(kind: number, fine: boolean) {
   const K = KINDS[kind], { H, cr, ch } = K, r = rng(kind * 53 + 11), cy = H - ch * 0.95, pos: number[] = [], nor: number[] = [], uv: number[] = [], n = fine ? K.n : K.far, size = fine ? K.size : cr * 1.3;
   const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), c = new THREE.Vector3(), o = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     const a = i * 2.39996, y = 1 - (2 * (i + 0.5)) / n, k = kind === CONE ? 0.08 + 0.46 * (1 - y) : Math.sqrt(1 - y * y), d = fine ? 0.62 + r() * 0.38 : 0.55 + r() * 0.12; c.set(Math.cos(a) * k * cr * d, y * ch * d, Math.sin(a) * k * cr * d); o.copy(c).divide(v.set(cr, ch, cr)).normalize();
     e.set(r() * 6.28, r() * 6.28, r() * 6.28); q.setFromEuler(e); const s = size * (0.8 + r() * 0.5), sh = 0.45;
-    const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => v.set(x * s * 0.5, z * s * 0.5, 0).applyQuaternion(q).add(c).clone().setY(v.y + 0).toArray());
+    if (kind === WILLOW) q.setFromEuler(e.set(0, r() * 6.28, 0)); const hang = kind === WILLOW ? 1.5 : 0.5; // its twigs hang down like a curtain
+    const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => v.set(x * s * 0.5, z * s * hang - (hang - 0.5) * s, 0).applyQuaternion(q).add(c).clone().setY(v.y + 0).toArray());
     for (const t of [0, 1, 2, 0, 2, 3]) { const p = P[t]; pos.push(p[0], p[1] + cy, p[2]); const nx = o.x + (p[0] - c.x) * 0.12, ny = o.y + sh, nz = o.z + (p[2] - c.z) * 0.12, l = Math.hypot(nx, ny, nz); nor.push(nx / l, ny / l, nz / l); uv.push(t === 0 || t === 3 ? 0 : 1, t < 2 ? 0 : 1); }
   }
   const leaves = new THREE.BufferGeometry(); leaves.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); leaves.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); leaves.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -51,7 +55,7 @@ export class Trees {
   }
   add(q: Square) {
     const t = q.raw.trees, r = rng(3 + q.x * 7 + q.z), at: Tree[] = [];
-    for (let i = 0; i < t.length; i += 3) { const x = t[i] / 10, z = t[i + 1] / 10, k = t[i + 2] % KINDS.length, tall = Math.floor(t[i + 2] / KINDS.length), s = tall ? tall / KINDS[k].H : (k === 2 ? 0.74 : 0.78) + r() * (k === 2 ? 0.36 : 0.5); if (q.at(x, z) !== Surf.Road) at.push({ x, z, k, s, a: r() * 6.28, t: r() }); }
+    for (let i = 0; i < t.length; i += 3) { const x = t[i] / 10, z = t[i + 1] / 10, high = Math.floor(t[i + 2] / WRITTEN), weeps = high >= 200, k = weeps ? WILLOW : t[i + 2] % WRITTEN, tall = weeps ? high - 200 : high, s = tall ? tall / KINDS[k].H : (k === 2 ? 0.74 : 0.78) + r() * (k === 2 ? 0.36 : 0.5); if (q.at(x, z) !== Surf.Road) at.push({ x, z, k, s, a: r() * 6.28, t: r() }); }
     this.data.set(q, at); this.refresh();
   }
   remove(q: Square) { this.data.delete(q); this.refresh(); }

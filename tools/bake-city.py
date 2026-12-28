@@ -581,16 +581,35 @@ class Canopy:
             v = np.stack([x[q], z[q]], 1) - m; l = np.hypot(v[:, 0], v[:, 1]); l[l < .05] = 1; x[q], z[q] = (m + v/l[:, None]*(WID[j]/2 + 1.4)[:, None]).T
         P = shapely.points(x, z); q, j = BT.query(P, 'dwithin', 1.3); q, first = np.unique(q, return_index=True); j = j[first]; g = shapely.get_exterior_ring(shapely.convex_hull(np.array([bfoot[k] for k in range(len(bfoot))])[j]))    # and over the roof of the house it shades
         m = shapely.get_coordinates(shapely.line_interpolate_point(g, shapely.line_locate_point(g, P[q]))); v = m - shapely.get_coordinates(shapely.centroid(g)); l = np.hypot(v[:, 0], v[:, 1]); l[l < .05] = 1; x[q], z[q] = (m + v/l[:, None]*2).T
-        ok = clear_of_roads(x, z, .8) & ~on_deck(x, z, 1.2) & ~in_lot(x, z); x, z, h = x[ok], z[ok], h[ok]; self.t = STRtree(shapely.points(x, z))
-        H = np.maximum(3, np.rint(h*TALLER + 1)).astype(int); dice = (np.rint(x*10).astype(np.int64)*73856093 ^ np.rint(z*10).astype(np.int64)*19349663) % 97/97
+        ok = clear_of_roads(x, z, .8) & ~on_deck(x, z, 1.2) & ~in_lot(x, z); x, z, h = x[ok], z[ok], h[ok]; self.t = STRtree(shapely.points(x, z)); self.x, self.z, self.h = x, z, h
+        H = np.maximum(3, np.rint(h*TALLER + GROWN)).astype(int); dice = (np.rint(x*10).astype(np.int64)*73856093 ^ np.rint(z*10).astype(np.int64)*19349663) % 97/97
         kind = np.where(H < 6, 4, np.where((dice < .07) & (H < 18), 3, np.where(H >= 14, 2, np.where((H >= 9) & (dice < .6), 1, 0)))); self.all = list(zip(x.tolist(), z.tolist(), (kind + 5*H).tolist()))
     def bare(self, x, z, r): q, _ = self.t.query(shapely.points(x, z), 'dwithin', r); ok = np.ones(len(x), bool); ok[q] = False; return ok
 TALLER = 1.3                                      # the map takes tall trees for lower than they are
+GROWN = 2                                         # and it was photographed about eight years ago
 CAN = Canopy(RAW + 'canopy.npz')
-# Young trees have been set along the streets since then, thickly on the main ones, thinly before the houses of the lanes.
-cp = cp[CAN.bare(cp[:, 0], cp[:, 1], 9)]
-young = [(p[0], p[1], (4 if q % 3 else 0) + 5*(3 + q % 3)) for p, q in ((p, (dm(p[0])*73856093 ^ dm(p[1])*19349663) % 97) for p in standing(cp[~open_to_street(cp[:, 0], cp[:, 1])], 1).tolist()) if q < (45 if p[3] == 2 else 22)]
-plane = CAN.all + young
+# The map melts a row of trees into a few blobs. Where it shows enough of a row beside a main street, the whole row stands there, as tall as what it shows;
+# elsewhere young trees have been set since then, more on the main streets, fewer before the houses of the lanes.
+cp = cp[CAN.bare(cp[:, 0], cp[:, 1], 6)]; cp = standing(cp[~open_to_street(cp[:, 0], cp[:, 1])], 1)
+wide_ = STRtree([e['g'].buffer(e['w']/2 + 9, cap_style='flat') for e in edges if e['c'] in ('trunk', 'primary', 'secondary') and not e['lk']]); row = np.unique(wide_.query(shapely.points(CAN.x, CAN.z), 'intersects')[0])
+q, j = STRtree(shapely.points(CAN.x[row], CAN.z[row])).query(shapely.points(cp[:, 0], cp[:, 1]), 'dwithin', 90); seen = np.bincount(q, minlength=len(cp)); by = np.split(CAN.h[row][j][np.argsort(q, kind='stable')], np.cumsum(seen)[:-1])
+away = CAN.bare(cp[:, 0], cp[:, 1], 9); young = []
+for i, (x, z, _, k) in enumerate(cp.tolist()):
+    d = (dm(x)*73856093 ^ dm(z)*19349663) % 97
+    if k == 2 and seen[i] >= 5 and d < 97*min(1, seen[i]/10):
+        H = int(max(5, min(22, np.percentile(by[i], 60 + d % 5*8)*TALLER + GROWN))); young.append((x, z, (4 if H < 6 else 2 if H >= 14 else 1 if d % 3 == 0 and H > 8 else 0) + 5*H))
+    elif away[i] and d < (45 if k == 2 else 22): young.append((x, z, (4 if d % 3 else 0) + 5*(3 + d % 3)))
+full = [i for i in range(len(cp)) if cp[i, 3] == 2]; say('rows', len(full), 'of them whole', int((seen[full] >= 10).sum()), 'none', int((seen[full] < 5).sum()))
+# In a wood the crowns close, and the map shows only the highest of them: the trees between those are filled in. By a pond some of them are willows.
+woods = [r_['g'] for r_ in lu if areal(r_) and r_['class'] in ('park', 'garden', 'recreation_ground', 'cemetery')] + [r_['g'] for r_ in land if areal(r_) and r_['subtype'] == 'forest']
+u = np.concatenate([np.stack(np.meshgrid(np.arange(b_[0], b_[2], 6.4), np.arange(b_[1], b_[3], 6.4)), -1).reshape(-1, 2) for b_ in (g.bounds for g in woods)]); u = np.unique(np.rint(u/6.4), axis=0)
+w_ = ((u[:, 0].astype(np.int64)*73856093 ^ u[:, 1].astype(np.int64)*19349663) % 1009)/1009; u = u*6.4 + np.stack([np.sin(w_*77), np.cos(w_*51)], 1)*2.1
+inside = np.zeros(len(u), bool); inside[np.unique(STRtree(woods).query(shapely.points(u), 'intersects')[0])] = True; u = u[inside]; u = standing(np.column_stack([u, w_[inside], w_[inside]]), 2)
+u = u[CAN.bare(u[:, 0], u[:, 1], 4.6)]; q, j = CAN.t.query(shapely.points(u[:, :2]), 'dwithin', 22); seen = np.bincount(q, minlength=len(u)); mean = np.bincount(q, CAN.h[j], len(u))/np.maximum(1, seen); u, mean = u[seen >= 2], mean[seen >= 2]
+inner = [(x, z, (1 if a > .6 else 0) + 5*int(max(6, min(14, m*TALLER + GROWN - 1)))) for (x, z, a, _), m in zip(u.tolist(), mean.tolist()) if a < .85]
+plane = CAN.all + young + inner
+lakes = [g for g in L_wat.g if 150 < g.area < 60000 and g.area > .25*g.minimum_rotated_rectangle.area]; ponds = STRtree([lakes[i] for i in np.unique(STRtree(lakes).query(np.array(woods), 'intersects')[1])]); near_ = np.zeros(len(plane), bool); near_[np.unique(ponds.query(shapely.points([(p[0], p[1]) for p in plane]), 'dwithin', 13)[0])] = True
+plane = [(x, z, 5*(200 + max(6, min(12, k // 5)))) if n and (dm(x) ^ dm(z)) % 5 < 3 else (x, z, k) for (x, z, k), n in zip(plane, near_.tolist())]; say('filled in', len(inner), 'by ponds', int(near_.sum()))
 say('lamps', len(lamps), 'trees', len(CAN.all), 'young ones', len(young))
 wild = [(r['g'].x, r['g'].y) for r in land if r['class'] == 'tree' and r['g'].geom_type == 'Point']
 for r in land:

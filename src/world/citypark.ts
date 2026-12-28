@@ -32,7 +32,7 @@ function make() {
   };
 }
 /** Letters without a mark or a logo. */
-function sign(text: string, w: number, x: number, y: number, z: number, turn: number, col = '#ffffff') {
+export function sign(text: string, w: number, x: number, y: number, z: number, turn: number, col = '#ffffff') {
   const h = w / 6, map = texture(canvas(768, 128, (g) => { g.clearRect(0, 0, 768, 128); g.fillStyle = col; g.font = '700 104px "Onest Variable", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 384, 68, 760); }));
   const m = new Std({ map, transparent: true, roughness: 0.5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.15 }), o = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateY(turn).translate(x, y, z), m); o.onBeforeRender = () => { m.emissiveIntensity = 0.15 + city.night.value * 1.2; }; return o;
 }
