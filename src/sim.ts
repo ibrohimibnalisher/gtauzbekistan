@@ -200,7 +200,7 @@ export class Sim {
   private slope() { const f = this.field ?? (this.map.decks.near(this.car.x, this.car.z).length ? { height: (x: number, z: number) => this.map.level(x, z, this.car.y) } : null), c = this.car; if (!f) return 0; const a = c.spec.wheelbase / 2, x = Math.cos(c.yaw) * a, z = Math.sin(c.yaw) * a; return (-G * Math.max(-0.4, Math.min(0.4, f.height(c.x + x, c.z + z) - f.height(c.x - x, c.z - z)))) / c.spec.wheelbase; }
   private walls() {
     const c = this.car, R = c.spec.width * 0.46, half = c.spec.length / 2 - R; let hard: Hit | null = null;
-    const push = (x: number, z: number, nx: number, nz: number, depth: number) => { const side = c.sideHit(nx, nz), speed = c.collide(x, z, nx, nz, depth); if (speed > (hard?.speed ?? 0)) hard = { speed, jolt: speed, side }; };
+    const push = (x: number, z: number, nx: number, nz: number, depth: number) => { const side = c.sideHit(nx, nz), speed = c.collide(x, z, nx, nz, depth); if (speed > (hard?.speed ?? 0)) hard = { speed, jolt: speed, side, x, z }; };
     for (const q of [half, 0, -half]) {
       const x = c.x + Math.cos(c.yaw) * q, z = c.z + Math.sin(c.yaw) * q;
       if (this.field) { for (const w of this.field.contacts(x, z, R)) push(w.x, w.z, w.nx, w.nz, w.depth); continue; }

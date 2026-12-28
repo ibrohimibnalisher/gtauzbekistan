@@ -55,6 +55,7 @@ import { Sky } from './world/sky';
 import { Rainfall } from './world/rainfall';
 import { Town } from './world/town';
 import { FIRST_COAT, WalkView } from './walk/walk-view';
+import { lightPeople, loadPerson } from './people/ready';
 import type { Walker } from './walk/walker';
 import { tashkentWeather, WEATHER, type Weather } from './weather';
 
@@ -102,7 +103,7 @@ export class Game implements Host {
     const q = LOOKS[this.settings.quality], { x, z } = this.sim.car; this.props = new Props(this.map, !TOUCH); this.trees = new Trees(q.reach, q.near);
     this.town = new Town(this.map, this.props, this.trees, TOUCH ? SIGHT.squares : CITY_REACH, [...lotLights(this.sim.places).map((l) => ({ ...l, power: 1 })), ...yardLights(this.yard.origin)], TOUCH); this.scene.add(this.town.group); await step(0.4); await this.town.open(x, z, (done) => step(0.4 + 0.42 * Math.min(1, done)));
     // One missing car does not keep the game from starting.
-    const road = new Map<number, ReadyCar>(); let come = 0; await Promise.all([this.setCar(), loadCar('malibor', 'light').catch(() => {}), ...this.cast.map((k) => loadCar(CARS[k].id, 'light').then((car) => { road.set(k, car); }, () => {}).then(() => step(0.82 + 0.08 * (++come / this.cast.length))))]);
+    const road = new Map<number, ReadyCar>(); let come = 0; lightPeople(TOUCH); await Promise.all([this.setCar(), loadPerson('hero').catch(() => {}), loadCar('malibor', 'light').catch(() => {}), ...this.cast.map((k) => loadCar(CARS[k].id, 'light').then((car) => { road.set(k, car); }, () => {}).then(() => step(0.82 + 0.08 * (++come / this.cast.length))))]);
     this.cars = new TrafficView(Math.max(...TRAFFIC), road, !TOUCH); this.fx = new Effects(); this.posts = new CheckpointView(this.career.checkpoints); this.lots = new PlaceView(this.sim.places); this.stroll.outlook = () => this.outlook(); this.scene.add(this.stroll.group, this.lots.group, this.cars.group, this.patrols.group, this.riders.group, this.cast3d.group, this.streets.group, (this.examYard = new ExamView(this.yard.origin, this.trees)).group, this.fx.group, this.debris.group, this.posts.group, this.falling.group); await step(0.92);
     this.sim.command({ do: 'traffic', count: TRAFFIC[this.settings.traffic] }); this.quality(); this.light(); this.applyWeather(); this.audio.muted = !this.settings.sound; this.resize(); this.camYaw = this.sim.car.yaw;
     this.bind(); this.frame(0); await step(1);
@@ -111,7 +112,7 @@ export class Game implements Host {
   warm() { this.mode = 'drive'; this.camera.clearViewOffset(); this.rehearse(); this.frame(0); this.all(); this.mode = 'menu'; this.frame(0); }
   /** Draws once also what stands behind the camera or is not near yet, or the first turn of the wheel would stop the picture. */
   private all() {
-    const back: (() => void)[] = []; this.town.group.traverse((o) => {
+    const back: (() => void)[] = []; for (const g of [this.town.group, this.stroll.group]) g.traverse((o) => {
       const { visible, frustumCulled } = o; if (visible && !frustumCulled) return; const many = o instanceof THREE.InstancedMesh ? o : null, count = many?.count ?? 0; if (many && !count) { if (!many.instanceMatrix.count) return; many.count = 1; }
       o.visible = true; o.frustumCulled = false; back.push(() => { o.visible = visible; o.frustumCulled = frustumCulled; if (many) many.count = count; });
     });
