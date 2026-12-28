@@ -14,7 +14,7 @@ import { carveStation, STATION } from './station';
 import { carveChilonzor, CHILONZOR } from './chilonzor';
 import { carveTeleminora, TOWER } from './teleminora';
 import { carveOlimpiya, OLIMPIYA } from './olimpiya';
-import { carveMega, MEGA, megaSigns } from './mega';
+import { carveMega, MEGA, megaView } from './mega';
 import { carveYunusobod, YUNUSOBOD } from './yunusobod';
 import { carveMinor, MINOR } from './minor';
 import { carveMilliy, MILLIY } from './milliy';
@@ -108,7 +108,7 @@ export function landmarks(S: Known, group: THREE.Group, statue: boolean) {
     cap(0.4, 0.75, -0.05, Y + 3.15, 0, 0.03); put('bronze', new THREE.SphereGeometry(0.27, 16, 12), 0, Y + 4.08, 0); put('bronze', new THREE.ConeGeometry(0.31, 0.5, 14), 0, Y + 4.45, 0); cap(0.14, 0.9, 0.5, Y + 3.5, 0.4, -1.2); cap(0.13, 0.7, 0.35, Y + 3.1, -0.42, -0.9); cap(0.17, 0.9, 0.12, Y + 2.3, 0.62, 0.35); cap(0.17, 0.9, 0.12, Y + 2.3, -0.62, 0.35); put('bronze', new THREE.ConeGeometry(0.95, 2.2, 16, 1, true), -0.45, Y + 2.65, 0);
   }
   for (const [m, g] of bag) { const o = new THREE.Mesh(mergeGeometries(g)!, M[m]); o.castShadow = o.receiveShadow = true; group.add(o); }
-  if (S.megaPlanet) group.add(...megaSigns());
+  if (S.megaPlanet) group.add(...megaView(S.megaPlanet));
   if (S.hilton || S.hiltonBase || S.congress || S.nest) group.add(...cityPark(S));
   if (S.sayilgoh) group.add(...alleyView()); if (S.avenue) group.add(...avenueView());
   // Neighbours share their meshes: fewer draw calls, and those behind the camera are still left out.
