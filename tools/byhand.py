@@ -118,3 +118,6 @@ LAWN += [[(-3818, -1748), (-3801, -1764), (-3790, -1745), (-3795, -1722), (-3804
 
 # Houses that the open data has and the city has not: a point inside each.
 GONE = [(12410, -1265.3)]                        # a hut in the middle of the Olympic stadium
+
+# Blocks of Sebzor whose houses are pulled down: open ground with a wall round it. Every small house in them goes.
+EMPTY = [[(-2054.6, -2701.5), (-1964.7, -2658.8), (-1989.0, -2534.6), (-2165.8, -2547.5)], [(-2203.2, -2322.7), (-1936.5, -2325.0), (-1946.4, -2230.5), (-2020.3, -2228.3), (-2023.3, -2142.2), (-2091.1, -2201.6), (-2212.3, -2237.4)], [(-2211.5, -2459.9), (-2167.3, -2448.5), (-2158.2, -2370.8), (-2175.0, -2366.9), (-2248.1, -2427.9)]]

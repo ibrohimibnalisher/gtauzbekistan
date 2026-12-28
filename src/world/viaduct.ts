@@ -35,12 +35,14 @@ export function viaducts(map: CityMap, q: Square, mats: { road: THREE.Material; 
             else s.quad(P(a, v, a.y + lift), P(a, o, a.y + 0.1), P(b, o, b.y + 0.1), P(b, v, b.y + lift), [0, 1, 0], WALL); }
           else if (foot) s.quad(P(a, v, a.y - SLAB), P(a, v, a.y), P(b, v, b.y), P(b, v, b.y - SLAB), N, UNDER);
         } else if (free) {
-          const over = map.decks.over(edge, mx, mz); if (!over) { s.quad(P(a, v, a.y), P(a, v, 0.05), P(b, v, 0.05), P(b, v, b.y), I, CUT); s.quad(P(a, v, 0.05), P(a, o, 0.05), P(b, o, 0.05), P(b, v, 0.05), [0, 1, 0], WALL); if (my < -0.45) { s.quad(P(a, v, 0), P(a, v, 0.8), P(b, v, 0.8), P(b, v, 0), I, LIGHT); s.quad(P(a, o, 0), P(a, o, 0.8), P(b, o, 0.8), P(b, o, 0), N, LIGHT); s.quad(P(a, v, 0.8), P(a, o, 0.8), P(b, o, 0.8), P(b, v, 0.8), [0, 1, 0], LIGHT); } }
+          const over = map.decks.over(edge, (a.t + b.t) / 2); if (!over) { s.quad(P(a, v, a.y), P(a, v, 0.05), P(b, v, 0.05), P(b, v, b.y), I, CUT); s.quad(P(a, v, 0.05), P(a, o, 0.05), P(b, o, 0.05), P(b, v, 0.05), [0, 1, 0], WALL); if (my < -0.45) { s.quad(P(a, v, 0), P(a, v, 0.8), P(b, v, 0.8), P(b, v, 0), I, LIGHT); s.quad(P(a, o, 0), P(a, o, 0.8), P(b, o, 0.8), P(b, o, 0), N, LIGHT); s.quad(P(a, v, 0.8), P(a, o, 0.8), P(b, o, 0.8), P(b, v, 0.8), [0, 1, 0], LIGHT); } }
           else s.quad(P(a, v, a.y), P(a, v, 0), P(b, v, 0), P(b, v, b.y), I, CUT);
         }
       }
       if (my >= BANK) s.quad(P(a, -rim - WIDE, a.y - GIRDER), P(a, rim + WIDE, a.y - GIRDER), P(b, rim + WIDE, b.y - GIRDER), P(b, -rim - WIDE, b.y - GIRDER), [0, -1, 0], UNDER);
-      else if (my < -0.45 && map.decks.over(edge, mx, mz)) { for (const y of [-0.55]) s.quad(P(a, -rim, y), P(a, rim, y), P(b, rim, y), P(b, -rim, y), [0, -1, 0], UNDER); }
+      else if (my < -0.45 && map.decks.over(edge, (a.t + b.t) / 2)) { for (const y of [-0.55]) s.quad(P(a, -rim, y), P(a, rim, y), P(b, rim, y), P(b, -rim, y), [0, -1, 0], UNDER); }
+      // the edge of the ground over the mouth of a tunnel
+      if (my < -0.45) for (const [t0, r] of [[(a.t + b.t) / 2, a], [(a.t + b.t) / 2, b]] as [number, Row][]) if (map.decks.over(edge, t0) && !map.decks.over(edge, r === a ? a.t - L / n / 2 : b.t + L / n / 2) && r.y < -0.6) { const k = r === a ? -1 : 1, l = Math.hypot(b.x - a.x, b.z - a.z) || 1; s.quad(P(r, -rim, -0.55), P(r, -rim, 0.5), P(r, rim, 0.5), P(r, rim, -0.55), [((b.x - a.x) / l) * k, 0, ((b.z - a.z) / l) * k], LIGHT); }
       // where the bridge comes down to its bank there is a wall across
       if ((a.y < BANK) !== (b.y < BANK) && my > 0) { const r = a.y < b.y ? a : b, w = r === a ? b : a; s.quad(P(w, -rim, -0.1), P(w, -rim, w.y), P(w, rim, w.y), P(w, rim, -0.1), [Math.sign(1), 0, 0], WALL); }
     }

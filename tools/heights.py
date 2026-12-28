@@ -30,6 +30,8 @@ class Heights:
                     if a > b and a > 0: up[i].append((s, HIGH*min(a, 2) if b > 0 or a < 2 else HIGH, flat)); done.add(1)
                     elif a < b and a < 0 and b <= 0: down[i].append((s, DEEP, flat)); done.add(-1)
                     self.crossings.append((p.x, p.y, i, int(k), a, b))
+            for a, b in e['tn']:                                        # under a roof all along
+                if level(e, (a + b)/2) < 0: down[i].append(((a + b)/2, DEEP, (b - a)/2 + 1)); done.add(-1)
             if R is not None:
                 for k in R.query(e['g'], 'crosses'):
                     for p in points(e['g'].intersection(rails[k])):

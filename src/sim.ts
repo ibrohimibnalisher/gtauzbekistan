@@ -122,7 +122,7 @@ export class Sim {
     const place = this.walker?.inside, good = place && GOODS[place.venue.kind]?.find((g) => g.id === id); if (!good) return;
     const r = this.record.spend(good.price); if (!r.ok) { this.events.push({ type: 'refused', command: 'spend', reason: r.reason }); return; } if (good.energy) this.walker!.eat(good.energy); this.events.push({ type: 'bought', good });
   }
-  private wayTo(to: { x: number; z: number }) { return findRoute(this.map, this.car.x, this.car.z, this.car.yaw, to.x, to.z); }
+  private wayTo(to: { x: number; z: number }) { return findRoute(this.map, this.car.x, this.car.z, this.car.yaw, to.x, to.z, this.car.y); }
   private away(p: { x: number; z: number }) { return Math.hypot(p.x - this.car.x, p.z - this.car.z); }
   private follow(r: Route | null) { if (r) { this.route = r; this.off = 0; this.navigate(); } else this.events.push({ type: 'noRoute' }); }
   /** A mode shows the way: without a word when there is none. */
@@ -217,6 +217,6 @@ export class Sim {
     const r = this.route, c = this.car, { race } = this.modes; if (race.on) { this.route = race.route; this.turn = null; this.at = race.standing!.at; return; } if (!r) return; const p = progress(r, c.x, c.z); this.at = p.s; this.turn = p.turn;
     if (r.len - p.s < 14 && p.d < 25) { this.route = null; this.turn = null; this.events.push({ type: 'arrived' }); return; }
     this.off = p.d > 24 ? this.off + 0.2 : 0;
-    if (this.off > 1.5) { this.off = 0; const n = findRoute(this.map, c.x, c.z, c.yaw, r.tx, r.tz); if (n) { this.route = n; this.events.push({ type: 'rerouted' }); } }
+    if (this.off > 1.5) { this.off = 0; const n = findRoute(this.map, c.x, c.z, c.yaw, r.tx, r.tz, c.y); if (n) { this.route = n; this.events.push({ type: 'rerouted' }); } }
   }
 }

@@ -98,7 +98,7 @@ nodes, node_id, edges, names, name_id = [], {}, [], [], {}
 def nid(cid, p):
     if cid not in node_id: node_id[cid] = len(nodes); nodes.append((p.x, p.y))
     return node_id[cid]
-drive = [s for s in seg if s['class'] in DRIVE and not has_flag(s, 'is_indoor') and AREA.intersects(s['g'])]
+drive = [s for s in seg if s['class'] in DRIVE and not (s['class'] == 'service' and has_flag(s, 'is_tunnel')) and not has_flag(s, 'is_indoor') and AREA.intersects(s['g'])]
 uses = collections.Counter(q for s in drive for q in {k['connector_id'] for k in s['connectors']})
 ALIKE = collections.defaultdict(list)
 for s in drive:
@@ -130,9 +130,9 @@ for s in drive:
         g = substring(L, a['at'], b['at'], normalized=True).simplify(0.25)
         if g.geom_type != 'LineString' or g.length < 0.5 or not g.intersects(AREA): continue
         A, B = nid(a['connector_id'], Point(g.coords[0])), nid(b['connector_id'], Point(g.coords[-1]))
-        cut = lambda u: min(1, max(0, (u - a['at'])/(b['at'] - a['at'])))*g.length; lv = [(cut(u), cut(v), r['value']) for r in s['level_rules'] or [] if r['value'] for u, v in [r['between'] or (0, 1)] if cut(v) - cut(u) > .5]
-        if ow < 0: g = LineString(list(g.coords)[::-1]); A, B = B, A; lv = [(g.length - v, g.length - u, r) for u, v, r in lv]
-        edges.append(dict(lv=lv, a=A, b=B, c=c, g=g, ow=int(ow != 0), n=n, w=w, sp=int(sp), nm=name_id.get(nm, -1), lk=lk, sid=s['id'], real=bool(real)))
+        cut = lambda u: min(1, max(0, (u - a['at'])/(b['at'] - a['at'])))*g.length; lv = [(cut(u), cut(v), r['value']) for r in s['level_rules'] or [] if r['value'] for u, v in [r['between'] or (0, 1)] if cut(v) - cut(u) > .5]; tn = [(cut(u), cut(v)) for f in s['road_flags'] or [] if f['values'] and 'is_tunnel' in f['values'] for u, v in [f['between'] or (0, 1)] if cut(v) - cut(u) > .5]
+        if ow < 0: g = LineString(list(g.coords)[::-1]); A, B = B, A; lv = [(g.length - v, g.length - u, r) for u, v, r in lv]; tn = [(g.length - v, g.length - u) for u, v in tn]
+        edges.append(dict(lv=lv, tn=tn, a=A, b=B, c=c, g=g, ow=int(ow != 0), n=n, w=w, sp=int(sp), nm=name_id.get(nm, -1), lk=lk, sid=s['id'], real=bool(real)))
 MAIN = {'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'}
 say('edges', len(edges), 'nodes', len(nodes))
 
@@ -189,6 +189,7 @@ say('roadways side by side', dict(fit), 'lanes counted on', round(sum(e['g'].len
 cols = ['id', 'names', 'class', 'height', 'num_floors', 'roof_shape', 'is_underground']
 blds = [b for b in load('building', cols) if not b['is_underground'] and b['class'] != 'roof' and b['g'].geom_type in ('Polygon', 'MultiPolygon') and AREA.intersects(b['g'])]
 blds = [b for b in blds if b['g'].area > 400 or not any(b['g'].contains(Point(p)) for p in byhand.GONE)]
+EMPTY = unary_union([Polygon(p).buffer(0) for p in byhand.EMPTY]); blds = [b for b in blds if b['g'].area > 900 or not EMPTY.contains(b['g'].centroid)]
 NO_TREES = unary_union([Polygon(p).buffer(0) for p in byhand.BARE])                  # streets whose trees are set out by hand
 CLEARED = unary_union([Polygon(p).buffer(0) for p in byhand.PAVE])                  # a house without a known height there is one of those pulled down
 blds = [b for b in blds if b['height'] or b['num_floors'] or not CLEARED.contains(b['g'].centroid)]
@@ -240,7 +241,13 @@ def on_deck(x, z, gap=0):
     P = shapely.points(x, z); hit = np.zeros(len(P), bool); hit[OFF_T.query(P, 'dwithin', gap)[0]] = True; return hit
 def lids(j, g):
     """The streets on the ground that pass over a sunken one."""
-    return [g2.buffer(WID[k]/2 + .4, cap_style='flat') for k in E_T.query(g, 'crosses') if k != j and edges[k]['c'] != 'service' for g2 in ONGROUND[k] if g2.crosses(g)]
+    e = edges[j]; a0 = e['g'].project(Point(g.coords[0])); b0 = a0 + g.length
+    return [substring(e['g'], max(a, a0), min(b, b0)).buffer(WID[j]/2 + RIM + .5, cap_style='flat') for a, b in e['tn'] if min(b, b0) - max(a, a0) > .5] + [g2.buffer(WID[k]/2 + .4, cap_style='flat') for k in E_T.query(g, 'crosses') if k != j and edges[k]['c'] != 'service' for g2 in ONGROUND[k] if g2.crosses(g)]
+for j in LIFT.raised: edges[j]['under'] = []
+for j, g in SUNK:                                 # where a sunken street is covered, metres along it
+    a0 = edges[j]['g'].project(Point(g.coords[0])); l = lids(j, g)
+    for c in getattr(q := g.intersection(unary_union(l)) if l else Point(), 'geoms', [q]):
+        if c.geom_type == 'LineString' and c.length > .3: edges[j]['under'].append(sorted(a0 + g.project(Point(c.coords[k])) for k in (0, -1)))
 _cut = [shapely.difference(b, unary_union(lids(j, g) or [Point(1e7, 1e7)])) for (j, g), b in zip(SUNK, strips(SUNK, .3))]
 def clear_of_roads(x, z, gap):
     """Which of these points stand more than `gap` metres off every carriageway."""
@@ -416,7 +423,7 @@ L_garden = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('park', 'orc
 # Around the square every fence is the low one with red-brown posts.
 fences = [[*r['g'].coords[0], flat(r['g'].simplify(.2).coords) + [4 if r['class'] == 'fence' and r['g'].distance(Point(0, 0)) < 260 else 0 if r['class'] == 'fence' else 1 if r['class'] == 'wall' else 2]]
           for r in infra if r['class'] in ('fence', 'wall', 'hedge') and r['g'].geom_type == 'LineString' and AREA.contains(r['g']) and not len(L_main.t.query(r['g'], 'intersects'))]
-fences += [[*l[0], flat(l) + [2]] for l in byhand.HEDGE]
+fences += [[*l[0], flat(l) + [2]] for l in byhand.HEDGE] + [[*p[k], flat([p[k], p[(k + 1) % len(p)]]) + [1]] for p in byhand.EMPTY for k in range(len(p))]
 furn = [[r['class'], r['g']] for r in infra if r['class'] in ('bench', 'bus_stop', 'waste_basket') and r['g'].geom_type == 'Point' and AREA.contains(r['g'])]
 furniture = []
 for (c, p), ok in zip(furn, clear_of_roads([p.x for _, p in furn], [p.y for _, p in furn], 0) & ~on_deck([p.x for _, p in furn], [p.y for _, p in furn], .5)):
@@ -705,7 +712,7 @@ def bake(tile):
     pitch = less(L_pitch.near(T), hole, road, walk, wat, lot)
     park = less(both(L_park.near(T), within(bed, T), less(L_lawn.near(T), bun)), hole, road, walk, wat, pitch, lot).simplify(.1)
     garth = within(less(L_garth.near(W), main, bun, hole), T) if len(low) > 4 else Polygon()
-    held = joined(walk.buffer(.3), hole, bank, garth, L_park.near(T), L_lawn.near(T), wat, pitch, lot, pave, bed, foot.buffer(.4), *[bfoot[k].buffer(5) for k in near if not blds[k]['small']], *[LOTS.geometries[k].buffer(4) for k in LOTS.query(W, 'intersects')])
+    held = joined(walk.buffer(.3), hole, bank, garth, EMPTY, L_park.near(T), L_lawn.near(T), wat, pitch, lot, pave, bed, foot.buffer(.4), *[bfoot[k].buffer(5) for k in near if not blds[k]['small']], *[LOTS.geometries[k].buffer(4) for k in LOTS.query(W, 'intersects')])
     # every ten metres or so a drive crosses the garden to a gate
     if not garth.is_empty:
         cuts = [Point(x, z).buffer(1.9, quad_segs=1) for x in np.arange(i*TILE, (i+1)*TILE, 13.) for z in np.arange(j*TILE, (j+1)*TILE, 13.)]
@@ -802,6 +809,6 @@ if __name__ == '__main__':
     wide = [g for g in L_wat.g if g.area > 400]
     cover = dict(park=outline(shapely.buffer(L_park.g, 0), 2500, 5), water=outline(shapely.buffer(np.array(wide), 0), 400, 2)); say('outlines', {k: len(v) for k, v in cover.items()})
     size = write('city', 'city', dict(version=2, half=max(abs(v) for v in AREA.bounds), tile=TILE, tiles=[v for t in TILES for v in t], source='© OpenStreetMap contributors (ODbL), Microsoft (ODbL), via Overture Maps 2026-12-16', names=names, cover=cover,
-        nodes=deltas(flat(nodes)), edges=[[e['a'], e['b'], C.index(e['c']), e['ow'], e['n'], dm(e['w']), e['sp'], e['nm'], int(e['lk']), deltas(flat(e['g'].coords)), *([[dm(v) for v in e['h']]] if 'h' in e else [])] for e in edges],
+        nodes=deltas(flat(nodes)), edges=[[e['a'], e['b'], C.index(e['c']), e['ow'], e['n'], dm(e['w']), e['sp'], e['nm'], int(e['lk']), deltas(flat(e['g'].coords)), *([[dm(v) for v in e['h']], *([[dm(v) for c in sorted(e['under']) for v in c]] if e['under'] else [])] if 'h' in e else [])] for e in edges],
         signals=signals, places=places, lots=lots, drivable=round(sum(e['g'].length for e in edges)/1000)))
     say('city file', size, 'edges', len(edges), 'nodes', len(nodes), 'names', len(names), 'places', len(places))

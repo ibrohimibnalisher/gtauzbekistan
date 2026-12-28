@@ -50,7 +50,7 @@ function makeMaterials() {
   const T = groundTextures(); city.macro.value = T.macro;
   return {
     road: lit(new Std({ map: T.asphalt, roughness: 0.88 }), { ground: 4, snow: 0.5 }), walk: lit(new Std({ map: T.paver, roughness: 0.85 }), { ground: 3.2 }), park: lit(new Std({ map: T.grass, roughness: 1 }), { ground: 5.5 }),
-    verge: lit(new Std({ map: T.grass, roughness: 1, side: THREE.DoubleSide }), { ground: 5.5 }), yard: lit(new Std({ map: T.dirt, roughness: 0.95 }), { ground: 6, lawn: true }), court: lit(new Std({ map: T.dirt, color: 0xc9bfb0, roughness: 0.95 }), { ground: 6 }), pitch: lit(new Std({ map: T.dirt, color: 0xb86a4a, roughness: 0.95 }), { ground: 6 }), water: lit(new Std({ color: 0x2b6a70, roughness: 0.06, metalness: 0.35 })),
+    verge: lit(new Std({ map: T.grass, roughness: 1, side: THREE.DoubleSide }), { ground: 5.5 }), yard: lit(new Std({ map: T.dirt, roughness: 0.95 }), { ground: 6, lawn: true }), court: lit(new Std({ map: T.asphalt, color: new THREE.Color(2.6, 2.5, 2.3), roughness: 0.95 }), { ground: 6 }), pitch: lit(new Std({ map: T.dirt, color: 0xb86a4a, roughness: 0.95 }), { ground: 6 }), water: lit(new Std({ color: 0x2b6a70, roughness: 0.06, metalness: 0.35 })),
     kerb: lit(new Std({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { snow: 0.7 }), roof: lit(new Std({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), { snow: 0.95 }),
     /** Bridges: seen from one side only, so that their undersides lie in the shade. */ span: lit(new Std({ vertexColors: true, roughness: 0.85 }), { snow: 0.6 }),
     marks: lit(new Std({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
@@ -167,7 +167,8 @@ export function capRing(s: Soup, rings: number[][], y: number, col: number[], sc
   const V = rings.map((r) => { const a: THREE.Vector2[] = []; for (let i = 0; i < r.length; i += 2) a.push(new THREE.Vector2(r[i] * scale, r[i + 1] * scale)); return a; });
   const all = V.flat(); for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(V[0], V.slice(1))) s.tri([all[a].x, y, all[a].y], [all[c].x, y, all[c].y], [all[b].x, y, all[b].y], col, [0, 1, 0]);
 }
-const ROOFS = [0x7d8a90, 0x8c5a48, 0x5f7a72, 0x9a9288, 0x6e4f42, 0x8f9da3].map(lin), FLAT = [0x8f8a80, 0x7e7a73, 0xa09a8e].map(lin);
+/** Seen from above, most of the low houses have light sheet metal on them; red, green and brown ones stand between. */
+const ROOFS = [0xb9bfc2, 0xc9cbca, 0xa9b1b5, 0x8c5a48, 0xbdbab2, 0x9aa5ab, 0x6f8f86, 0xd0d1ce, 0xb2b9bc, 0x9c4b43, 0x7d8a90].map(lin), FLAT = [0x8f8a80, 0x7e7a73, 0xa09a8e].map(lin);
 
 const inside = (r: number[], x: number, z: number) => { let odd = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) odd = !odd; return odd; };
 const found = new WeakMap<Square, [string, number[], number[][]][]>();

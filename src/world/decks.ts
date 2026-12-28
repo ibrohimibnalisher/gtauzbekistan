@@ -30,12 +30,12 @@ export class Decks {
   /** The height of the raised or sunken roadway under someone who is at the height `y`, or null when they stand on the ground. Of two roads one over the other it is the nearer one. */
   at(x: number, z: number, y: number): number | null {
     let best: number | null = null, off = Infinity, solid = false;
-    for (const { edge } of this.near(x, z)) { const b = beside(edge, x, z); if (b.past > 0.6 || Math.abs(b.off) > edge.width / 2 + RIM + 0.05 || b.d > edge.width / 2 + RIM + 0.7) continue; const h = heightOn(edge, b.s); if (h < BANK && !(h < -0.06 && this.over(edge, x, z))) solid = true; if (Math.abs(h - y) < off) { off = Math.abs(h - y); best = h; } }
+    for (const { edge } of this.near(x, z)) { const b = beside(edge, x, z); if (b.past > 0.6 || Math.abs(b.off) > edge.width / 2 + RIM + 0.05 || b.d > edge.width / 2 + RIM + 0.7) continue; const h = heightOn(edge, b.s); if (h < BANK && !(h < -0.06 && this.over(edge, b.s))) solid = true; if (Math.abs(h - y) < off) { off = Math.abs(h - y); best = h; } }
     // Under a high bridge, or on the street over an underpass, the ground is a place to stand on as well.
     if (best === null || (!solid && Math.abs(y) < off) || (best > y && off > 1.6)) return null; return best;
   }
-  /** Set by the map: is there a street on the ground above this one? */
-  over: (of: Edge, x: number, z: number) => boolean = () => false;
+  /** Is there a street or the ground over a sunken one here? */
+  over(of: Edge, s: number): boolean { const { under } = of; if (under) for (let i = 0; i < under.length; i += 2) if (s >= under[i] && s <= under[i + 1]) return true; return false; }
   /** Is this point on the roadway of another street that lies at about the same height? Then there is no parapet. */
   open(of: Edge, x: number, z: number, y: number, more = 0): boolean {
     for (const { edge } of this.near(x, z)) { if (edge === of) continue; const b = beside(edge, x, z); if (b.past <= 0.8 && Math.abs(b.off) < edge.width / 2 + RIM + more && b.d < edge.width / 2 + RIM + more + 1 && Math.abs(heightOn(edge, b.s) - y) < 1.2) return true; }
@@ -49,7 +49,7 @@ export class Decks {
       const h = heightOn(edge, b.s), side = b.off < 0 ? -1 : 1, nx = b.nx * side, nz = b.nz * side; if (Math.abs(h) < 0.45) continue;
       const on = Math.abs(h - y) < 1.3, ax = x - b.nx * b.off, az = z - b.nz * b.off;
       if (on) { const deep = Math.abs(b.off) - (rim - r); if (deep > 0 && deep < 2.5 && !this.open(edge, ax + nx * (rim + 0.7), az + nz * (rim + 0.7), h)) out.push({ x: ax + nx * rim, z: az + nz * rim, nx: -nx, nz: -nz, depth: deep }); }
-      else if (Math.abs(y) < 1 && (h < 0 ? !this.over(edge, x, z) : h < BANK)) {
+      else if (Math.abs(y) < 1 && (h < 0 ? !this.over(edge, b.s) : h < BANK)) {
         if (h > 1.6 && Math.abs(b.off) < rim - 0.5) { const up = heightOn(edge, b.s + 2) > heightOn(edge, b.s - 2) ? 1 : -1; out.push({ x, z, nx: b.nz * up, nz: -b.nx * up, depth: 0.2 }); continue; } // from below, where the bridge comes down to its bank
         const wall = rim + OUT * 0.6, deep = wall + r - Math.abs(b.off); if (deep > 0 && deep < 2 + r && !this.open(edge, ax + nx * (rim + 0.7), az + nz * (rim + 0.7), y)) out.push({ x: ax + nx * wall, z: az + nz * wall, nx, nz, depth: deep }); }
     }

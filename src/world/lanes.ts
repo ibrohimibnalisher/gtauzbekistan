@@ -1,4 +1,5 @@
 import { along, laneOffset, SERVICE, type Arc, type CityMap, type Edge } from './data';
+import { heightOn } from './decks';
 import { wrap } from './route';
 
 export interface Spot { x: number; z: number; h: number }
@@ -29,7 +30,7 @@ export class Lanes {
       const p = along(a, (e.len * i) / n), rx = -Math.sin(p.h), rz = Math.cos(p.h); keep[i] = own; if (!e.oneway) continue;
       for (const o of this.map.edgesIn(p.x - 20, p.z - 20, p.x + 20, p.z + 20)) {
         if (o === e || !driven(o)) continue; const q = this.map.nearest(p.x, p.z, 20, (x) => x === o); if (!q || Math.cos(q.h - p.h) * (o.oneway ? 1 : -Math.sign(Math.cos(q.h - p.h))) > -0.8) continue;
-        const left = -((q.x - p.x) * rx + (q.z - p.z) * rz); if (left < 1 || left > (e.width + o.width) / 2) continue; keep[i] = Math.max(keep[i], SIDE - (left * e.width) / (e.width + o.width));
+        const left = -((q.x - p.x) * rx + (q.z - p.z) * rz); if (left < 1 || left > (e.width + o.width) / 2 || Math.abs(heightOn(o, q.s) - heightOn(e, a.dir ? e.len - (e.len * i) / n : (e.len * i) / n)) > 2.5) continue; keep[i] = Math.max(keep[i], SIDE - (left * e.width) / (e.width + o.width));
       }
     }
     const inner = keep.slice(Math.floor(n * 0.2), Math.ceil(n * 0.8) + 1), least = Math.max(...inner); let count = a.lanes; while (count > 1 && laneOffset(a, count - 1) < least - 0.35) count--;

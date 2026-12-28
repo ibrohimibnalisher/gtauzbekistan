@@ -1,5 +1,7 @@
 /** How two cars, or a car and a wall, push each other. Knows nothing of drivers or streets. */
-export interface Body { x: number; z: number; yaw: number; vx: number; vz: number; spin: number; mass: number; len: number; wid: number }
+/** Is one of the two on a bridge over the other? */
+export const apart = (a: { y?: number }, b: { y?: number }) => Math.abs((a.y ?? 0) - (b.y ?? 0)) > 2.5;
+export interface Body { x: number; z: number; /** How high its roadway lies, and how steeply it goes up. */ y?: number; tilt?: number; yaw: number; vx: number; vz: number; spin: number; mass: number; len: number; wid: number }
 /** Where two boxes touch. The normal points from the first to the second. */
 export interface Touch { nx: number; nz: number; depth: number; x: number; z: number }
 export type Side = 'front' | 'rear' | 'left' | 'right';
@@ -10,6 +12,7 @@ const RUB = 0.35;
 const inertia = (b: Body) => (b.mass * (b.len ** 2 + b.wid ** 2)) / 12;
 
 export function touch(a: Body, b: Body): Touch | null {
+  if (apart(a, b)) return null;
   const dx = b.x - a.x, dz = b.z - a.z, far = (Math.hypot(a.len, a.wid) + Math.hypot(b.len, b.wid)) / 2; if (dx * dx + dz * dz > far * far) return null;
   const ca = Math.cos(a.yaw), sa = Math.sin(a.yaw), cb = Math.cos(b.yaw), sb = Math.sin(b.yaw), c = Math.abs(ca * cb + sa * sb), s = Math.abs(ca * sb - sa * cb); let depth = Infinity, nx = 0, nz = 0;
   for (const [x, z, ra, rb] of [[ca, sa, a.len / 2, (b.len * c + b.wid * s) / 2], [-sa, ca, a.wid / 2, (b.len * s + b.wid * c) / 2], [cb, sb, (a.len * c + a.wid * s) / 2, b.len / 2], [-sb, cb, (a.len * s + a.wid * c) / 2, b.wid / 2]]) {

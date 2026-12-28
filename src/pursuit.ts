@@ -4,8 +4,8 @@ import { wrap } from './world/route';
 /** Metres that turning round costs. */
 const TURN = 25;
 /** The shortest way from `s` metres along an arc to the street the player drives on. It may begin by turning round. */
-export function wayTo(map: CityMap, from: Arc, s: number, me: { x: number; z: number; yaw: number }, far = 900): Arc[] | null {
-  const n = map.nearest(me.x, me.z, 40, (e) => e.cls !== SERVICE); if (!n) return null;
+export function wayTo(map: CityMap, from: Arc, s: number, me: { x: number; z: number; yaw: number; y?: number }, far = 900): Arc[] | null {
+  const n = map.nearest(me.x, me.z, 40, (e) => e.cls !== SERVICE, me.y); if (!n) return null;
   const facing = (a: Arc) => Math.abs(wrap(along(a, a.dir ? a.edge.len - n.s : n.s).h - me.yaw));
   const goal = [...map.arcsOf[n.edge.id]].sort((a, b) => facing(a) - facing(b))[0];
   const cost = new Map<Arc, number>([[from, from.edge.len - s]]), prev = new Map<Arc, Arc>(), open = new Set([from]);

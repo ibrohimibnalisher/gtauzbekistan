@@ -23,7 +23,7 @@ export interface Detail {
 export interface Streets {
   half: number; source: string; names: [string, string, string][]; nodes: number[];
   /** a, b, class, one-way, lanes, width dm, speed limit, name, is-link, points dm, and for a street that leaves the ground its height in dm at even steps from end to end */
-  edges: [number, number, number, number, number, number, number, number, number, number[], number[]?][];
+  edges: [number, number, number, number, number, number, number, number, number, number[], number[]?, number[]?][];
   signals: [number, number, number, number, number][];
   places: [string, string, string, number, number, string][];
 }
@@ -43,7 +43,7 @@ export interface Squares {
 export type RawMap = Streets & (Detail | Squares);
 export interface Edge {
   id: number; a: number; b: number; cls: number; oneway: boolean; lanes: number; width: number; speed: number; name: number; link: boolean;
-  pts: Float32Array; cum: Float32Array; len: number; /** Its height above the ground at even steps, on a bridge or an underpass. */ h?: Float32Array;
+  pts: Float32Array; cum: Float32Array; len: number; /** Its height above the ground at even steps, on a bridge or an underpass. */ h?: Float32Array; /** Where a sunken street has something over it: from and to, in metres along it. */ under?: Float32Array;
 }
 /** One direction of travel along an edge. */
 export interface Arc { id: number; edge: Edge; dir: 0 | 1; from: number; to: number; lanes: number; signal?: { s: number; group: number; phase: number }; out: Arc[]; twin?: Arc }
@@ -115,7 +115,7 @@ export class CityMap {
     this.edges = raw.edges.map((e, id) => {
       const pts = Float32Array.from(e[9], (v) => v / 10), cum = new Float32Array(pts.length / 2);
       for (let i = 1; i < cum.length; i++) cum[i] = cum[i - 1] + Math.hypot(pts[2 * i] - pts[2 * i - 2], pts[2 * i + 1] - pts[2 * i - 1]);
-      return { id, a: e[0], b: e[1], cls: e[2], oneway: !!e[3], lanes: e[4], width: e[5] / 10, speed: e[6], name: e[7], link: !!e[8], pts, cum, len: cum[cum.length - 1], ...(e[10] && { h: Float32Array.from(e[10], (v) => v / 10) }) };
+      return { id, a: e[0], b: e[1], cls: e[2], oneway: !!e[3], lanes: e[4], width: e[5] / 10, speed: e[6], name: e[7], link: !!e[8], pts, cum, len: cum[cum.length - 1], ...(e[10] && { h: Float32Array.from(e[10], (v) => v / 10) }), ...(e[11] && { under: Float32Array.from(e[11], (v) => v / 10) }) };
     });
     const from: Arc[][] = Array.from({ length: this.nodes.length / 2 }, () => []);
     this.arcsOf = this.edges.map((e) => {
@@ -124,7 +124,7 @@ export class CityMap {
     });
     for (const a of this.arcs) a.out = from[a.to].filter((o) => o.edge !== a.edge);
     for (const [e, d, s, group, phase] of raw.signals) { const a = this.arcsOf[e]?.[d]; if (a) a.signal = { s: s / 10, group, phase }; }
-    this.streets = this.index(); this.decks = new Decks(this.edges); this.decks.over = (of, x, z) => this.edgesIn(x - 1, z - 1, x + 1, z + 1).some((e) => e !== of && e.a !== of.a && e.b !== of.a && e.a !== of.b && e.b !== of.b && e.cls !== SERVICE && (() => { const n = this.nearest(x, z, e.width / 2 + 1, (o) => o === e); return !!n && heightOn(e, n.s) > -1; })()); this.venues = 'venues' in raw ? readVenues(raw.venues) : [];
+    this.streets = this.index(); this.decks = new Decks(this.edges); this.venues = 'venues' in raw ? readVenues(raw.venues) : [];
     if ('tile' in raw) { this.city = raw; for (let i = 0; i < raw.tiles.length; i += 2) this.known.add(slot(raw.tiles[i], raw.tiles[i + 1])); }
     else { this.city = null; this.squares.set(0, new Square(raw, -raw.half, -raw.half, raw.half * 2)); }
   }

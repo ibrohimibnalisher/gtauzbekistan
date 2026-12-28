@@ -69,6 +69,10 @@ Xaritada yo'q, panoramalarga qarab qo'shilgan narsalar `tools/bake-city.py` ichi
 
 Mahallalar: zich qurilgan hovlili uylarni `quarter()` topadi. U tor ko'chaning asfaltini devorgacha yetkazadi, hovlilarni ko'cha tomondan devor va darvoza bilan yopadi, ichkaridagi past xonalarni qo'shadi (`walls` va `court` maydonlari). Devorni o'yinda `src/world/city.ts` ichidagi `yardWall` chizadi. Hastimom atrofidagi yangi g'ishtin uylar `src/world/quarter.ts` ichida.
 
+Qatorlar: `tools/fetch-lanes.py` OpenStreetMap'dan har bir ko'chaning haqiqiy qatorlar sonini olib `tools/lanes.json` ga yozadi; `tools/bake-city.py` bir-biriga juda yaqin chizilgan qarama-qarshi yo'llarni qatorlari sig'adigan qilib suradi.
+
+Ko'priklar: `tools/heights.py` har bir ko'chaning yerdan balandligini hisoblaydi (ko'prik +6,2 m, yer osti yo'li −5,6 m), `src/world/decks.ts` qoidalar uchun, `src/world/viaduct.ts` ko'rinishi uchun. Yandexda buzilgan mahallalar `tools/byhand.py` dagi `EMPTY` da.
+
 Temir yo'l: `tools/railways.py` yerdagi relslarni va metroning ko'prigini (yo'l qismi, ustunlar, bekatlar) hisoblaydi, `src/world/railway.ts` chizadi.
 
 ## Mashina modellari
