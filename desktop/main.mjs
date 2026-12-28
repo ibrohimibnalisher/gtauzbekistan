@@ -41,23 +41,27 @@ async function report(win, errors) {
     await mkdir(check, { recursive: true }); await writeFile(join(check, 'check.png'), (await win.webContents.capturePage()).toPNG());
     // Then for a minute, half by day and half by night, along the widest streets of the centre at 50 km/h. The car is led by hand here: with only W held it ends at the first lamp post.
     win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'W' });
-    await run(`(() => {
-      const { sim } = window.__game, { map, car } = sim, hit = map.nearest(car.x, car.z, 200, (e) => e.lanes > 3), been = new Set(); let arc = map.arcsOf[hit.edge.id][0], along = arc.dir ? arc.edge.len - hit.s : hit.s, last = performance.now(); window.__tour = { metres: 0, on: true };
+    const lead = (x, z, from = `${x}, ${z}, 1500`) => run(`(() => {
+      const { sim } = window.__game, { map, car } = sim, hit = map.nearest(${from}, (e) => e.lanes > 3), been = new Set(); let arc = map.arcsOf[hit.edge.id][0], along = arc.dir ? arc.edge.len - hit.s : hit.s, last = performance.now(); window.__tour = { metres: 0, on: true };
       const step = (now) => {
         if (!window.__tour.on) return; const go = Math.min(0.1, (now - last) / 1000) * 14; last = now; along += go; window.__tour.metres += go;
-        while (along > arc.edge.len) { along -= arc.edge.len; been.add(arc.edge.id); const ways = arc.out.filter((o) => Math.hypot(map.nodes[o.to * 2], map.nodes[o.to * 2 + 1]) < 1800); arc = (ways.length ? ways : arc.out).slice().sort((a, b) => been.has(a.edge.id) - been.has(b.edge.id) || b.lanes - a.lanes)[0] ?? arc.twin ?? arc; }
+        while (along > arc.edge.len) { along -= arc.edge.len; been.add(arc.edge.id); const ways = arc.out.filter((o) => Math.hypot(map.nodes[o.to * 2] - ${x}, map.nodes[o.to * 2 + 1] - ${z}) < 1800); arc = (ways.length ? ways : arc.out).slice().sort((a, b) => been.has(a.edge.id) - been.has(b.edge.id) || b.lanes - a.lanes)[0] ?? arc.twin ?? arc; }
         const { pts, cum, len } = arc.edge, s = arc.dir ? len - along : along; let i = 1; while (i < cum.length - 1 && cum[i] < s) i++;
         const x0 = pts[i * 2 - 2], z0 = pts[i * 2 - 1], x1 = pts[i * 2], z1 = pts[i * 2 + 1], t = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1), h = Math.atan2(z1 - z0, x1 - x0) + (arc.dir ? Math.PI : 0), side = arc.edge.oneway ? 0 : arc.edge.width / 4;
         car.place(x0 + (x1 - x0) * t - Math.sin(h) * side, z0 + (z1 - z0) * t + Math.cos(h) * side, h); car.u = 14; requestAnimationFrame(step);
       }; requestAnimationFrame(step);
     })()`);
-    for (const time of ['day', 'night']) { await run(set('time', time)); await wait(1000); seen[time] = await measure(30); await writeFile(join(check, `${time}.png`), (await win.webContents.capturePage()).toPNG()); }
+    const picture = async (name) => writeFile(join(check, `${name}.png`), (await win.webContents.capturePage()).toPNG());
+    await lead(0, 0, 'car.x, car.z, 200');
+    for (const time of ['day', 'night']) { await run(set('time', time)); await wait(1000); seen[time] = await measure(30); await picture(time); }
     seen.metres = Math.round(await run('window.__tour.on = false, window.__tour.metres'));
+    // The same among the tall new houses of Sergeli, 12 km away, after a moment for the place to appear.
+    await run(set('time', 'day')); await lead(-5829, 10457); await wait(5000); seen.sergeli = await measure(30); await picture('sergeli'); await run('window.__tour.on = false');
     // The heaviest thing in the game: a race against as many rivals as there can be.
     await run("window.__game.toMenu(); document.querySelector('.race-open').click()"); await until("!!document.querySelector('.race-dialog .go')");
     await run("[...document.querySelectorAll('.race-dialog [data-value]')].filter((b) => Number(b.dataset.value) > 0).sort((a, b) => b.dataset.value - a.dataset.value)[0].click(); document.querySelector('.race-dialog .go').click()");
     await until("window.__game.sim.modes.race.heat?.clock > 1"); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'W' });
-    seen.race = { rivals: await run('window.__game.sim.modes.race.racers.length'), ...await measure() }; await writeFile(join(check, 'race.png'), (await win.webContents.capturePage()).toPNG());
+    seen.race = { rivals: await run('window.__game.sim.modes.race.racers.length'), ...await measure() }; await picture('race');
   } catch (e) { errors.push(String(e)); }
   await mkdir(check, { recursive: true }); await writeFile(join(check, 'check.json'), JSON.stringify({ ...seen, errors }, null, 2)); win.close();
 }
