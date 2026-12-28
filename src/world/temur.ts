@@ -43,12 +43,12 @@ export function carveTemur(kind: OnTemur, ring: number[], c: Carving) {
   const bar = (s: Side, u0: number, y0: number, u1: number, y1: number, w: number, d: number, col: number[]) => { const l = Math.hypot(u1 - u0, y1 - y0), a = (-(y1 - y0) / l) * w * 0.5, b = ((u1 - u0) / l) * w * 0.5, o = s.at(0, 0, 0), f = s.at(0, 0, 1); c.plain.quad(s.at(u0 - a, y0 - b, d), s.at(u0 + a, y0 + b, d), s.at(u1 + a, y1 + b, d), s.at(u1 - a, y1 - b, d), [f[0] - o[0], 0, f[2] - o[2]], col); };
   if (kind === 'law') {
     c.round(ring, () => LAW, TEAL); const s = edge(2), L = s.l, yellow = lin(0xe9d188), y = 9.2, top = 13.2;
-    // Six white columns carry a balcony and a pediment with a yellow field.
-    s.block(0, 0, L, 0.9, 0, 4.2, lin(0xa79a88)); for (let i = 1; i < 5; i++) s.block(1, 0, L - 1, 0.9 - i * 0.18, 4.2, 4.2 + i * 0.36, lin(0xb5a996));
-    for (let i = 0; i < 6; i++) { const u = 1.2 + (i * (L - 2.4)) / 5; s.block(u - 0.62, 0.9, u + 0.62, 1.35, 2.7, 3.94, white); s.column(u, 1.35, y - 0.5, 0.46, 3.3, white); s.block(u - 0.66, y - 0.55, u + 0.66, y, 2.66, 3.98, white); }
-    s.block(0.4, 5.1, L - 0.4, 5.35, 0, 2.7, white); s.block(0.4, 6.15, L - 0.4, 6.25, 2.5, 2.65, white); for (let u = 0.6; u < L - 0.5; u += 0.32) s.block(u, 5.35, u + 0.13, 6.15, 2.52, 2.63, white);
-    s.block(0.2, y, L - 0.2, y + 1.1, 0, 4.1, white); s.block(-0.1, y + 1.1, L + 0.1, y + 1.35, 0, 4.4, white); const o = s.at(0, 0, 0), f = s.at(0, 0, 1), out = [f[0] - o[0], 0, f[2] - o[2]], m = L / 2, b = y + 1.35;
-    c.plain.quad(s.at(0.6, b, 4), s.at(m, top - 0.2, 4), s.at(m, top - 0.2, 4), s.at(L - 0.6, b, 4), out, yellow); for (const [u0, u1] of [[0, m], [L, m]]) { bar(s, u0, b + 0.15, u1, top, 0.5, 4.3, white); c.plain.quad(s.at(u0, b + 0.35, -3), s.at(u0, b + 0.35, 4.4), s.at(u1, top + 0.25, 4.4), s.at(u1, top + 0.25, -3), [0, 1, 0], lin(TEAL.col)); }
+    // Six white columns carry a balcony and a pediment with a yellow field. The kerb is 1.4 m from the wall, so the porch is shallow.
+    s.block(0, 0, L, 0.9, 0, 1.25, lin(0xa79a88));
+    for (let i = 0; i < 6; i++) { const u = 1.2 + (i * (L - 2.4)) / 5; s.block(u - 0.62, 0.9, u + 0.62, 1.35, 0, 1.2, white); s.column(u, 1.35, y - 0.5, 0.46, 0.7, white); s.block(u - 0.66, y - 0.55, u + 0.66, y, 0, 1.24, white); }
+    s.block(0.4, 5.1, L - 0.4, 5.35, 0, 0.5, white); s.block(0.4, 6.15, L - 0.4, 6.25, 0.38, 0.5, white); for (let u = 0.6; u < L - 0.5; u += 0.32) s.block(u, 5.35, u + 0.13, 6.15, 0.4, 0.48, white);
+    s.block(0.2, y, L - 0.2, y + 1.1, 0, 1.3, white); s.block(-0.1, y + 1.1, L + 0.1, y + 1.35, 0, 1.5, white); const o = s.at(0, 0, 0), f = s.at(0, 0, 1), out = [f[0] - o[0], 0, f[2] - o[2]], m = L / 2, b = y + 1.35;
+    c.plain.quad(s.at(0.6, b, 1.2), s.at(m, top - 0.2, 1.2), s.at(m, top - 0.2, 1.2), s.at(L - 0.6, b, 1.2), out, yellow); for (const [u0, u1] of [[0, m], [L, m]]) { bar(s, u0, b + 0.15, u1, top, 0.5, 1.4, white); c.plain.quad(s.at(u0, b + 0.35, -3), s.at(u0, b + 0.35, 1.5), s.at(u1, top + 0.25, 1.5), s.at(u1, top + 0.25, -3), [0, 1, 0], lin(TEAL.col)); }
     for (const u of [L / 2 - 4.3, L / 2, L / 2 + 4.3]) s.face(u - 1.1, 0.9, u + 1.1, 4.1, 0.05, lin(0x4a2f20));
   }
   if (kind === 'northPalace') {
