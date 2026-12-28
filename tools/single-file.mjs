@@ -5,4 +5,4 @@ const js = html.match(/<script[^>]*src="\.\/([^"]+)"[^>]*><\/script>/), css = ht
 const style = read(css[1]).replace(/url\(\.?\/?([^)]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${readFileSync(`dist/assets/${f.split('/').pop()}`).toString('base64')})`);
 const safe = (s) => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 html = html.replace(js[0], '').replace(css[0], () => `<style>${style}</style>`).replace('</body>', () => `<script type="module">${safe(read(js[1]))}</script>\n</body>`);
-mkdirSync('release', { recursive: true }); writeFileSync("release/Toshkent Kochalari.html", html); for (const d of ['cars', 'map']) { rmSync(`release/${d}`, { recursive: true, force: true }); cpSync(`dist/${d}`, `release/${d}`, { recursive: true }); } console.log((html.length / 1e6).toFixed(1), 'MB');
+mkdirSync('release', { recursive: true }); writeFileSync("release/Toshkent Kochalari.html", html); for (const d of ['cars', 'map', 'people']) { rmSync(`release/${d}`, { recursive: true, force: true }); cpSync(`dist/${d}`, `release/${d}`, { recursive: true }); } console.log((html.length / 1e6).toFixed(1), 'MB');

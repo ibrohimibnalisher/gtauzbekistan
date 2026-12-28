@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { li, sum } from '../i18n';
-import { LOOKS, Person } from '../person';
+import { LOOKS, Person, type Look } from '../person';
+import { CAST } from '../story/cast';
 import { lit } from '../world/light';
 import { box, paint } from '../world/painted';
 import { boardColor } from '../world/shopfronts';
@@ -15,7 +16,7 @@ import type { Venue } from '../world/venues';
 const WOOD = 0xb98a5a, PALE = 0xe9e4d8, STEEL = 0x8b9499, DARK = 0x2a3036;
 const PACKS = [0xd9473c, 0xf2b632, 0x3f8f57, 0x2f6fb3, 0xf3ecdc, 0xe07b2e, 0x7c4a99, 0x6fc3d6], CLOTH = [0x24548f, 0xa8322a, 0x3d6b45, 0x1c1f24, 0xe9e6dd, 0xc9a26a, 0x6b4a8a];
 /** The coat the player starts in. */
-export const FIRST_COAT = 0x3f5d6b;
+export const FIRST_COAT = 0x566446;
 
 /** The player's figure in the street, and the inside of the place they have entered as a scene of its own. */
 export class WalkView {
@@ -31,14 +32,14 @@ export class WalkView {
     this.time += dt; if (this.worn !== coat) this.dress(coat); const at = w?.inside ?? null;
     this.me.group.visible &&= !!w && !at; if (!w) return; if (this.built !== (at?.room ?? null)) this.build(at);
     if (!at) { this.up += (ground - this.up) * Math.min(1, dt * 12); this.me.put(w, this.up, dt, w.yaw, false, 0); return; }
-    this.double.put(w, 0, dt, w.yaw, false, 0); for (const p of this.people) p.person.put(p, 0, 0, p.turn + Math.sin(this.time * 0.4 + p.x * 3) * 0.12, false, 0);
+    this.double.put(w, 0, dt, w.yaw, false, 0); for (const p of this.people) p.person.put(p, 0, dt, p.turn + Math.sin(this.time * 0.4 + p.x * 3) * 0.12, false, 0);
   }
   private dress(coat: number) {
-    this.worn = coat; const look = { ...LOOKS[0], coat }, was = this.me?.group, seen = !!was?.visible; for (const p of [this.me, this.double]) if (p) { p.group.removeFromParent(); p.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
+    this.worn = coat; const look: Look = { ...CAST.jahongir.look, coat }, was = this.me?.group, seen = !!was?.visible; for (const p of [this.me, this.double]) p?.dispose();
     this.me = new Person(look, this.mat); this.double = new Person(look, this.plain); this.me.group.visible = seen; if (was) this.me.group.position.copy(was.position); this.group.add(this.me.group); this.room.add(this.double.group);
   }
   private build(at: { venue: Venue; room: Room } | null) {
-    this.shell?.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const m = o.material as THREE.MeshStandardMaterial; if (m !== this.plain && m !== this.packs) { m.map?.dispose(); m.dispose(); } if (o instanceof THREE.InstancedMesh) o.dispose(); } }); this.shell?.removeFromParent(); this.shell = null; this.people = []; this.built = at?.room ?? null; if (!at) return;
+    for (const p of this.people) p.person.dispose(); this.shell?.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const m = o.material as THREE.MeshStandardMaterial; if (m !== this.plain && m !== this.packs) { m.map?.dispose(); m.dispose(); } if (o instanceof THREE.InstancedMesh) o.dispose(); } }); this.shell?.removeFromParent(); this.shell = null; this.people = []; this.built = at?.room ?? null; if (!at) return;
     const high = !!at.room.suite; this.sun.intensity = high ? 0.55 : 1.5; this.air.intensity = high ? 1.85 : 2.1; this.air.color.set(high ? 0xffeedb : 0xffffff); if (high) { this.shell = drawSuite(this.plain, this.outlook?.() ?? null); this.room.add(this.shell); return; }
     const { venue, room } = at, { width: W, depth: D, height: H } = room, g = (this.shell = new THREE.Group()), rnd = rng(venue.id + 1), tint = new THREE.Color(boardColor(venue)), wall = new THREE.Color(0xf1ece0).lerp(tint, 0.1).getHex(), accent = tint.getHex(), parts: THREE.BufferGeometry[] = [], add = (l: number, h: number, w: number, x: number, y: number, z: number, hex: number) => parts.push(box(l, h, w, x, y, z, hex));
     const flat = (map: THREE.Texture, w: number, h: number, glow = 0) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: 0.6, ...(glow ? { emissive: 0xffffff, emissiveMap: map, emissiveIntensity: glow } : {}) }));
