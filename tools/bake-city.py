@@ -310,10 +310,11 @@ L_wat = Layer([r['g'] for r in water if areal(r) and r['class'] not in ('swimmin
               + [r['g'].buffer(WET.get(r['class'], 2)/2, cap_style='flat') for r in water if r['g'].geom_type.endswith('LineString') and (r['level'] or 0) >= 0])
 L_paved = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pedestrian', 'plaza')] + [Polygon(p).buffer(0) for p in byhand.BANKS])
 L_foot = Layer([s['g'].buffer({'pedestrian': 3.5, 'steps': 1.3}.get(s['class'], 1.25), cap_style='round', quad_segs=3) for s in seg])
+turf = lambda r: r['class'] == 'pitch' and areal(r) and r['g'].area > 700        # football is played on green here, big and small
 GREEN = ('park', 'grass', 'garden', 'flowerbed', 'recreation_ground', 'farmland', 'orchard', 'meadow', 'vineyard', 'allotments', 'cemetery', 'green', 'fairway')
-L_park = Layer([r['g'] for r in lu if areal(r) and r['class'] in GREEN] + [r['g'] for r in land if areal(r) and r['subtype'] in ('forest', 'grass', 'shrub', 'wetland')])
+L_park = Layer([r['g'] for r in lu if areal(r) and (r['class'] in GREEN or turf(r))] + [r['g'] for r in land if areal(r) and r['subtype'] in ('forest', 'grass', 'shrub', 'wetland')])
 L_pave, L_bed, L_pool = (Layer([Polygon(p).buffer(0) for p in q]) for q in (byhand.PAVE + byhand.GROUND, byhand.LAWN, byhand.POOL))
-L_pitch = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pitch', 'track', 'playground', 'stadium')])
+L_pitch = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('pitch', 'track', 'playground', 'stadium') and not turf(r)])
 # Lawn between the pavement of a main street and the houses behind it.
 wide_ = np.array([e['c'] in ('trunk', 'primary', 'secondary') and not e['lk'] for e in edges])
 L_cars = Layer([r['g'].buffer(0) for r in infra if r['class'] == 'parking' and areal(r) and dict(r['source_tags'] or []).get('parking', 'surface') in ('surface', 'street_side', 'lane') and r['g'].area > 60])
@@ -487,7 +488,17 @@ parts = collections.defaultdict(list)
 for p in load('building_part', ['building_id', 'height', 'num_floors', 'min_height', 'is_underground']): parts[p['building_id']].append(p)
 
 LAND = {'Temuriylar Tarixi Davlat Muzeyi': 'timurid', "O'zbekiston mehmonxonasi": 'hotel', 'Temuriylar tarixi davlat muzeyi': 'timurid', 'Oʻzbekiston xalqaro anjumanlar saroyi': 'forum', 'Ташкентские куранты': 'chimes'}
-def style(cls, a, fl, h):
+WORKS = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('industrial', 'works', 'garages', 'farmyard', 'railway', 'depot')])
+GLASS_LAND = Layer([r['g'] for r in lu if areal(r) and r['class'] == 'greenhouse_horticulture'])
+TAUGHT = Layer([r['g'] for r in lu if areal(r) and r['subtype'] in ('education', 'medical', 'military', 'religious')])
+SCHOOL = Layer([r['g'] for r in lu if areal(r) and r['class'] in ('school', 'college')])
+def inside(layer, p): return len(layer.t.query(p, 'within')) > 0
+def style(cls, a, fl, h, at, named):
+    """What a building looks like by what the map tells of it. The numbers are STYLES of src/world/city.ts."""
+    if cls == 'greenhouse' or cls is None and a > 60 and inside(GLASS_LAND, at): return 13
+    if cls in ('industrial', 'warehouse', 'factory', 'hangar', 'manufacture') and a > 200: return 12
+    if h <= 17.5 and not named and (cls is None and a > 2400 or cls in (None, 'commercial', 'retail', 'service', 'roof') and a > 420 and inside(WORKS, at)) and not inside(TAUGHT, at): return 12
+    if cls in ('school', 'college') and a > 300 or cls is None and a > 420 and h < 18 and inside(SCHOOL, at): return 14
     if cls in ('house', 'detached') or (a < 260 and fl <= 2): return 0          # mahalla house
     if cls in ('apartments', 'residential') and fl >= 7: return 2                # panel tower
     if cls in ('apartments', 'residential') or (cls is None and 3 <= fl <= 5 and a < 1500): return 1     # brick/panel mid-rise
@@ -665,7 +676,7 @@ def bake(tile):
             fl = 1 if a < 170 else (1 if r < .6 else 2) if a < 340 else (4 if r < .55 else 3) if a < 1300 else (4 if r < .4 else 3 if r < .7 else 2)
             if cls in ('garages', 'garage', 'service', 'shelter', 'greenhouse', 'hangar', 'warehouse', 'industrial'): fl = 1 if a < 1300 else 2
             if a/(g.length+1) < 2.4: fl = min(fl, 2)
-        h = b['height'] or fl*3.25 + (1.0 if fl > 2 else .5); st = style(cls, a, fl, h)
+        h = b['height'] or fl*3.25 + (1.0 if fl > 2 else .5); st = style(cls, a, fl, h, g.representative_point(), bool(nm)); h = 3.6 if st == 13 else h
         rs = 1 if (b['roof_shape'] in ('hipped', 'gabled', 'mansard') or st == 0 and r < .75) else 0; ps = parts.get(b['id'])
         if ps:
             for p in ps:
