@@ -8,7 +8,7 @@ import math, heapq, collections
 import numpy as np, shapely
 from shapely.geometry import Point
 
-HIGH, OVER_RAILS, DEEP, STEP, GRADE = 6.2, 7.2, -5.6, 10, .042
+HIGH, OVER_RAILS, DEEP, STEP, GRADE, BLEND = 6.2, 7.2, -5.6, 10, .042, 75
 def ease(h, top):
     """The straight ramp rounded off at its foot and at its top."""
     t = min(1, abs(h)/abs(top)); return top*(3*t*t - 2*t*t*t)
@@ -49,7 +49,22 @@ class Heights:
                     s = L*k/n; v = max([pot.get(e['a'], 0) - GRADE*s, pot.get(e['b'], 0) - GRADE*(L - s), 0] + [abs(H) - GRADE*max(0, abs(s - c) - f) for c, H, f in own])
                     top = HIGH if sign > 0 else DEEP; h.append(ease(v, top) if v <= abs(top) else top + (v - abs(top))*sign)
                 if max(map(abs, h)) > .12 and (i not in self.raised or max(map(abs, h)) > max(map(abs, self.raised[i]))): self.raised[i] = h
+        self.settle(edges)
         for i, h in self.raised.items(): edges[i]['h'] = h
+    def settle(self, edges):
+        """Streets that meet at a junction at different heights, such as the foot of a bridge just before an underpass, are brought together
+        over the last stretch of each. Where a driveway is too short for that it is left as it is: the game puts a wall across its end."""
+        at = collections.defaultdict(list)
+        for i, e in enumerate(edges):
+            h = self.raised.get(i, [0, 0]); at[e['a']].append((i, 0, h[0])); at[e['b']].append((i, -1, h[-1]))
+        for l in at.values():
+            if max(v for _, _, v in l) - min(v for _, _, v in l) <= .4: continue
+            main = [v for i, _, v in l if edges[i]['c'] != 'service'] or [v for _, _, v in l]; to = main[0] if max(main) - min(main) <= .4 else 0
+            for i, end, v in l:
+                if i not in self.raised or abs(v - to) < .05: continue
+                L = edges[i]['g'].length; reach = min(BLEND, L); h = self.raised[i]; n = len(h) - 1
+                if abs(v - to)/reach > .07: continue
+                for k in range(n + 1): d = L*k/n if end == 0 else L*(1 - k/n); h[k] -= (v - to)*max(0, 1 - d/reach)
     def spread(self, edges, sources):
         at = collections.defaultdict(list)
         for i, e in enumerate(edges): at[e['a']].append(i); at[e['b']].append(i)

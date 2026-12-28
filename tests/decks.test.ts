@@ -28,4 +28,11 @@ describe('bridges and underpasses', () => {
     for (let i = 0; i < 600; i++) { const was = sim.car.y; sim.step(1 / 30, { throttle: 1, brake: 0, steer: sim.car.y > 5.5 && on++ < 40 ? 1 : 0, handbrake: false, nitro: false }); top = Math.max(top, sim.car.y); if (sim.car.y > 1.5 || was > 1.5) jump = Math.max(jump, Math.abs(sim.car.y - was)); }
     expect(top).toBeGreaterThan(5); expect(jump).toBeLessThan(0.8);
   });
+  it('drops nobody who swerves about on a bridge, not between two roadways, at a junction or where one breaks off', () => {
+    const r = rng(7), sim = new Sim(map, rng(3)), fell: string[] = []; sim.command({ do: 'traffic', count: 0 });
+    for (const { edge: e, top } of map.decks.all) if (top > 1.5) for (const arc of map.arcsOf[e.id]) for (let s = 5; s < e.len; s += 90) {
+      const p = along(arc, s), h = map.level(p.x, p.z, heightOn(e, arc.dir ? e.len - s : s)); if (h < 1.5) continue; sim.car.place(p.x, p.z, p.h); sim.car.y = h; sim.car.u = 20; let steer = 0;
+      for (let i = 0; i < 60; i++) { if (i % 12 === 0) steer = (r() - 0.5) * 1.2; const { x, z, y } = sim.car; sim.step(1 / 30, { throttle: 0.7, brake: 0, steer, handbrake: false, nitro: false }); if (y - sim.car.y > 1.3) { fell.push(`${e.id}: ${x | 0} ${z | 0}, ${y.toFixed(1)}`); break; } } }
+    expect(fell).toEqual([]);
+  }, 60000);
 });
